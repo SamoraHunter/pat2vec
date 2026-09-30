@@ -240,8 +240,6 @@ class TestVteStatusGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(f"Found {len(feature_cols)} VTE status feature columns")
-
     def test_vte_status_expected_values(self):
         """Validate specific expected VTE status feature values.
 

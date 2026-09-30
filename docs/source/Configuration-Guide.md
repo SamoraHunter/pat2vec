@@ -133,6 +133,7 @@ main_options_dict = {
     "annotations_reports": False,  # Reports information
     "covid": False,  # COVID-19 test results
     "textual_obs": False,  # Textual observations
+    "ascribe_translog": True,  # Ascribe translog data from Epic
 }
 
 # 2. Pass the dictionary to your config_class instance
@@ -158,3 +159,38 @@ config_obj = config_class(
 - **`data_type_filter_dict` (dict):** A dictionary to apply term-based filtering on raw data before feature extraction (e.g., only include specific blood tests).
 - **`gpu_mem_threshold` (int):** The minimum free GPU memory (in MB) required for MedCAT to be loaded onto a specific GPU.
 - **`remote_dump` (bool):** If `True`, saves output files to a remote server via SFTP. Requires hostname, username, and password to be set.
+
+## Advanced Usage: Annotation Functions
+
+### Filtering Annotations by CUI Codes
+
+The `get_annotations_by_cui` function enables efficient filtering of annotations by Concept Unique Identifiers (CUIs) without loading full merged data into RAM:
+
+```python
+from pat2vec import get_annotations_by_cui
+
+# Filter annotations for specific clinical concepts
+cui_list = ["C0012345", "C0023456"]  # Example CUI codes
+merged_df = load_your_merged_data()  # Your merged annotation dataframe
+
+filtered_annots = get_annotations_by_cui(
+    annot_dataframe=merged_df,
+    cuiList=cui_list,
+)
+```
+
+### Joining Annotations with Source Documents
+
+The `get_docs_for_annotations` function joins annotations with their source documents for context-aware analysis:
+
+```python
+from pat2vec import get_docs_for_annotations
+
+# Get source documents for your annotations
+annot_with_docs = get_docs_for_annotations(
+    annots=your_annotations_df,
+    docs=source_documents_df,
+)
+```
+
+These advanced functions support targeted retrieval of specific clinical concepts and their corresponding documents, enabling efficient downstream analysis without full data ingestion.

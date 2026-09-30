@@ -372,13 +372,6 @@ class TestEpicClinicalNotesAppointmentsAnnotationsGet:
             )
             raise AssertionError(error_msg)
 
-        print(
-            f"Found {len(feature_cols)} epic_clinical_notes_appointments annotation feature columns:",
-        )
-        for col in sorted(feature_cols):
-            val = all_features[col].notna().sum()
-            print(f"  {col}: {val} non-null values")
-
     def test_merge_documents_from_db_functionality(self):
         """Test document merge functionality - verify the post-processing merge
 

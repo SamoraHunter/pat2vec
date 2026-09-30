@@ -307,10 +307,6 @@ class TestDrugsGet:
                         f"{patient_id}: {col} should have count >= 1 (at least 1 drug order), "
                         f"got {int_val}"
                     )
-        else:
-            print(
-                "No _num-drug-order columns found - drugs may not be enabled in Epic orders integration"
-            )
 
         for col in feature_cols:
             values = all_features[col].dropna()

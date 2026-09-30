@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pandas as pd
 import urllib3.exceptions
@@ -44,14 +44,16 @@ class TestCogstackSearchMethods(unittest.TestCase):
         # Mock aggregation response
         mock_response = {
             "aggregations": {
-                "existing_ids": {"buckets": [{"key": "P1"}, {"key": "P2"}]}
-            }
+                "existing_ids": {"buckets": [{"key": "P1"}, {"key": "P2"}]},
+            },
         }
         mock_cs.elastic.search.return_value = mock_response
 
         patient_ids = ["P1", "P2", "P3"]
         result = check_patients_existence(
-            patient_ids, index_name="test_index", id_field="pid"
+            patient_ids,
+            index_name="test_index",
+            id_field="pid",
         )
 
         # P1 and P2 found, P3 missing
@@ -82,7 +84,7 @@ class TestCogstackSearchMethods(unittest.TestCase):
         mock_config.credentials_path = "/fake/path/creds.py"
 
         with patch(
-            "pat2vec.pat2vec_search.cogstack_search_methods.CogStack"
+            "pat2vec.pat2vec_search.cogstack_search_methods.CogStack",
         ) as mock_cogstack:
             initialize_cogstack_client(mock_config)
             mock_cogstack.assert_called_once()
@@ -105,11 +107,11 @@ class TestCogstackSearchMethods(unittest.TestCase):
     @patch("pat2vec.pat2vec_search.cogstack_search_methods.pd.read_csv")
     @patch("pat2vec.pat2vec_search.cogstack_search_methods.os.path.exists")
     @patch(
-        "pat2vec.pat2vec_search.cogstack_search_methods.cohort_searcher_no_terms_fuzzy"
+        "pat2vec.pat2vec_search.cogstack_search_methods.cohort_searcher_no_terms_fuzzy",
     )
     @patch("pat2vec.pat2vec_search.cogstack_search_methods.pd.DataFrame.to_csv")
     @patch(
-        "pat2vec.pat2vec_search.cogstack_search_methods.initialize_cogstack_client"
+        "pat2vec.pat2vec_search.cogstack_search_methods.initialize_cogstack_client",
     )  # Mock global cs init
     def test_iterative_clinical_notes_handles_duplicate_columns_on_append(
         self,
@@ -119,8 +121,7 @@ class TestCogstackSearchMethods(unittest.TestCase):
         mock_exists,
         mock_read_csv,
     ):
-        """
-        Test that iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes
+        """Test that iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes
         correctly handles duplicate columns when appending to an existing file,
         without raising a ValueError. This specifically tests the rename and reindex logic.
         """
@@ -133,11 +134,11 @@ class TestCogstackSearchMethods(unittest.TestCase):
                 "body_analysed": ["Old clinical note"],
                 "document_guid": ["OLD_GUID"],
                 "document_Name": [
-                    "Old Document Name"
+                    "Old Document Name",
                 ],  # This will become 'document_description'
                 "search_term": ["old_term"],
                 "some_other_field": ["extra_data"],
-            }
+            },
         )
 
         # Simulate new search results from cohort_searcher_no_terms_fuzzy
@@ -148,23 +149,23 @@ class TestCogstackSearchMethods(unittest.TestCase):
         mock_cohort_searcher.return_value = pd.DataFrame(
             {
                 "document_PatientDurableKey": [
-                    "P_NEW"
+                    "P_NEW",
                 ],  # Will be renamed to client_idcode
                 "document_CreatedWhen": ["2023-01-02"],  # Will be renamed to updatetime
                 "document_Content": [
-                    "New clinical note"
+                    "New clinical note",
                 ],  # Will be renamed to body_analysed
                 "id": ["NEW_GUID"],  # Will be renamed to document_guid
                 "document_Name": [
-                    "New Document Name"
+                    "New Document Name",
                 ],  # Will be renamed to document_description
                 # Add a column that might exist in existing_data or clash after rename
                 "client_idcode": [
-                    "P_NEW_CLASH"
+                    "P_NEW_CLASH",
                 ],  # This will cause a duplicate 'client_idcode' after rename
                 "_index": ["epic_clinical_notes"],
                 "_score": [1.0],
-            }
+            },
         )
 
         # Mock the global cs object
@@ -197,7 +198,8 @@ class TestCogstackSearchMethods(unittest.TestCase):
         self.assertIn("P_OLD", result_df["client_idcode"].tolist())
         self.assertIn("P_NEW", result_df["client_idcode"].tolist())  # The renamed one
         self.assertNotIn(
-            "P_NEW_CLASH", result_df["client_idcode"].tolist()
+            "P_NEW_CLASH",
+            result_df["client_idcode"].tolist(),
         )  # The duplicate should have been dropped
 
         self.assertIn("Old clinical note", result_df["body_analysed"].tolist())
@@ -208,8 +210,7 @@ class TestCogstackSearchMethods(unittest.TestCase):
 
     @patch("pat2vec.pat2vec_search.cogstack_search_methods.initialize_cogstack_client")
     def test_epic_indices_integration(self, mock_initialize_cogstack_client):
-        """
-        Test that Epic indices are correctly integrated by verifying their presence
+        """Test that Epic indices are correctly integrated by verifying their presence
         in GET_METHOD_INDEX_MAP and attempting to retrieve fields.
         """
         mock_cs_instance = MagicMock()
@@ -224,7 +225,9 @@ class TestCogstackSearchMethods(unittest.TestCase):
         }
 
         self.assertGreater(
-            len(epic_methods), 0, "No Epic methods found in GET_METHOD_INDEX_MAP"
+            len(epic_methods),
+            0,
+            "No Epic methods found in GET_METHOD_INDEX_MAP",
         )
 
         for method_name, expected_index in epic_methods.items():
@@ -250,21 +253,32 @@ class TestCogstackSearchMethods(unittest.TestCase):
     def test_cogstack_verify_certs_disabled(self, mock_es_class):
         """Test that CogStack initializes with verify_certs=False for both API and basic auth."""
         # Test API key authentication
-        _ = CogStack(hosts=["https://cogstack01"], api_key="test_key", api=True)
+        _ = CogStack(hosts=["http://localhost:19200"], api_key="test_key", api=True)
         mock_es_class.assert_any_call(
-            hosts=["https://cogstack01"],
+            hosts=["http://localhost:19200"],
             api_key="test_key",
             verify_certs=False,
+            request_timeout=ANY,
+            max_retries=ANY,
+            retry_on_timeout=ANY,
+            connections_per_node=ANY,
         )
 
         # Test basic authentication
         _ = CogStack(
-            hosts=["https://cogstack01"], username="user", password="pass", api=False
+            hosts=["http://localhost:19200"],
+            username="user",
+            password="pass",
+            api=False,
         )
         mock_es_class.assert_any_call(
-            hosts=["https://cogstack01"],
+            hosts=["http://localhost:19200"],
             basic_auth=("user", "pass"),
             verify_certs=False,
+            request_timeout=ANY,
+            max_retries=ANY,
+            retry_on_timeout=ANY,
+            connections_per_node=ANY,
         )
 
     @patch("pat2vec.pat2vec_search.cogstack_search_methods.elasticsearch.Elasticsearch")
@@ -274,14 +288,15 @@ class TestCogstackSearchMethods(unittest.TestCase):
 
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            _ = CogStack(hosts=["https://cogstack01"], api_key="test_key", api=True)
+            _ = CogStack(hosts=["http://localhost:19200"], api_key="test_key", api=True)
 
             # Check no InsecureRequestWarning was raised
             insecure_warnings = [
                 warning
                 for warning in w
                 if issubclass(
-                    warning.category, urllib3.exceptions.InsecureRequestWarning
+                    warning.category,
+                    urllib3.exceptions.InsecureRequestWarning,
                 )
             ]
             self.assertEqual(len(insecure_warnings), 0)

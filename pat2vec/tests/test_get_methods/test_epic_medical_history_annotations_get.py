@@ -256,10 +256,6 @@ class TestEpicMedicalHistoryAnnotationsGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(
-            f"Found {len(feature_cols)} epic_medical_history annotation feature columns",
-        )
-
     def test_6_epic_medical_history_annotations_data_retrieval(self):
         """Test Epic Medical History Annotations data retrieval."""
         all_pat_list = self.pat2vec_obj.all_patient_list

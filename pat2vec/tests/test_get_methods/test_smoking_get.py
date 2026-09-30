@@ -266,8 +266,6 @@ class TestSmokingGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(f"Found {len(feature_cols)} smoking feature columns")
-
     def test_smoking_expected_values(self):
         """Validate expected smoking feature structure and valid values.
 

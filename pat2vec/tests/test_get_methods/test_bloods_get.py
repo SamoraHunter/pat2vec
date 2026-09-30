@@ -264,9 +264,6 @@ class TestBloodsGet:
             if all_features[col].isnull().all() or all_features[col].dropna().empty:
                 null_columns.append(col)
 
-        if null_columns:
-            print(f"Warning: Null blood feature columns: {null_columns}")
-
     def test_bloods_feature_value_validation(self):
         """Validate blood feature values meet expected constraints.
 
