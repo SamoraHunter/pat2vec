@@ -266,8 +266,6 @@ class TestCore02Get:
                     f"Actual: {invalid_values.tolist()}, Expected: [0, 1]"
                 )
 
-        print(f"Found {len(feature_cols)} core_02 feature columns")
-
     def test_core02_data_retrieval(self):
         """Test CORE_SpO2 data retrieval - verify CORE_SpO2 features can be retrieved."""
         all_pat_list = self.pat2vec_obj.all_patient_list
@@ -370,10 +368,7 @@ class TestCore02Get:
         ]
 
         if len(expected_found_in_data) > 0 and len(missing_core_o2_cols) > 0:
-            print(
-                f"Warning: Some core_o2 features not generated: {missing_core_o2_cols}. "
-                f"Generated: {actual_core_o2_columns_found}",
-            )
+            pass
 
         for col in actual_core_o2_columns_found:
             values = all_features[col].dropna()
@@ -383,8 +378,6 @@ class TestCore02Get:
                     f"Core O2 feature '{col}' contains non-binary values. "
                     f"Actual: {invalid_values.tolist()}, Expected: [0, 1]"
                 )
-
-        print(f"Found core_o2 features: {actual_core_o2_columns_found}")
 
     def test_merge_core02_data_functionality(self):
         """Test merge CORE_SpO2 data functionality - verify merge function creates CSV."""

@@ -562,10 +562,6 @@ def augment_dummy_annotations_file(target_count: int = 500) -> None:
             "sample_annotations.pickle",
         )
 
-    if not os.path.exists(pickle_file):
-        print(f"Error: Could not find {pickle_file}")
-        return
-
     with open(pickle_file, "rb") as f:
         data = pickle.load(f)
 
@@ -612,4 +608,3 @@ def augment_dummy_annotations_file(target_count: int = 500) -> None:
 
         with open(pickle_file, "wb") as f:
             pickle.dump(data, f)
-        print(f"Expanded annotation pool from {current_count} to {len(entities)}.")

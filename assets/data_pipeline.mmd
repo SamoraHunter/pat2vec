@@ -63,6 +63,22 @@ flowchart TD
     AO --> AU[Annotate Epic Medical History]
     AO --> AV[Annotate Epic Imaging Reports]
     AO --> AW[Annotate Epic Orders]
+    P --> AO[NLP Annotation Phase]
+    Q --> AO
+    R --> AO
+    S --> AO
+    U --> AO
+    V --> AO
+    W --> AO
+
+    AO --> AP[Annotate EPR Documents]
+    AO --> AQ[Annotate MCT Documents]
+    AO --> AR[Annotate Textual Observations]
+    AO --> AS[Annotate Reports]
+    AO --> AT[Annotate Epic Clinical Notes]
+    AO --> AU[Annotate Epic Medical History]
+    AO --> AV[Annotate Epic Imaging Reports]
+    AO --> AW[Annotate Epic Orders]
 
     U --> AX[Epic Data Cleaning Phase]
     V --> AX
@@ -101,7 +117,12 @@ flowchart TD
 
     BA --> BC[Time Window Processing Loop]
     BB --> BC
+    BA --> BC[Time Window Processing Loop]
+    BB --> BC
 
+    BC --> BD{Calculate Vectors?}
+    BD -->|Yes| BE[Call main_batch for Each Date]
+    BD -->|No| BF[Skip Vector Calculation]
     BC --> BD{Calculate Vectors?}
     BD -->|Yes| BE[Call main_batch for Each Date]
     BD -->|No| BF[Skip Vector Calculation]
@@ -109,7 +130,13 @@ flowchart TD
     BE --> BG[Feature Engineering]
     BG --> BH[Generate Patient Vectors]
     BH --> BI[Save Results]
+    BE --> BG[Feature Engineering]
+    BG --> BH[Generate Patient Vectors]
+    BH --> BI[Save Results]
 
+    BF --> BJ[Continue to Next Patient]
+    BI --> BJ
+    M --> BJ
     BF --> BJ[Continue to Next Patient]
     BI --> BJ
     M --> BJ
@@ -117,8 +144,15 @@ flowchart TD
     BJ --> BK{More Patients?}
     BK -->|Yes| G
     BK -->|No| BL[Pipeline Complete]
+    BJ --> BK{More Patients?}
+    BK -->|Yes| G
+    BK -->|No| BL[Pipeline Complete]
 
     style A fill:#e1f5fe
+    style BL fill:#c8e6c9
+    style AO fill:#fff3e0
+    style AY fill:#f3e5f5
+    style BG fill:#e8f5e8
     style BL fill:#c8e6c9
     style AO fill:#fff3e0
     style AY fill:#f3e5f5

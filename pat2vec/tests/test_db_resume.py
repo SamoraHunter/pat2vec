@@ -14,4 +14,4 @@ config = config_class(
     verbosity=0,
 )
 
-print("Test completed successfully")
+pass

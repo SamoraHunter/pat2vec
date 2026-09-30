@@ -264,10 +264,6 @@ class TestEpicImagingReportsAnnotationsGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(
-            f"Found {len(feature_cols)} epic_imaging_reports annotation feature columns",
-        )
-
     def test_merge_epic_imaging_reports_annotations_functionality(self):
         """Test annotation merge functionality - verify the post-processing merge
 

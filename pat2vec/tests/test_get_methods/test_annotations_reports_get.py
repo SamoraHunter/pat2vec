@@ -245,8 +245,6 @@ class TestAnnotationsReportsGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(f"Found {len(feature_cols)} reports annotation feature columns")
-
     def test_annotations_reports_data_retrieval(self):
         """Test annotations reports data retrieval - verify report annotations can be retrieved."""
         from pat2vec.pat2vec_get_methods.get_method_report_annotations import (

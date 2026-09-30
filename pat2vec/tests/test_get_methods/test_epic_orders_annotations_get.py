@@ -296,13 +296,6 @@ class TestEpicOrdersAnnotationsGet:
             "Vectorisation may be producing zeros but not extracting meaningful features."
         )
 
-        print(f"Found {len(feature_cols)} epic_orders annotation feature columns")
-        print("Non-null counts per feature column:")
-        for col in sorted(feature_cols):
-            val = all_features[col].notna().sum()
-            status = "OK" if val > 0 else "EMPTY"
-            print(f"  {col}: {val} non-null values [{status}]")
-
     def test_8_cleanup_verification(self):
         """Test cleanup verification - verify all temp files are cleaned up properly."""
         try:

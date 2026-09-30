@@ -112,17 +112,6 @@ class TestLookbackWindowIntegration(unittest.TestCase):
         # 3. Retrieve and Verify Final Features
         final_features = get_all_features(self.config)
 
-        # Diagnostics to investigate why row count is 367 (timeline) vs 1 (summary)
-        print(f"\n[DEBUG] final_features shape: {final_features.shape}")
-        print(
-            f"[DEBUG] columns: {final_features.columns.tolist()[:10]}... (total {len(final_features.columns)})"
-        )
-        print(
-            f"[DEBUG] Patient row count: {len(final_features[final_features['client_idcode'] == self.test_patient_id])}"
-        )
-        print("[DEBUG] Value counts of client_idcode:")
-        print(final_features["client_idcode"].value_counts().head(5))
-
         # Filter by the patient of interest to avoid interference from other tests sharing the environment
         patient_features = final_features[
             final_features["client_idcode"] == self.test_patient_id

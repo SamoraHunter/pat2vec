@@ -102,6 +102,7 @@ main_options_dict = {
     "annotations_reports": False,  # Reports information
     "covid": False,  # COVID-19 test results
     "textual_obs": False,  # Textual observations
+    "ascribe_translog": True,  # Ascribe translog data from Epic systems
 }
 
 # 2. Pass the dictionary to your config_class instance
