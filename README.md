@@ -73,6 +73,7 @@ The time series spans up to 25 years retrospectively, aligned to each patient's 
 
 **Patient Processing**
 - **Single & Batch Processing**: Process individual patients for detailed analysis or run large batches for cohort-level studies.
+- **Ascribe Translog Support**: Retrieve medication and translog data from Epic systems with NHS number search support.
 
 **Cohort Management**
 - **Cohort Search & Creation**: Define and build patient cohorts using flexible search criteria.
