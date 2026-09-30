@@ -18,10 +18,6 @@ except ImportError:
 # from pat2vec.pat2vec_search.cogstack_search_methods import *
 from tqdm import trange
 
-# epic_imaging_reports is now only available via annotations - commented out
-# from pat2vec.pat2vec_get_methods.get_method_epic_imaging_reports import (
-#     search_epic_imaging_reports,
-# )
 from pat2vec.pat2vec_get_methods.get_method_covid import SEARCH_TERM_ES
 from pat2vec.pat2vec_get_methods.get_method_epic_clinical_notes_appointments import (
     search_epic_clinical_notes_appointments,
@@ -29,15 +25,6 @@ from pat2vec.pat2vec_get_methods.get_method_epic_clinical_notes_appointments imp
 from pat2vec.pat2vec_get_methods.get_method_epic_encounters import (
     search_epic_encounters,
 )
-
-# epic_clinical_notes, epic_medical_history, epic_orders are now only available via annotations
-# from pat2vec.pat2vec_get_methods.get_method_epic_clinical_notes import (
-#     search_epic_clinical_notes,
-# )
-# from pat2vec.pat2vec_get_methods.get_method_epic_medical_history import (
-#     search_epic_medical_history,
-# )
-# from pat2vec.pat2vec_get_methods.get_method_epic_orders import search_epic_orders
 from pat2vec.pat2vec_get_methods.get_method_epic_lab_results import (
     search_epic_lab_results,
 )
