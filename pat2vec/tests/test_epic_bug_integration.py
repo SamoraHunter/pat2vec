@@ -108,8 +108,6 @@ class TestEpicBugReproduction(unittest.TestCase):
             for t in inspector.get_table_names(schema=s)
         ]
 
-        print(f"Tables after empty batch save: {table_names}")
-
         # The fix ensures table is created even with empty data
         table_found = False
         for tn in ["raw_data_raw_epic_clinical_notes", "raw_epic_clinical_notes"]:

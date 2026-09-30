@@ -264,8 +264,6 @@ class TestCoreResusGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(f"Found {len(feature_cols)} core_resus feature columns")
-
     def test_core_resus_expected_values(self):
         """Validate specific expected CORE_RESUS feature values.
 
@@ -322,8 +320,6 @@ class TestCoreResusGet:
         assert (
             status_has_signal
         ), "At least one core_resus_status column should have value>0 across all patients"
-
-        print(f"Validated {len(core_resus_cols)} core_resus_status columns")
 
     def test_core_resus_data_retrieval(self):
         """Test core resus data retrieval - verify CORE_RESUS features can be retrieved."""

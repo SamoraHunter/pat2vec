@@ -236,8 +236,6 @@ class TestTextualObsGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(f"Found {len(feature_cols)} textual_obs feature columns")
-
     def test_textual_obs_data_retrieval(self):
         """Test textual_obs data retrieval - verify textual_obs features can be retrieved."""
         all_pat_list = self.pat2vec_obj.all_patient_list

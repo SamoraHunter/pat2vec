@@ -143,11 +143,7 @@ class TestPatMakerFullFlow(unittest.TestCase):
                             {"pid": test_patient_id},
                         ).scalar()
                         # Most dummy generators return data; verify > 0 for key tables
-                        if result == 0:
-                            print(
-                                f"Warning: Table {table_raw} exists but is empty for patient."
-                            )
-                        else:
+                        if result != 0:
                             self.assertGreater(
                                 result, 0, f"Should have saved data to {table_raw}"
                             )

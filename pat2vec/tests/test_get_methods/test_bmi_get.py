@@ -251,8 +251,6 @@ class TestBMIGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(f"Found {len(feature_cols)} BMI feature columns")
-
     def test_bmi_data_retrieval(self):
         """Test BMI data retrieval - verify BMI features can be retrieved."""
         all_pat_list = self.pat2vec_obj.all_patient_list
