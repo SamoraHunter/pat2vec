@@ -241,13 +241,7 @@ class TestHospSiteGet:
             )
         ]
 
-        if len(feature_cols) == 0:
-            print(
-                f"Note: No hosp_site_* summary feature columns found. "
-                f"Available columns: {list(all_features.columns)[:20]}...",
-            )
-
-        else:
+        if len(feature_cols) > 0:
             feature_data = all_features[feature_cols]
             non_null_counts = feature_data.notna().sum()
             totally_empty_cols = non_null_counts[non_null_counts == 0]
@@ -256,8 +250,6 @@ class TestHospSiteGet:
                 f"All hosp_site columns are empty - vectorisation is failing. "
                 f"Null columns: {list(totally_empty_cols.index)}"
             )
-
-        print(f"Found {len(feature_cols)} hosp_site feature columns")
 
     def test_hosp_site_data_retrieval(self) -> None:
         """Test hosp_site data retrieval - verify hosp_site features can be retrieved."""

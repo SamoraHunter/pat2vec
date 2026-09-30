@@ -370,10 +370,7 @@ class TestBedGet:
         ]
 
         if len(expected_found_in_data) > 0 and len(missing_bed_cols) > 0:
-            print(
-                f"Warning: Some bed features not generated: {missing_bed_cols}. "
-                f"Generated: {actual_bed_columns_found}",
-            )
+            pass
 
         for col in actual_bed_columns_found:
             values = all_features[col].dropna()
@@ -383,8 +380,6 @@ class TestBedGet:
                     f"Bed feature '{col}' contains non-binary values. "
                     f"Actual: {invalid_values.tolist()}, Expected: [0, 1]"
                 )
-
-        print(f"Found bed features: {actual_bed_columns_found}")
 
     def test_8_cleanup_verification(self):
         """Test cleanup verification - verify all temp files were removed."""

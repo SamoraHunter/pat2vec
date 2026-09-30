@@ -426,8 +426,6 @@ class TestPatAnnotationsGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(f"Found {len(feature_cols)} epr annotation feature columns")
-
     def test_merge_documents_from_db_functionality(self):
         """Test document merge functionality - verify the post-processing merge
 

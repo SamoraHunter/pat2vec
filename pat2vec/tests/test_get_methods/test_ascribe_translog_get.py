@@ -173,10 +173,6 @@ class TestAscribeTranslogGet:
         ), "All patient IDs should be casenumber (hospital number) strings"
 
     def test_2_config_and_pipeline_setup(self):
-        print(f"\nDEBUG TEST 2: main_options = {self.config_obj.main_options}")
-        print(
-            f"DEBUG TEST 2: ascribe_translog value = {self.config_obj.main_options.get('ascribe_translog', 'NOT FOUND')}",
-        )
         assert self.config_obj is not None, "Config object should not be None"
         assert (
             self.config_obj.main_options.get("ascribe_translog", False) is True
@@ -266,8 +262,6 @@ class TestAscribeTranslogGet:
             f"Ascribe translog columns are empty - vectorisation is failing. "
             f"Null columns: {list(totally_empty_cols.index)}"
         )
-
-        print(f"Found {len(feature_cols)} ascribe_translog feature columns")
 
     def test_ascribe_translog_expected_values(self):
         """Validate specific expected ascribe translog feature values.

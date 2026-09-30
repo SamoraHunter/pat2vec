@@ -247,8 +247,6 @@ class TestCovidGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(f"Found {len(feature_cols)} covid feature columns")
-
     def test_covid_expected_values(self):
         """Validate specific expected COVID-19 feature values.
 
@@ -261,20 +259,6 @@ class TestCovidGet:
         calculate_covid_features sets covid_positive = 1 for all patients.
         """
         all_features = get_all_features(self.config_obj)
-
-        print(f"\n=== DEBUG: Available columns ===")
-        print(list(all_features.columns))
-        print(f"\n=== DEBUG: all_features shape ===")
-        print(all_features.shape)
-        if "covid_positive" in all_features.columns:
-            print(f"\n=== DEBUG: covid_positive values ===")
-            for patient_id in self.patient_ids:
-                row = all_features[all_features["client_idcode"] == patient_id]
-                if not row.empty:
-                    val = row["covid_positive"].iloc[0]
-                    print(f"  {patient_id}: {val}")
-        else:
-            print("\n=== DEBUG: covid_positive column NOT FOUND ===")
 
         assert (
             "covid_positive" in all_features.columns

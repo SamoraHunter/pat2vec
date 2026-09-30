@@ -74,8 +74,6 @@ class TestEpicTablesCreation(unittest.TestCase):
             for t in inspector.get_table_names(schema=s)
         ]
 
-        print(f"Tables: {table_names}")
-
         # Check both potential naming conventions for SQLite
         table_found = False
         for table_name in [
@@ -131,8 +129,6 @@ class TestEpicTablesCreation(unittest.TestCase):
             for s in inspector.get_schema_names()
             for t in inspector.get_table_names(schema=s)
         ]
-
-        print(f"Tables: {table_names}")
 
         table_found = False
         for table_name in [

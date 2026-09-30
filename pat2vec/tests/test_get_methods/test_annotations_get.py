@@ -302,8 +302,6 @@ class TestAnnotationsGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(f"Found {len(feature_cols)} annotation feature columns")
-
     def test_annotations_data_retrieval(self):
         """Test annotations data retrieval - verify annotations features can be retrieved."""
         all_pat_list = self.pat2vec_obj.all_patient_list

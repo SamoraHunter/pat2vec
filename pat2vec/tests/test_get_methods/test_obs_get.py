@@ -267,8 +267,6 @@ class TestOBSGet:
             f"Null columns: {list(totally_empty_cols.index)}"
         )
 
-        print(f"Found {len(feature_cols)} observation feature columns")
-
     def test_obs_expected_values(self):
         """Validate specific expected observation feature values.
 

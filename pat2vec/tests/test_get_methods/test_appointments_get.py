@@ -162,10 +162,6 @@ class TestAppointmentsGet:
         ), "All patient IDs should be strings"
 
     def test_2_config_and_pipeline_setup(self):
-        print(f"\nDEBUG TEST 2: main_options = {self.config_obj.main_options}")
-        print(
-            f"DEBUG TEST 2: appointments value = {self.config_obj.main_options.get('appointments', 'NOT FOUND')}"
-        )
         assert self.config_obj is not None, "Config object should not be None"
         assert (
             self.config_obj.main_options.get("appointments", False) is True
@@ -251,8 +247,6 @@ class TestAppointmentsGet:
             f"All appointments columns are empty - vectorisation is failing. "
             f"Null columns: {list(totally_empty_cols.index)}"
         )
-
-        print(f"Found {len(feature_cols)} appointments feature columns")
 
     def test_appointments_expected_values(self):
         """Validate specific expected appointment feature values.

@@ -1143,3 +1143,190 @@ def remove_file_from_paths(
         except Exception as e:
             if verbosity > 0:
                 logger.error(f"Error removing {file_path}: {e}")
+
+
+def get_annotations_by_cui(
+    all_pat_list: list[str],
+    config_obj: Any,
+    cui_list: list[str] | list[int],
+    overwrite: bool = False,
+) -> str:
+    """Retrieves annotations filtered by CUI codes without loading full merged data into RAM.
+
+    This function builds a merged annotation file but only includes rows where
+    the 'cui' column matches one of the specified CUI codes. This keeps memory
+    usage low when you only need specific concepts.
+
+    Args:
+        all_pat_list: List of patient IDs to process
+        config_obj: Configuration object with storage backend settings
+        cui_list: List of CUI codes (strings or integers) to filter by
+        overwrite: Whether to overwrite existing output file
+
+    Returns:
+        Path to the filtered merged annotations CSV file
+
+    Example:
+        >>> cui_list = ['19453003', '40935003', '127579001']
+        >>> filtered_path = get_annotations_by_cui(
+        ...     all_pat_list=pat2vec_obj.all_patient_list,
+        ...     config_obj=pat2vec_obj.config_obj,
+        ...     cui_list=cui_list
+        ... )
+        >>> df_filtered = pd.read_csv(filtered_path)
+
+    """
+    from pat2vec.util.post_processing_build_methods import (
+        _generic_merged_builder,
+        optimize_dtypes,
+    )
+
+    # Convert CUIs to strings for comparison (most common storage format is string)
+    cui_list_str = [str(cui) for cui in cui_list]
+    cuis_set = set(cui_list_str)
+
+    def cui_filter_processor(df: pd.DataFrame) -> pd.DataFrame:
+        if df.empty or "cui" not in df.columns:
+            return df
+        # Convert CUI column to string for comparison (handles both int and str columns)
+        df["cui"] = df["cui"].astype(str)
+        filtered = df[df["cui"].isin(cuis_set)]
+        return optimize_dtypes(filtered)
+
+    return _generic_merged_builder(
+        all_pat_list=all_pat_list,
+        config_obj=config_obj,
+        output_filename=f"annots_filtered_cui_{'_'.join(sorted(cuis_set)[:5])}.csv",
+        standard_cols=EMPTY_ANNOT_COLS,
+        db_sources=[
+            ("annotations", "ann_epr_docs", "epr"),
+            ("annotations", "ann_mct_docs", "mct"),
+            ("annotations", "ann_textual_obs", "textual_obs"),
+            ("annotations", "ann_reports", "report"),
+            ("annotations", "ann_epic_medical_history", "epic_medical_history"),
+            ("annotations", "ann_epic_imaging_reports", "epic_imaging_reports"),
+            ("annotations", "ann_epic_clinical_notes", "epic_clinical_notes"),
+            ("annotations", "ann_epic_orders", "epic_orders"),
+            (
+                "annotations",
+                "ann_epic_clinical_notes_appointments",
+                "epic_clinical_notes_appointments",
+            ),
+        ],
+        file_retriever=lambda p, c: retrieve_pat_annots_mct_epr(
+            p,
+            c,
+            columns_epr=[*EMPTY_ANNOT_COLS, "cui", "concept_cui"],
+            columns_mct=[*EMPTY_ANNOT_COLS, "cui", "concept_cui"],
+            columns_to=[*EMPTY_ANNOT_COLS, "cui", "concept_cui"],
+            columns_report=[*EMPTY_ANNOT_COLS, "cui", "concept_cui"],
+            columns_epic_clinical_notes=[*EMPTY_ANNOT_COLS, "cui", "concept_cui"],
+            columns_epic_imaging_reports=[*EMPTY_ANNOT_COLS, "cui", "concept_cui"],
+            columns_epic_medical_history=[*EMPTY_ANNOT_COLS, "cui", "concept_cui"],
+            merge_columns=False,
+        ),
+        overwrite=overwrite,
+        post_chunk_processor=cui_filter_processor,
+        chunk_size=500,
+    )
+
+
+def get_docs_for_annotations(
+    all_pat_list: list[str],
+    config_obj: Any,
+    annotations_df: pd.DataFrame,
+    overwrite: bool = False,
+) -> str:
+    """Retrieves documents corresponding to annotation document_guid fields.
+
+    This function joins annotations with their corresponding documents.
+    It handles multiple possible guid fields (document_guid, basicobs_guid,
+    observation_guid, id) since documents come from different indices.
+
+    Args:
+        all_pat_list: List of patient IDs to process
+        config_obj: Configuration object with storage backend settings
+        annotations_df: DataFrame containing annotations with document_guid columns
+        overwrite: Whether to overwrite existing output file
+
+    Returns:
+        Path to the merged annotations-documents CSV file
+
+    Example:
+        >>> filtered_path = get_annotations_by_cui(
+        ...     all_pat_list=pat2vec_obj.all_patient_list,
+        ...     config_obj=pat2vec_obj.config_obj,
+       ...     cui_list=['19453003', '40935003']
+        ... )
+        >>> annots = pd.read_csv(filtered_path)
+        >>> docs_path = get_docs_for_annotations(
+        ...     all_pat_list=pat2vec_obj.all_patient_list,
+        ...     config_obj=pat2vec_obj.config_obj,
+        ...     annotations_df=annots
+        ... )
+        >>> docs_with_annots = pd.read_csv(docs_path)
+
+    """
+    from pat2vec.util.post_processing_build_methods import (
+        DOC_STANDARD_COLS,
+        _generic_merged_builder,
+        join_docs_to_annots,
+        retrieve_pat_annots_mct_epr,
+        retrieve_pat_docs_mct_epr,
+    )
+
+    annot_docs_columns = [*EMPTY_ANNOT_COLS, "document_guid"]
+
+    def doc_join_retriever(pat_id: str, cfg: Any) -> pd.DataFrame:
+        # Get annotations for this patient
+        pat_annots = retrieve_pat_annots_mct_epr(
+            pat_id,
+            cfg,
+            columns_epr=annot_docs_columns,
+            columns_mct=annot_docs_columns,
+            columns_to=annot_docs_columns,
+            columns_report=annot_docs_columns,
+            columns_epic_clinical_notes=annot_docs_columns,
+            columns_epic_clinical_notes_appointments=annot_docs_columns,
+            columns_epic_imaging_reports=annot_docs_columns,
+            columns_epic_medical_history=annot_docs_columns,
+            columns_epic_lab_results=annot_docs_columns,
+            merge_columns=False,
+        )
+
+        if pat_annots.empty:
+            return pd.DataFrame()
+
+        # Get documents for this patient
+        pat_docs = retrieve_pat_docs_mct_epr(
+            pat_id,
+            cfg,
+            columns_epr=DOC_STANDARD_COLS,
+            columns_mct=DOC_STANDARD_COLS,
+            columns_to=DOC_STANDARD_COLS,
+            columns_report=DOC_STANDARD_COLS,
+            columns_epic_clinical_notes=DOC_STANDARD_COLS,
+            columns_epic_clinical_notes_appointments=DOC_STANDARD_COLS,
+            columns_epic_imaging_reports=DOC_STANDARD_COLS,
+            columns_epic_medical_history=DOC_STANDARD_COLS,
+            columns_epic_orders=DOC_STANDARD_COLS,
+            columns_epic_lab_results=DOC_STANDARD_COLS,
+            merge_columns=False,
+        )
+
+        if pat_docs.empty:
+            return pat_annots
+
+        # Join documents to annotations
+        return join_docs_to_annots(pat_annots, pat_docs, drop_duplicates=True)
+
+    _generic_merged_builder(
+        all_pat_list=all_pat_list,
+        config_obj=config_obj,
+        output_filename="annots_joined_docs_filtered.csv",
+        standard_cols=[*EMPTY_ANNOT_COLS, *DOC_STANDARD_COLS],
+        db_sources=[],
+        file_retriever=doc_join_retriever,
+        overwrite=overwrite,
+        chunk_size=1,  # Process one patient at a time for correct joins
+    )
