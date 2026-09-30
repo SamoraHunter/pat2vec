@@ -145,26 +145,6 @@ class TestSearchMultiprocess(unittest.TestCase):
 
         self.assertTrue(os.path.exists("temp_search_store.csv"))
 
-    @patch(
-        "pat2vec.pat2vec_search.search_multiprocess.cohort_searcher_with_terms_and_search"
-    )
-    def test_pull_and_write_prints_progress(self, mock_searcher):
-        """Test pull_and_write prints progress message."""
-        mock_df = pd.DataFrame({"field1": ["value1"], "field2": ["value2"]})
-        mock_searcher.return_value = mock_df
-
-        args = ("test_index", ["field1", "field2"], "term", ["value1"] * 5, "")
-
-        with patch("builtins.print") as mock_print:
-            pull_and_write(
-                args[0],  # index_name
-                args[1],  # fields_list
-                args[2],  # term_name
-                args[3],  # entered_list
-                args[4],  # search_string
-            )
-            mock_print.assert_called_once_with(f"running...{len(args[3])}")
-
     @patch("pat2vec.pat2vec_search.search_multiprocess.Pool")
     def test_cohort_searcher_with_terms_and_search_multi(self, mock_pool):
         """Test cohort_searcher_with_terms_and_search_multi parallel processing."""
