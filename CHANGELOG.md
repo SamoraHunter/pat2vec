@@ -11,6 +11,8 @@ This document summarizes all changes made to the pat2vec repository since the la
 
 ### Added
 
+- Add `get_annotations_by_cui` function for efficient CUI-based annotation filtering (`6f39c8b`, SamoraHunter, 2026-09-28)
+- Add `get_docs_for_annotations` function to join annotations with source documents (`6f39c8b`, SamoraHunter, 2026-09-28)
 - Add ascribe_translog support with NHS number search (`3d2b3fd`, SamoraHunter, 2026-09-11)
 - Implement consistent feature structure for empty annotation results (`41a420d`, Samora Hunter, 2026-08-23)
 - Add `warn_on_missing=False` parameter to suppress warnings for missing tables (`7f79be6`, SamoraHunter, 2026-08-22)
@@ -25,6 +27,9 @@ This document summarizes all changes made to the pat2vec repository since the la
 
 ### Fixed
 
+- Use dynamic port instead of hardcoded 9200 in `docker_elastic.py` (`f14b9b9`, SamoraHunter, 2026-09-28)
+- Add request_timeout=60 to CogStack Elasticsearch connections to prevent hangs (`f14b9b9`, SamoraHunter, 2026-09-28)
+- Increase streaming_bulk timeout to 2m for large data ingestion (`f14b9b9`, SamoraHunter, 2026-09-28)
 - Handle missing `client_dob` column in `demo_to_latest` (`b713e45`, SamoraHunter, 2026-09-11)
 - Handle remaining edge cases and `generate_date_list` (`aa117f9`, Samora Hunter, 2026-09-01)
 - Improve data handling and notebook stability (`effec1a`, Samora Hunter, 2026-08-28)
@@ -35,7 +40,7 @@ This document summarizes all changes made to the pat2vec repository since the la
 
 ### Refactored
 
-- Remove debug print statements and fix logic (`c0babfd`, SamoraHunter, 2026-09-11)
+- Remove debug print statements from production code and verbose logging in search_multiprocess.py (`f14b9b9`, `8ee405c`, SamoraHunter, 2026-09-28)
 - Remove redundant Elasticsearch container setup (`0d13383`, Samora Hunter, 2026-09-11)
 - Implement client_idcode ↔ NHS number conversion functions (`d419d1f`, `99f2c6b`, SamoraHunter, 2026-09-09)
 - Improve credential handling and test reliability (`a6d2afd`, Samora Hunter, 2026-09-09)

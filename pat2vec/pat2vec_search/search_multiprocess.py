@@ -32,7 +32,6 @@ def pull_and_write(index_name, fields_list, term_name, entered_list, search_stri
     The header is not written to the file, so if you want a header, you need to add it manually.
 
     """
-    print(f"running...{len(entered_list)}")
     file_name = "temp_search_store.csv"
 
     df_write = cohort_searcher_with_terms_and_search(
@@ -86,9 +85,6 @@ def cohort_searcher_with_terms_and_search_multi(
     pat_list_master = [
         list_to_split[i : i + n] for i in range(0, len(list_to_split), n)
     ]
-    print(
-        f"Splitting {len(list_to_split)} items into {len(pat_list_master)} chunks for parallel processing.",
-    )
 
     # Prepare arguments for each process
     args_list = [
@@ -97,7 +93,6 @@ def cohort_searcher_with_terms_and_search_multi(
     ]
 
     with Pool() as pool:
-        print(f"Starting parallel search with {pool._processes} processes...")
         for _ in tqdm(
             pool.imap_unordered(pull_and_write, args_list),
             total=len(args_list),
