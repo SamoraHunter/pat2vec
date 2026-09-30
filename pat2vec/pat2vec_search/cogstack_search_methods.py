@@ -128,27 +128,38 @@ class CogStack:
             Exception: If Elasticsearch connection fails during initialization.
 
         """
-        if api:
-            self.elastic = elasticsearch.Elasticsearch(
-                hosts=hosts,
-                api_key=api_key,
-                verify_certs=False,
-                request_timeout=30,
-                max_retries=3,
-                retry_on_timeout=True,
-                connections_per_node=10,
-            )
-        else:
-            username, password = self._check_auth_details(username, password)  # type: ignore
-            self.elastic = elasticsearch.Elasticsearch(
-                hosts=hosts,
-                basic_auth=(username, password),
-                verify_certs=False,
-                request_timeout=30,
-                max_retries=3,
-                retry_on_timeout=True,
-                connections_per_node=10,
-            )
+        # Clear proxy environment variables to prevent requests from going through
+        # corporate proxies when connecting to Elasticsearch (common in dev environments)
+        original_http_proxy = os.environ.pop("http_proxy", None)
+        original_https_proxy = os.environ.pop("https_proxy", None)
+        try:
+            if api:
+                self.elastic = elasticsearch.Elasticsearch(
+                    hosts=hosts,
+                    api_key=api_key,
+                    verify_certs=False,
+                    request_timeout=30,
+                    max_retries=3,
+                    retry_on_timeout=True,
+                    connections_per_node=10,
+                )
+            else:
+                username, password = self._check_auth_details(username, password)  # type: ignore
+                self.elastic = elasticsearch.Elasticsearch(
+                    hosts=hosts,
+                    basic_auth=(username, password),
+                    verify_certs=False,
+                    request_timeout=90,
+                    max_retries=3,
+                    retry_on_timeout=True,
+                    connections_per_node=10,
+                )
+        finally:
+            # Restore proxy environment variables
+            if original_http_proxy is not None:
+                os.environ["http_proxy"] = original_http_proxy
+            if original_https_proxy is not None:
+                os.environ["https_proxy"] = original_https_proxy
 
     def _check_api_auth_details(
         self,

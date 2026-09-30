@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 from typing import Any
 
@@ -84,18 +85,32 @@ def ingest_data_to_elasticsearch(
             )
 
         # Initialize Elasticsearch client
-        if api_key:
-            es = Elasticsearch(
-                [{"host": host_name, "port": int(port), "scheme": scheme}],
-                api_key=api_key,
-                request_timeout=60,
-            )
-        else:
-            es = Elasticsearch(
-                [{"host": host_name, "port": int(port), "scheme": scheme}],
-                basic_auth=(username, password),
-                request_timeout=60,
-            )
+        # Clear proxy environment variables to prevent requests from going through
+        # corporate proxies when connecting to local Elasticsearch (common in dev environments)
+        logger.info(
+            f"Initializing ES client: host={host_name}, port={port}, scheme={scheme}",
+        )
+        original_http_proxy = os.environ.pop("http_proxy", None)
+        original_https_proxy = os.environ.pop("https_proxy", None)
+        try:
+            if api_key:
+                es = Elasticsearch(
+                    [{"host": host_name, "port": int(port), "scheme": scheme}],
+                    api_key=api_key,
+                    request_timeout=60,
+                )
+            else:
+                es = Elasticsearch(
+                    [{"host": host_name, "port": int(port), "scheme": scheme}],
+                    basic_auth=(username, password),
+                    request_timeout=60,
+                )
+        finally:
+            # Restore proxy environment variables
+            if original_http_proxy is not None:
+                os.environ["http_proxy"] = original_http_proxy
+            if original_https_proxy is not None:
+                os.environ["https_proxy"] = original_https_proxy
 
         # Check connection with retry logic for transient failures
         max_retries = 5  # Up to 5 retries (1 minute total with 10s interval)

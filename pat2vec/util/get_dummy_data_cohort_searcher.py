@@ -3907,25 +3907,51 @@ def populate_elastic_with_dummy_data(
                 schemas = json.load(f)
 
             logger.info(f"Applying schemas from {schema_path}...")
-            for index_name, schema_data in schemas.items():
-                # Delete index if it exists to ensure clean state with correct mapping
+
+            # Delete all existing indices first, then create them all
+            # This reduces network round trips and allows parallel processing
+            for index_name in schemas:
                 if cs.elastic.indices.exists(index=index_name):
                     cs.elastic.indices.delete(index=index_name)
-                    logger.info(f"Deleted existing index: {index_name}")
+                    logger.debug(f"Deleted existing index: {index_name}")
 
+            logger.info("Creating indices...")
+
+            for index_name, schema_data in schemas.items():
                 mappings = schema_data.get("mappings", {})
                 settings = schema_data.get("settings", {})
 
                 # Force dynamic mapping to True to ensure dummy fields are indexed
                 mappings["dynamic"] = True
 
-                # Create index
+                # Ensure single shard and no replicas for local/dev testing
+                # This prevents "primary shard not active" errors that cause 60s timeouts per index
+                if "index" not in settings:
+                    settings["index"] = {}
+                if "number_of_shards" not in settings["index"]:
+                    settings["index"]["number_of_shards"] = 1
+                if "number_of_replicas" not in settings["index"]:
+                    settings["index"]["number_of_replicas"] = 0
+
                 cs.elastic.indices.create(
                     index=index_name,
                     mappings=mappings,
                     settings=settings,
                 )
                 logger.info(f"Created index: {index_name} with custom schema")
+
+            # Wait for all indices to have at least yellow status (primary shards allocated)
+            logger.info("Waiting for all indices to be fully created...")
+            health_response = cs.elastic.cluster.health(
+                index=",".join(schemas.keys()),
+                wait_for_status="yellow",
+                timeout="30s",
+            )
+            if health_response.get("timed_out"):
+                health_msg = f"Indices not allocatable within 30s: {health_response}"
+                raise RuntimeError(health_msg)
+            logger.info(f"All indices ready (status: {health_response.get('status')})")
+
         except Exception as e:
             logger.error(f"Failed to apply Elastic schemas: {e}")
 

@@ -385,6 +385,8 @@ class ElasticContainer:
             f"ELASTICSEARCH_PASSWORD={self.password}",  # Compatibility with Bitnami images
             "-e",
             "ES_JAVA_OPTS=-Xms512m -Xmx512m",
+            "-e",
+            "cluster.routing.allocation.disk.threshold_enabled=false",  # Prevent disk watermark from blocking shard allocation
             self.image,
         ]
 
