@@ -9,6 +9,10 @@ connections. Support for environment variable overrides is available:
 - ELASTIC_PORT: Override port (default: 19200 for test instances)
 - ELASTIC_SCHEME: Override scheme (http/https, default: https)
 
+For UMLS API authentication:
+- UMLS_API_KEY: Primary environment variable for UMLS API key
+- UMLSAPI_KEY: Alternative environment variable for UMLS API key
+
 Any questions on what these details are please contact your local CogStack administrator.
 """
 
@@ -131,7 +135,39 @@ def validate_credentials(
 # If you do not have a UMLS account, you may apply for a license on the UMLS Terminology Services (UTS) website.
 # https://documentation.uts.nlm.nih.gov/rest/authentication.html
 
-# TODO: add option for UMLS api key auth
+umls_api_key: str = "dummy_umls_api_key"
+
+
+def get_umls_api_key() -> str:
+    """Get UMLS API key from environment variables or default credentials.
+
+    Returns the UMLS API key for authenticating with the UMLS REST API.
+    Supports the following lookup order:
+
+    1. UMLS_API_KEY environment variable (preferred)
+    2. UMLSAPI_KEY environment variable (alternative)
+    3. Default value defined in credentials.py
+
+    Environment Variables:
+        UMLS_API_KEY: Primary environment variable for UMLS API key
+        UMLSAPI_KEY: Alternative environment variable for UMLS API key
+
+    Returns:
+    -------
+        str: The UMLS API key string
+
+    Example:
+    -------
+        >>> api_key = get_umls_api_key()
+        >>> print(f"Using UMLS API key: {api_key[:8]}...")
+
+    Note:
+    ----
+        For production use, set the UMLS_API_KEY environment variable instead of
+        hardcoding credentials. Never commit actual API keys to version control.
+
+    """
+    return os.environ.get("UMLS_API_KEY", os.environ.get("UMLSAPI_KEY", umls_api_key))
 
 
 # SNOMED authentication from international and TRUD
