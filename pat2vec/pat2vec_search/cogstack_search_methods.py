@@ -133,6 +133,10 @@ class CogStack:
                 hosts=hosts,
                 api_key=api_key,
                 verify_certs=False,
+                request_timeout=30,
+                max_retries=3,
+                retry_on_timeout=True,
+                connections_per_node=10,
             )
         else:
             username, password = self._check_auth_details(username, password)  # type: ignore
@@ -140,6 +144,10 @@ class CogStack:
                 hosts=hosts,
                 basic_auth=(username, password),
                 verify_certs=False,
+                request_timeout=30,
+                max_retries=3,
+                retry_on_timeout=True,
+                connections_per_node=10,
             )
 
     def _check_api_auth_details(
@@ -271,7 +279,10 @@ class CogStack:
             request_timeout=request_timeout,
         )
         temp_results = []
-        self.elastic.count(index=index, query=query["query"], request_timeout=30)
+        self.elastic.options(request_timeout=30).count(
+            index=index,
+            query=query["query"],
+        )
         for hit in docs_generator:
             row = {}
             row["_index"] = hit["_index"]
