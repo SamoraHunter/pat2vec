@@ -54,7 +54,7 @@ class TestMainPat2VecMultiSourceIntegration(unittest.TestCase):
             batch_mode=True,  # type: ignore
             calculate_vectors=True,
             start_date=self.base_date,
-            days=0,  # Process for a single point to simplify date range logic
+            days=1,  # Process for a single day to simplify date range logic (minimum valid window)
             lookback=False,  # type: ignore
             main_options={
                 "bmi": True,
