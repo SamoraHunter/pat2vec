@@ -231,8 +231,11 @@ def prefetch_batches(pat2vec_obj: Any) -> list[BatchConfig]:
                     f"[INFO] Successfully processed and saved {config.name} batch",
                 )
 
+        except RuntimeError:
+            raise
         except Exception as e:
-            # Always print errors regardless of verbosity
             _logger.error(f"[ERROR] Error processing {config.name} batch: {e!s}")
+            msg = f"Error processing {config.name} batch"
+            raise RuntimeError(msg) from e
 
     return enabled_configs
