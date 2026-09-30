@@ -244,6 +244,13 @@ class config_class:
             all_patient_list: An optional list of patient IDs to process.
 
         """
+        if testing and remote_dump:
+            error_msg = (
+                "Cannot enable both `testing` and `remote_dump`. "
+                "Testing mode uses dummy data generators and does not support remote dumping."
+            )
+            raise ValueError(error_msg)
+
         if prefetch_pat_batches and individual_patient_window:
             logger.warning(
                 "Warning: 'prefetch_pat_batches' is not compatible with 'individual_patient_window'.",
@@ -1411,6 +1418,207 @@ class config_class:
                 logger.info(self.data_type_filter_dict)
                 logger.info(self.data_type_filter_dict.keys())
 
+        # Comprehensive validation after basic parameter assignments
+        self._validate_time_window_config()
+        self._validate_future_dates()
+        self._validate_required_fields()
+        self._validate_mutually_exclusive_options()
+
+        self._validate_config()
+
+    def _validate_config(self) -> None:
+        """Validates configuration parameters for consistency and correctness.
+
+        Performs validation checks including:
+            - Date range validation (start date must be before end date)
+            - Future date validation (no dates in the future allowed)
+            - Required field validation
+            - Mutually exclusive option validation
+
+        Raises:
+            ValueError: If any validation check fails with a descriptive error message.
+
+        """
+        errors = []
+        warnings = []
+
+        current_datetime = datetime.now()
+
+        # Validate future dates for global configuration
+        if self.global_start_year and self.global_start_month and self.global_start_day:
+            try:
+                start_year = int(self.global_start_year)
+                start_month = int(self.global_start_month)
+                start_day = int(self.global_start_day)
+
+                if (
+                    start_year > current_datetime.year
+                    or (
+                        start_year == current_datetime.year
+                        and start_month > current_datetime.month
+                    )
+                    or (
+                        start_year == current_datetime.year
+                        and start_month == current_datetime.month
+                        and start_day > current_datetime.day
+                    )
+                ):
+                    errors.append(
+                        f"Global start date ({start_year}-{start_month:02d}-{start_day:02d}) is in the future. "
+                        f"Current date is {current_datetime.strftime('%Y-%m-%d')}.",
+                    )
+
+            except (ValueError, TypeError):
+                pass
+
+        if self.global_end_year and self.global_end_month and self.global_end_day:
+            try:
+                end_year = int(self.global_end_year)
+                end_month = int(self.global_end_month)
+                end_day = int(self.global_end_day)
+
+                if (
+                    end_year > current_datetime.year
+                    or (
+                        end_year == current_datetime.year
+                        and end_month > current_datetime.month
+                    )
+                    or (
+                        end_year == current_datetime.year
+                        and end_month == current_datetime.month
+                        and end_day > current_datetime.day
+                    )
+                ):
+                    errors.append(
+                        f"Global end date ({end_year}-{end_month:02d}-{end_day:02d}) is in the future. "
+                        f"Current date is {current_datetime.strftime('%Y-%m-%d')}.",
+                    )
+
+            except (ValueError, TypeError):
+                pass
+
+        # Validate individual patient window dates if using IPW
+        if self.individual_patient_window and hasattr(
+            self,
+            "individual_patient_window_df",
+        ):
+            start_col = self.individual_patient_window_start_column_name
+            end_col = f"{start_col}_end_date" if start_col else None
+
+            if (
+                start_col
+                and start_col in self.individual_patient_window_df.columns
+                and end_col
+                and end_col in self.individual_patient_window_df.columns
+            ):
+                try:
+                    df_start_dates = pd.to_datetime(
+                        self.individual_patient_window_df[start_col],
+                        errors="coerce",
+                        utc=True,
+                    )
+                    df_end_dates = pd.to_datetime(
+                        self.individual_patient_window_df[end_col],
+                        errors="coerce",
+                        utc=True,
+                    )
+
+                    invalid_date_pairs = df_start_dates.notna() & df_end_dates.notna()
+
+                    if invalid_date_pairs.any():
+                        start_as_dt = pd.to_datetime(df_start_dates[invalid_date_pairs])
+                        end_as_dt = pd.to_datetime(df_end_dates[invalid_date_pairs])
+
+                        future_mask = (
+                            (start_as_dt.dt.year > current_datetime.year)
+                            | (
+                                (start_as_dt.dt.year == current_datetime.year)
+                                & (start_as_dt.dt.month > current_datetime.month)
+                            )
+                            | (
+                                (start_as_dt.dt.year == current_datetime.year)
+                                & (start_as_dt.dt.month == current_datetime.month)
+                                & (start_as_dt.dt.day > current_datetime.day)
+                            )
+                        ) | (
+                            (end_as_dt.dt.year > current_datetime.year)
+                            | (
+                                (end_as_dt.dt.year == current_datetime.year)
+                                & (end_as_dt.dt.month > current_datetime.month)
+                            )
+                            | (
+                                (end_as_dt.dt.year == current_datetime.year)
+                                & (end_as_dt.dt.month == current_datetime.month)
+                                & (end_as_dt.dt.day > current_datetime.day)
+                            )
+                        )
+
+                        start_after_end = start_as_dt > end_as_dt
+
+                        if future_mask.any():
+                            errors.append(
+                                f"Found {future_mask.sum()} patient(s) with future dates in IPW configuration.",
+                            )
+
+                        if start_after_end.any():
+                            errors.append(
+                                f"Found {start_after_end.sum()} patient(s) where start date is after end date in IPW configuration.",
+                            )
+
+                except Exception:
+                    pass
+
+        # Validate mutually exclusive options
+        if self.prefetch_pat_batches and self.individual_patient_window:
+            warnings.append(
+                "'prefetch_pat_batches' is not compatible with 'individual_patient_window'. "
+                "Disabling prefetch as individual patient windows require patient-specific time windows.",
+            )
+
+        # Check required fields for database backend
+        if self.storage_backend == "database":
+            if not self.db_connection_string:
+                errors.append(
+                    "`storage_backend` is 'database' but no `db_connection_string` provided. "
+                    "Either provide a connection string or set storage_backend='file'.",
+                )
+
+        # Check required fields for IPW
+        if self.individual_patient_window:
+            if not hasattr(self, "individual_patient_window_df") or (
+                self.individual_patient_window_df is None
+            ):
+                errors.append(
+                    "`individual_patient_window` is True but `individual_patient_window_df` is not provided. "
+                    "A DataFrame with patient IDs and start dates is required for individual patient window mode.",
+                )
+            elif self.individual_patient_window_df.empty:
+                errors.append(
+                    "`individual_patient_window_df` is empty. Please provide a DataFrame with patient data.",
+                )
+
+            if not self.individual_patient_id_column_name:
+                errors.append(
+                    "`individual_patient_id_column_name` must be specified when using `individual_patient_window`. "
+                    "This should match the column name containing patient identifiers in your DataFrame.",
+                )
+
+        # Check that add_opc4s requires add_icd10
+        if self.add_opc4s and not self.add_icd10:
+            errors.append(
+                "`add_opc4s` requires `add_icd10` to be True. "
+                "OPC4S codes can only be appended when ICD-10 codes are included.",
+            )
+
+        # Raise errors and warnings
+        if errors:
+            error_msg = "\n".join(f"- {err}" for err in errors)
+            error_summary = f"Configuration validation failed:\n{error_msg}"
+            raise ValueError(error_summary)
+
+        for warning in warnings:
+            logger.warning(warning)
+
     def _get_test_options_dict(self) -> dict[str, bool]:
         """Returns a dictionary of implemented testing functions.
 
@@ -1666,6 +1874,295 @@ class config_class:
             logger.warning(
                 f"Warning: Could not validate global dates due to invalid values: {e}",
             )
+
+    def _validate_time_window_config(self) -> None:
+        """Validates time window configuration parameters.
+
+        Checks that:
+            - years, months, days are non-negative integers
+            - start_date + time_delta produces a valid end date
+            - For lookback=True, window makes sense (start_date is 'end' of window)
+            - Time delta components are not all zero
+
+        Raises:
+            ValueError: If any time window validation fails.
+
+        """
+        errors = []
+
+        # Validate non-negative integer values for time components
+        if self.years < 0:
+            errors.append(
+                f"`years` must be a non-negative integer, got {self.years}.",
+            )
+        if self.months < 0:
+            errors.append(
+                f"`months` must be a non-negative integer, got {self.months}.",
+            )
+        if self.days < 0:
+            errors.append(
+                f"`days` must be a non-negative integer, got {self.days}.",
+            )
+
+        # Validate that time delta is not zero
+        if self.years == 0 and self.months == 0 and self.days == 0:
+            errors.append(
+                "Time window cannot be zero duration. "
+                "Please provide at least one of years, months, or days > 0.",
+            )
+
+        # Validate that start_date + time_delta produces a valid end date
+        try:
+            if self.lookback:
+                # For lookback=True: window is [start_date - time_delta, start_date]
+                # start_date should be the END of the window
+                window_start = self.start_date - self.time_delta
+                if window_start > self.start_date:
+                    errors.append(
+                        f"Invalid time window: with lookback=True, "
+                        f"window start ({window_start}) cannot be after window end ({self.start_date})."
+                        " This may indicate time_delta is negative or start_date is too early.",
+                    )
+            else:
+                # For lookback=False: window is [start_date, start_date + time_delta]
+                window_end = self.start_date + self.time_delta
+                if window_end < self.start_date:
+                    errors.append(
+                        f"Invalid time window: with lookback=False, "
+                        f"window end ({window_end}) cannot be before window start ({self.start_date})."
+                        " This may indicate time_delta is negative.",
+                    )
+        except (ValueError, TypeError) as e:
+            errors.append(
+                f"Could not validate time window calculation: {e}. "
+                f"start_date={self.start_date}, years={self.years}, months={self.months}, days={self.days}.",
+            )
+
+        if errors:
+            error_msg = "\n".join(f"- {err}" for err in errors)
+            error_summary = f"Time window validation failed:\n{error_msg}"
+            raise ValueError(error_summary)
+
+    def _validate_future_dates(self) -> None:
+        """Validates that no dates are set in the future.
+
+        Checks:
+            - start_date cannot be in the future (relative to current datetime)
+            - Global dates must be before current date
+            - IPW start dates from dataframe cannot be in the future
+
+        Raises:
+            ValueError: If any future date validation fails.
+
+        """
+        errors = []
+        current_datetime = datetime.now()
+
+        # Validate start_date is not in the future
+        if self.start_date > current_datetime:
+            errors.append(
+                f"`start_date` ({self.start_date}) cannot be in the future. "
+                f"Current datetime is {current_datetime}.",
+            )
+
+        # Validate global dates are not in the future (only check actual date values)
+        try:
+            if (
+                self.global_start_year
+                and self.global_start_month
+                and self.global_start_day
+            ):
+                start_year = int(self.global_start_year)
+                start_month = int(self.global_start_month)
+                start_day = int(self.global_start_day)
+
+                # Only validate if date components are valid
+                try:
+                    global_start_date = datetime(start_year, start_month, start_day)
+                    if global_start_date > current_datetime.replace(
+                        hour=0,
+                        minute=0,
+                        second=0,
+                        microsecond=0,
+                    ):
+                        errors.append(
+                            f"Global start date ({start_year}-{start_month:02d}-{start_day:02d}) is in the future. "
+                            f"Current date is {current_datetime.strftime('%Y-%m-%d')}.",
+                        )
+                except ValueError:
+                    pass  # Invalid date values will be caught elsewhere
+
+            if self.global_end_year and self.global_end_month and self.global_end_day:
+                end_year = int(self.global_end_year)
+                end_month = int(self.global_end_month)
+                end_day = int(self.global_end_day)
+
+                try:
+                    global_end_date = datetime(end_year, end_month, end_day)
+                    if global_end_date > current_datetime.replace(
+                        hour=0,
+                        minute=0,
+                        second=0,
+                        microsecond=0,
+                    ):
+                        errors.append(
+                            f"Global end date ({end_year}-{end_month:02d}-{end_day:02d}) is in the future. "
+                            f"Current date is {current_datetime.strftime('%Y-%m-%d')}.",
+                        )
+                except ValueError:
+                    pass  # Invalid date values will be caught elsewhere
+        except (ValueError, TypeError):
+            pass
+
+        # Validate IPW start dates are not in the future
+        if self.individual_patient_window and hasattr(
+            self,
+            "individual_patient_window_df",
+        ):
+            start_col = getattr(
+                self,
+                "individual_patient_window_start_column_name",
+                None,
+            )
+
+            if start_col and start_col in self.individual_patient_window_df.columns:
+                try:
+                    df_dates = pd.to_datetime(
+                        self.individual_patient_window_df[start_col],
+                        errors="coerce",
+                        utc=True,
+                    )
+
+                    current_date_only = current_datetime.replace(
+                        hour=0,
+                        minute=0,
+                        second=0,
+                        microsecond=0,
+                    )
+                    future_mask = (
+                        df_dates.dt.tz_localize(None).dt.floor("D") > current_date_only
+                    )
+
+                    if future_mask.any():
+                        errors.append(
+                            f"Found {future_mask.sum()} patient(s) with future start dates in IPW DataFrame. "
+                            f"Future dates are not allowed.",
+                        )
+                except Exception:
+                    pass  # Date parsing issues will be caught elsewhere
+
+        if errors:
+            error_msg = "\n".join(f"- {err}" for err in errors)
+            error_summary = f"Future date validation failed:\n{error_msg}"
+            raise ValueError(error_summary)
+
+    def _validate_required_fields(self) -> None:
+        """Validates that required fields are properly configured.
+
+        Checks:
+            - Credentials path exists or will be provided
+            - IPW required columns exist in dataframe when using individual_patient_window
+            - Database connection string when using database backend (if not testing)
+
+        Raises:
+            ValueError: If any required field validation fails.
+
+        """
+        errors = []
+
+        # Validate credentials_path handling
+        if self.credentials_path and os.path.exists(self.credentials_path):
+            logger.info(f"Credentials file found at: {self.credentials_path}")
+        elif not os.path.exists(self.credentials_path) and not self.testing:
+            logger.warning(
+                f"Credentials file not found at {self.credentials_path}. "
+                "This may cause authentication issues later.",
+            )
+
+        # Validate IPW required columns in dataframe
+        if self.individual_patient_window:
+            required_columns = []
+
+            if hasattr(self, "individual_patient_id_column_name"):
+                required_columns.append(
+                    self.individual_patient_id_column_name,
+                )
+            else:
+                required_columns.append("client_idcode")
+
+            if hasattr(self, "individual_patient_window_start_column_name"):
+                start_col = self.individual_patient_window_start_column_name
+                if start_col:
+                    required_columns.append(start_col)
+            else:
+                # Default column names for IPW
+                if self.lookback:
+                    required_columns.append("anchor_date")
+                else:
+                    required_columns.append("start_date")
+
+            missing_columns = []
+            for col in required_columns:
+                if (
+                    hasattr(self, "individual_patient_window_df")
+                    and self.individual_patient_window_df is not None
+                    and col not in self.individual_patient_window_df.columns
+                ):
+                    missing_columns.append(col)
+
+            if missing_columns:
+                errors.append(
+                    f"IPW requires columns '{missing_columns}' in individual_patient_window_df, "
+                    "but they were not found. Please provide a DataFrame with all required columns.",
+                )
+
+        # Validate database backend configuration (unless in testing)
+        if self.storage_backend == "database":
+            if not self.db_connection_string:
+                if not self.testing:
+                    errors.append(
+                        "`storage_backend` is 'database' but no `db_connection_string` provided. "
+                        "Provide a connection string or set storage_backend='file'.",
+                    )
+
+        if errors:
+            error_msg = "\n".join(f"- {err}" for err in errors)
+            error_summary = f"Required fields validation failed:\n{error_msg}"
+            raise ValueError(error_summary)
+
+    def _validate_mutually_exclusive_options(self) -> None:
+        """Validates mutually exclusive configuration options.
+
+        Checks that:
+            - testing and remote_dump should not both be enabled
+            - add_opc4s requires add_icd10 to be True
+
+        Raises:
+            ValueError: If any mutually exclusive option validation fails.
+
+        """
+        errors = []
+
+        # Validate testing and remote_dump are not both enabled
+        if self.testing and self.remote_dump:
+            errors.append(
+                "Cannot enable both `testing` and `remote_dump`. "
+                "Testing mode uses dummy data generators and does not support remote dumping.",
+            )
+
+        # Validate add_opc4s requires add_icd10
+        if self.add_opc4s and not self.add_icd10:
+            errors.append(
+                "`add_opc4s` requires `add_icd10` to be True. "
+                "OPC4S codes can only be appended when ICD-10 codes are included.",
+            )
+
+        if errors:
+            error_msg = "\n".join(f"- {err}" for err in errors)
+            error_summary = (
+                f"Mutually exclusive options validation failed:\n{error_msg}"
+            )
+            raise ValueError(error_summary)
 
 
 def update_global_start_date(self: T_config, start_date: datetime) -> T_config:
