@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
+import pytest
 
 from pat2vec.main_pat2vec import main
 
@@ -71,246 +72,105 @@ def _create_pat2vec_obj():
     return obj
 
 
-def test_get_raw_drugs():
-    """Test get_raw_drugs returns a DataFrame."""
-    with patch("pat2vec.util.retrieve_data.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "drug_name": ["Aspirin"]})
-        mock_get_df.return_value = mock_df
+test_parameters = [
+    (
+        "get_raw_drugs",
+        ["client_idcode", "drug_name"],
+        {"client_idcode": ["P1"], "drug_name": ["Aspirin"]},
+        "pat2vec.util.retrieve_data.get_df_from_db",
+    ),
+    (
+        "get_raw_bloods",
+        ["client_idcode", "lab_name"],
+        {"client_idcode": ["P1"], "lab_name": ["WBC"]},
+        "pat2vec.util.retrieve_data.get_df_from_db",
+    ),
+]
 
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_drugs("P1")
+method_test_names = [
+    "get_raw_epr_docs",
+    "get_raw_demographics",
+    "get_raw_mct_docs",
+    "get_raw_textual_obs",
+    "get_raw_reports",
+    "get_raw_diagnostics",
+    "get_raw_news",
+    "get_raw_bmi",
+    "get_raw_appointments",
+    "get_raw_covid",
+    "get_raw_smoking",
+    "get_raw_core_02",
+    "get_raw_bed",
+    "get_raw_vte",
+    "get_raw_hospsite",
+    "get_raw_resus",
+    "get_raw_obs",
+]
 
-        assert not result.empty
-        mock_get_df.assert_called_once()
-
-
-def test_get_raw_bloods():
-    """Test get_raw_bloods returns a DataFrame."""
-    with patch("pat2vec.util.retrieve_data.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "lab_name": ["WBC"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_bloods("P1")
-
-        assert not result.empty
-
-
-def test_get_raw_epr_docs():
-    """Test get_raw_epr_docs returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "body_analysed": ["Note"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_epr_docs("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_demographics():
-    """Test get_raw_demographics returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "updatetime": ["2020-01-01"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_demographics("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_mct_docs():
-    """Test get_raw_mct_docs returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "text": ["MCT note"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_mct_docs("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_textual_obs():
-    """Test get_raw_textual_obs returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "textualObs": ["Obs text"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_textual_obs("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_reports():
-    """Test get_raw_reports returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "report": ["Report content"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_reports("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_diagnostics():
-    """Test get_raw_diagnostics returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "diagnosis": ["Dx"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_diagnostics("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_news():
-    """Test get_raw_news returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "news_score": [5]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_news("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_bmi():
-    """Test get_raw_bmi returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "bmi_value": [25.5]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_bmi("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_appointments():
-    """Test get_raw_appointments returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame(
-            {"client_idcode": ["P1"], "appointment_date": ["2020-01-01"]}
+for method_name in method_test_names:
+    column_mappings = {
+        "get_raw_epr_docs": {"client_idcode": ["P1"], "body_analysed": ["Note"]},
+        "get_raw_demographics": {"client_idcode": ["P1"], "updatetime": ["2020-01-01"]},
+        "get_raw_mct_docs": {"client_idcode": ["P1"], "text": ["MCT note"]},
+        "get_raw_textual_obs": {"client_idcode": ["P1"], "textualObs": ["Obs text"]},
+        "get_raw_reports": {"client_idcode": ["P1"], "report": ["Report content"]},
+        "get_raw_diagnostics": {"client_idcode": ["P1"], "diagnosis": ["Dx"]},
+        "get_raw_news": {"client_idcode": ["P1"], "news_score": [5]},
+        "get_raw_bmi": {"client_idcode": ["P1"], "bmi_value": [25.5]},
+        "get_raw_appointments": {
+            "client_idcode": ["P1"],
+            "appointment_date": ["2020-01-01"],
+        },
+        "get_raw_covid": {"client_idcode": ["P1"], "covid_result": ["Positive"]},
+        "get_raw_smoking": {"client_idcode": ["P1"], "smoking_status": ["Non-smoker"]},
+        "get_raw_core_02": {"client_idcode": ["P1"], "spo2": [98]},
+        "get_raw_bed": {"client_idcode": ["P1"], "bed_number": ["ICU-1"]},
+        "get_raw_vte": {"client_idcode": ["P1"], "vte_status": ["High"]},
+        "get_raw_hospsite": {"client_idcode": ["P1"], "hospital_site": ["Site A"]},
+        "get_raw_resus": {"client_idcode": ["P1"], "resus_status": ["Full code"]},
+        "get_raw_obs": {"client_idcode": ["P1"], "observation": ["Value"]},
+    }
+    response_data = column_mappings[method_name]
+    expected_cols = list(response_data.keys())
+    test_parameters.append(
+        (
+            method_name,
+            expected_cols,
+            response_data,
+            "pat2vec.util.retrieve_data.get_df_from_db",
         )
+    )
+
+test_parameters.append(
+    (
+        "get_all_features",
+        ["client_idcode", "feature1"],
+        {"client_idcode": ["P1"], "feature1": [1]},
+        None,
+    )
+)
+
+
+@pytest.mark.parametrize(
+    ("method_name", "expected_cols", "response_data", "patch_location"),
+    test_parameters,
+)
+def test_get_methods_database(
+    method_name, expected_cols, response_data, patch_location
+):
+    if patch_location:
+        patch_target = f"{patch_location}"
+    else:
+        patch_target = "pat2vec.util.helper_functions.get_all_features"
+
+    with patch(patch_target) as mock_get_df:
+        mock_df = pd.DataFrame(response_data)
         mock_get_df.return_value = mock_df
 
         pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_appointments("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_covid():
-    """Test get_raw_covid returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "covid_result": ["Positive"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_covid("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_smoking():
-    """Test get_raw_smoking returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame(
-            {"client_idcode": ["P1"], "smoking_status": ["Non-smoker"]}
-        )
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_smoking("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_core_02():
-    """Test get_raw_core_02 returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "spo2": [98]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_core_02("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_bed():
-    """Test get_raw_bed returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "bed_number": ["ICU-1"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_bed("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_vte():
-    """Test get_raw_vte returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "vte_status": ["High"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_vte("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_hospsite():
-    """Test get_raw_hospsite returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "hospital_site": ["Site A"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_hospsite("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_resus():
-    """Test get_raw_resus returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "resus_status": ["Full code"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_resus("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_raw_obs():
-    """Test get_raw_obs returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_df_from_db") as mock_get_df:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "observation": ["Value"]})
-        mock_get_df.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_raw_obs("P1")
-
-        assert isinstance(result, pd.DataFrame)
-
-
-def test_get_all_features():
-    """Test get_all_features returns a DataFrame."""
-    with patch("pat2vec.util.helper_functions.get_all_features") as mock_get_all:
-        mock_df = pd.DataFrame({"client_idcode": ["P1"], "feature1": [1]})
-        mock_get_all.return_value = mock_df
-
-        pat2vec_obj = _create_pat2vec_obj()
-        result = pat2vec_obj.get_all_features()
+        method = getattr(pat2vec_obj, method_name)
+        result = method() if method_name == "get_all_features" else method("P1")
 
         assert not result.empty
+        assert isinstance(result, pd.DataFrame)
+        assert set(result.columns) == set(expected_cols)
