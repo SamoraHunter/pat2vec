@@ -64,7 +64,7 @@ class TestTextualObsIntegration(unittest.TestCase):
             main_options={
                 "textual_obs": True,
             },
-            days=0,
+            days=1,
         )
         self.config.textual_obs_time_field = "basicobs_entered"  # Align with dummy data
         self.engine = self.config.db_engine

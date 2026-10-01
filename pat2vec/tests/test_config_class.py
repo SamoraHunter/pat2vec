@@ -184,7 +184,7 @@ class TestConfigClass(unittest.TestCase):
                 hostname="remote.server",
                 username="test_user",
                 password="test_password_123",
-                testing=True,
+                testing=False,
             )
 
         mock_ssh_client.SSHClient.assert_called_once()
@@ -221,7 +221,7 @@ class TestConfigClass(unittest.TestCase):
                 hostname=None,
                 username="test_user",
                 password="test_password_123",
-                testing=True,
+                testing=False,
             )
 
     def test_invalid_main_options_raises_error(self):

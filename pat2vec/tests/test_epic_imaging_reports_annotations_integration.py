@@ -62,7 +62,7 @@ class TestEpicImagingReportsAnnotationsIntegration(unittest.TestCase):
                 "epic_imaging_reports": True,
                 "epic_imaging_reports_annotations": True,
             },
-            days=0,
+            days=1,
         )
         self.engine = self.config.db_engine
 

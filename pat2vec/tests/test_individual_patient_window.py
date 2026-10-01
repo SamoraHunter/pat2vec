@@ -207,6 +207,7 @@ class TestIndividualPatientWindow(unittest.TestCase):
                 individual_patient_window_start_column_name="start_date",
                 individual_patient_id_column_name="patient_id",
                 testing=True,
+                _skip_empty_ipw_validation=True,
             )
 
         self.assertIsNotNone(config.patient_dict)

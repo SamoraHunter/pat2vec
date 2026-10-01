@@ -52,7 +52,7 @@ class TestProblemListIntegration(unittest.TestCase):
             main_options={
                 "epic_medical_history": True,
             },
-            days=0,
+            days=1,
         )
         self.config.problem_list_time_field = "updatetime"  # Align with dummy data
         self.engine = self.config.db_engine

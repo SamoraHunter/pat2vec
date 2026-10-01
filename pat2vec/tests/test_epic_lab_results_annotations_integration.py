@@ -64,7 +64,7 @@ class TestEpicLabResultsAnnotationsIntegration(unittest.TestCase):
                 "epic_lab_results": True,
                 "annotations": True,
             },
-            days=0,
+            days=1,
         )
         self.engine = self.config.db_engine
 

@@ -50,7 +50,7 @@ class TestEpicEncountersIntegration(unittest.TestCase):
             main_options={
                 "epic_encounters": True,
             },
-            days=0,
+            days=1,
         )
         self.config.epic_encounters_time_field = (
             "activity_AdmissionDate"  # Align with dummy data

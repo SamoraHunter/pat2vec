@@ -50,7 +50,7 @@ class TestDrugsIntegration(unittest.TestCase):
             main_options={
                 "drugs": True,
             },
-            days=0,
+            days=1,
         )
         self.config.drug_time_field = "order_createdwhen"  # Align with dummy data
         self.engine = self.config.db_engine

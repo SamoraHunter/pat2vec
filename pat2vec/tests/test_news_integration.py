@@ -50,7 +50,7 @@ class TestNEWSIntegration(unittest.TestCase):
             main_options={
                 "news": True,
             },
-            days=0,
+            days=1,
         )
         self.config.news_time_field = (
             "observationdocument_recordeddtm"  # Align with dummy data

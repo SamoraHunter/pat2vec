@@ -52,7 +52,7 @@ class TestDiagnosticsIntegration(unittest.TestCase):
             main_options={
                 "diagnostics": True,
             },
-            days=0,
+            days=1,
         )
         self.config.diagnostic_time_field = "order_createdwhen"  # Align with dummy data
         self.engine = self.config.db_engine

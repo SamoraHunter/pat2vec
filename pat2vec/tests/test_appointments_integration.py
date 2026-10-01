@@ -50,7 +50,7 @@ class TestAppointmentsIntegration(unittest.TestCase):
             main_options={
                 "appointments": True,
             },
-            days=0,
+            days=1,
         )
         self.config.appointments_time_field = (
             "AppointmentDateTime"  # Align with dummy data

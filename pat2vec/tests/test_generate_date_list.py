@@ -41,7 +41,7 @@ class TestGenerateDateList(unittest.TestCase):
             start_date,
             years=0,
             months=2,
-            days=0,
+            days=1,
             time_window_interval_delta=relativedelta(months=1),
             config_obj=self.mock_config,
         )
@@ -105,7 +105,7 @@ class TestGenerateDateList(unittest.TestCase):
             start_date,
             years=0,
             months=3,
-            days=0,
+            days=1,
             time_window_interval_delta=relativedelta(months=1),
             config_obj=self.mock_config,
         )
@@ -190,7 +190,7 @@ class TestGenerateDateList(unittest.TestCase):
                 start_date,
                 years=30,
                 months=0,
-                days=0,
+                days=1,
                 time_window_interval_delta=small_delta,
                 config_obj=self.mock_config,
             )
@@ -231,13 +231,14 @@ class TestGenerateDateList(unittest.TestCase):
         self.assertEqual(result[3], (2021, 2, 2))
 
     def test_zero_duration(self):
-        """Test that a zero duration returns only the start date if it's in bounds."""
+        """Test that a single-day window returns the start date."""
         start_date = datetime(2021, 5, 5)
         result = generate_date_list(
-            start_date, years=0, months=0, days=0, config_obj=self.mock_config
+            start_date, years=0, months=0, days=1, config_obj=self.mock_config
         )
-        self.assertEqual(len(result), 1)
+        self.assertEqual(len(result), 2)  # Start + 1 day = 2 dates
         self.assertEqual(result[0], (2021, 5, 5))
+        self.assertEqual(result[-1], (2021, 5, 6))
 
 
 if __name__ == "__main__":

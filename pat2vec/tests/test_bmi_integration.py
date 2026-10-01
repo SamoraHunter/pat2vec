@@ -50,7 +50,7 @@ class TestBMIIntegration(unittest.TestCase):
             main_options={
                 "bmi": True,
             },
-            days=0,
+            days=1,
         )
         self.config.bmi_time_field = (
             "observationdocument_recordeddtm"  # Align with dummy data

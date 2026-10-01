@@ -170,5 +170,34 @@ def get_umls_api_key() -> str:
     return os.environ.get("UMLS_API_KEY", os.environ.get("UMLSAPI_KEY", umls_api_key))
 
 
-# SNOMED authentication from international and TRUD
-# TODO add arg for api key auth
+snomed_api_key: str = "dummy_snomed_api_key"
+
+
+def get_snomed_api_key() -> str:
+    """Get SNOMED API key from environment variables or default credentials.
+
+    Returns the SNOMED API key for authenticating with SNOMED International
+    and TRUD services. Supports the following lookup order:
+
+    1. SNOMED_API_KEY environment variable (preferred)
+    2. Default value defined in credentials.py
+
+    Environment Variables:
+        SNOMED_API_KEY: Primary environment variable for SNOMED API key
+
+    Returns:
+    -------
+        str: The SNOMED API key string
+
+    Example:
+    -------
+        >>> api_key = get_snomed_api_key()
+        >>> print(f"Using SNOMED API key: {api_key[:8]}...")
+
+    Note:
+    ----
+        For production use, set the SNOMED_API_KEY environment variable instead of
+        hardcoding credentials. Never commit actual API keys to version control.
+
+    """
+    return os.environ.get("SNOMED_API_KEY", snomed_api_key)

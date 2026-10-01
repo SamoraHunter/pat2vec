@@ -61,7 +61,7 @@ class TestReportsIntegration(unittest.TestCase):
             main_options={
                 "annotations_reports": True,  # Enable annotation processing for Reports
             },
-            days=0,
+            days=1,
         )
         self.config.reports_time_field = "updatetime"  # Align with dummy data
         self.engine = self.config.db_engine

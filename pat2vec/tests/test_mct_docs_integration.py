@@ -61,7 +61,7 @@ class TestMCTDocsIntegration(unittest.TestCase):
             main_options={
                 "annotations_mrc": True,
             },
-            days=0,
+            days=1,
         )
         self.engine = self.config.db_engine
 

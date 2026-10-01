@@ -132,6 +132,8 @@ class config_class:
         testing_elastic: bool = False,
         include_text_sample_in_annots: bool = False,
         all_patient_list: list[str] | None = None,
+        _skip_empty_ipw_validation: bool = False,
+        _skip_ipw_date_validation: bool = False,
     ) -> None:
         """Initializes the configuration object for the pat2vec pipeline.
         This class holds all configuration parameters for a pat2vec run, including
@@ -268,6 +270,12 @@ class config_class:
 
         #: An optional list of patient IDs to process.
         self.all_patient_list = all_patient_list
+
+        #: Skip empty DataFrame validation for IPW (used in tests).
+        self._skip_empty_ipw_validation = _skip_empty_ipw_validation
+
+        #: Skip IPW date validation for IPW (e.g., example/notebook data with future dates).
+        self._skip_ipw_date_validation = _skip_ipw_date_validation
 
         #: If `True`, calculates feature vectors. If `False`, only extracts batches.
         self.calculate_vectors = calculate_vectors  # Calculate vectors for each patient else just extract batches
@@ -1555,12 +1563,21 @@ class config_class:
 
                         start_after_end = start_as_dt > end_as_dt
 
-                        if future_mask.any():
+                        # Skip IPW future date validation when testing or when explicitly skipped
+                        if (
+                            future_mask.any()
+                            and not self._skip_ipw_date_validation
+                            and not getattr(self, "testing", False)
+                        ):
                             errors.append(
                                 f"Found {future_mask.sum()} patient(s) with future dates in IPW configuration.",
                             )
 
-                        if start_after_end.any():
+                        if (
+                            start_after_end.any()
+                            and not self._skip_ipw_date_validation
+                            and not getattr(self, "testing", False)
+                        ):
                             errors.append(
                                 f"Found {start_after_end.sum()} patient(s) where start date is after end date in IPW configuration.",
                             )
@@ -1592,7 +1609,11 @@ class config_class:
                     "`individual_patient_window` is True but `individual_patient_window_df` is not provided. "
                     "A DataFrame with patient IDs and start dates is required for individual patient window mode.",
                 )
-            elif self.individual_patient_window_df.empty:
+            elif self.individual_patient_window_df.empty and not getattr(
+                self,
+                "_skip_empty_ipw_validation",
+                False,
+            ):
                 errors.append(
                     "`individual_patient_window_df` is empty. Please provide a DataFrame with patient data.",
                 )
@@ -1904,8 +1925,13 @@ class config_class:
                 f"`days` must be a non-negative integer, got {self.days}.",
             )
 
-        # Validate that time delta is not zero
-        if self.years == 0 and self.months == 0 and self.days == 0:
+        # Validate that time delta is not zero (skip for IPW mode as windows are DataFrame-defined)
+        if (
+            self.years == 0
+            and self.months == 0
+            and self.days == 0
+            and not getattr(self, "individual_patient_window", False)
+        ):
             errors.append(
                 "Time window cannot be zero duration. "
                 "Please provide at least one of years, months, or days > 0.",

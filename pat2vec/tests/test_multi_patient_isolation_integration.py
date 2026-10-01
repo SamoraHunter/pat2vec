@@ -53,7 +53,7 @@ class TestMultiPatientIsolationIntegration(unittest.TestCase):
             batch_mode=True,  # type: ignore
             calculate_vectors=True,
             start_date=self.base_date,
-            days=0,
+            days=1,
             lookback=False,  # type: ignore
             main_options={
                 "bloods": True,

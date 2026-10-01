@@ -53,7 +53,7 @@ class TestCOVIDIntegration(unittest.TestCase):
             main_options={
                 "covid": True,
             },
-            days=0,
+            days=1,
         )
         self.config.covid_time_field = "basicobs_entered"  # Align with dummy data
         self.engine = self.config.db_engine

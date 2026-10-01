@@ -50,7 +50,7 @@ class TestDemographicsIntegration(unittest.TestCase):
             main_options={
                 "demo": True,
             },
-            days=0,
+            days=1,
         )
         self.config.demographics_time_field = "updatetime"  # Align with dummy data
         self.engine = self.config.db_engine

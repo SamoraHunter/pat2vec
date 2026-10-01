@@ -50,7 +50,7 @@ class TestBloodsIntegration(unittest.TestCase):
             main_options={
                 "bloods": True,
             },
-            days=0,
+            days=1,
         )
         self.engine = self.config.db_engine
 

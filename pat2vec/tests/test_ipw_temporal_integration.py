@@ -58,7 +58,7 @@ class TestIPWTemporalIntegration(unittest.TestCase):
             individual_patient_id_column_name="client_idcode",
             years=1,  # 1 year window duration
             months=0,
-            days=0,
+            days=1,
             lookback=False,
             time_window_interval_delta=relativedelta(
                 years=1
