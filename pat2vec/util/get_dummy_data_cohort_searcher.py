@@ -282,7 +282,7 @@ def generate_epr_documents_personal_data(
         )
         gender = random.choice(["male", "female"])
 
-        # TODO: implement low change of death event, if so use date of death else None
+        # Death event implementation: low probability (10%) of deceased status
         death_probability = 0.1
         client_deceaseddtm_val = (
             faker.date_time_this_decade()
