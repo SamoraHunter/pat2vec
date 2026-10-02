@@ -11,13 +11,33 @@ This document summarizes all changes made to the pat2vec repository since the la
 
 ### Added
 
-- Add `get_annotations_by_cui` function for efficient CUI-based annotation filtering (`6f39c8b`, SamoraHunter, 2026-09-28)
-- Add `get_docs_for_annotations` function to join annotations with source documents (`6f39c8b`, SamoraHunter, 2026-09-28)
-- Add ascribe_translog support with NHS number search (`3d2b3fd`, SamoraHunter, 2026-09-11)
-- Implement consistent feature structure for empty annotation results (`41a420d`, Samora Hunter, 2026-08-23)
-- Add `warn_on_missing=False` parameter to suppress warnings for missing tables (`7f79be6`, SamoraHunter, 2026-08-22)
-- Add new test notebooks and credentials (`d8e9b3f`, Samora Hunter, 2026-08-18)
-- Implement JSON packing for SQLite column limits (`2d1bdac`, SamoraHunter, 2026-07-21)
+- Add UMLS API key support with environment variable fallbacks (`118d8e8`, SamoraHunter, 2026-10-02)
+- Add IPW validation skip flags and SNOMED API support to config_class (`caa1f0c`, SamoraHunter, 2026-10-02)
+- Add comprehensive validation methods to config_class for improved configuration management (`240bd8c`, SamoraHunter, 2026-10-02)
+
+### Changed
+
+### Fixed
+
+- Improve exception handling with explicit chaining in `get_prefetch_batches` (`a36ba3a`, SamoraHunter, 2026-10-02)
+- Fix days parameter from 0 to 1 in integration tests (`9a30889`, SamoraHunter, 2026-10-02)
+- Clear proxy environment and add better timeout for local Elasticsearch connections (`cdc83d9`, SamoraHunter, 2026-10-02)
+
+### Refactored
+
+- Refactor test_get_methods_database.py with parameterized tests for improved coverage (`06b1e41`, SamoraHunter, 2026-10-02)
+- Align SQL text blocks to Black style in test files (`0983c10`, SamoraHunter, 2026-10-02)
+- Remove obsolete progress print test and commented imports (`3d4b7e8`, `488acbc`, SamoraHunter, 2026-10-02)
+- Add Elasticsearch client configuration and fix count() call (`3c28c70`, SamoraHunter, 2026-10-02)
+- Remove debug prints and fix test code (`df2e9a5`, SamoraHunter, 2026-10-02)
+
+### Removed
+
+### Deprecated
+
+### Security
+
+---
 
 ### Changed
 
