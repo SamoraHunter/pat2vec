@@ -616,6 +616,11 @@ from .util.filter_dataframe_by_timestamp import (
 )
 from .util.filter_methods import (
     apply_bloods_data_type_filter,
+    apply_data_type_appointments_filters,
+    apply_data_type_bmi_filters,
+    apply_data_type_core_02_filters,
+    apply_data_type_core_resus_filters,
+    apply_data_type_covid_filters,
     apply_data_type_diagnostics_filters,
     apply_data_type_drugs_filters,
     apply_data_type_epic_clinical_notes_appointments_filters,
@@ -1062,6 +1067,11 @@ __all__ = [
     "append_regex_term_counts",
     "append_to_file",
     "apply_bloods_data_type_filter",
+    "apply_data_type_appointments_filters",
+    "apply_data_type_bmi_filters",
+    "apply_data_type_core_02_filters",
+    "apply_data_type_core_resus_filters",
+    "apply_data_type_covid_filters",
     "apply_data_type_diagnostics_filters",
     "apply_data_type_drugs_filters",
     "apply_data_type_epic_clinical_notes_appointments_filters",
