@@ -968,3 +968,390 @@ def apply_data_type_obs_filters(
                 verbose=config_obj.verbosity,
             )
     return batch_target
+
+
+def apply_data_type_appointments_filters(
+    config_obj: Any,
+    batch_target: pd.DataFrame,
+) -> pd.DataFrame:
+    """Applies data type filters to a DataFrame of appointment records.
+
+    This function filters a DataFrame based on rules defined in the `config_obj`.
+    It can apply fuzzy term matching on the 'document_Name' column and also count
+    occurrences of regex patterns in the 'body_analysed' column, adding the counts
+    as new columns.
+
+    Args:
+    ----
+        config_obj: A configuration object containing filter settings with a
+            `data_type_filter_dict` attribute that specifies filter rules.
+        batch_target: The DataFrame of appointments to be filtered, expected
+            to have 'document_Name' and 'body_analysed' columns.
+
+    Returns:
+    -------
+        The filtered DataFrame with additional regex term count columns if
+        configured in `config_obj`.
+
+    Raises:
+    ------
+        AttributeError: If config_obj does not have required filter configuration.
+
+    """
+    if config_obj.data_type_filter_dict is not None and not batch_target.empty:
+        if (
+            config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                "appointments",
+            )
+            is not None
+        ):
+            if config_obj.verbosity >= 1:
+                logger.info(
+                    f"Applying document type filter to appointments: {config_obj.data_type_filter_dict}",
+                )
+            filter_term_list = config_obj.data_type_filter_dict.get(
+                "filter_term_lists",
+            ).get("appointments")
+            batch_target = filter_dataframe_by_fuzzy_terms(
+                batch_target,
+                filter_term_list,
+                column_name="document_Name",
+                verbose=config_obj.verbosity,
+            )
+
+        if (
+            config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                "appointments_term_regex",
+            )
+            is not None
+        ):
+            if config_obj.verbosity > 1:
+                logger.info("Appending regex term counts to appointments...")
+                if config_obj.verbosity > 5 and not batch_target.empty:
+                    logger.debug(
+                        f"DataFrame before regex term counts:\n{batch_target.head().to_string()}",
+                    )
+            batch_target = append_regex_term_counts(
+                df=batch_target,
+                terms=config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                    "appointments_term_regex",
+                ),
+                text_column="body_analysed",
+                debug=config_obj.verbosity > 5,
+            )
+    else:
+        if config_obj.verbosity >= 1:
+            logger.info(
+                "Data type filter dictionary is None or batch target is empty. No filtering applied to appointments.",
+            )
+    return batch_target
+
+
+def apply_data_type_bmi_filters(
+    config_obj: Any,
+    batch_target: pd.DataFrame,
+) -> pd.DataFrame:
+    """Applies data type filters to a DataFrame of BMI/weight/height observations.
+
+    This function filters a DataFrame based on rules defined in the `config_obj`.
+    It can apply fuzzy term matching on the 'obscatalogmasteritem_displayname' column
+    and also count occurrences of regex patterns in the 'observation_valuetext_analysed'
+    column, adding the counts as new columns.
+
+    Args:
+    ----
+        config_obj: A configuration object containing filter settings with a
+            `data_type_filter_dict` attribute that specifies filter rules.
+        batch_target: The DataFrame of BMI observations to be filtered, expected
+            to have 'obscatalogmasteritem_displayname' and 'observation_valuetext_analysed'
+            columns.
+
+    Returns:
+    -------
+        The filtered DataFrame with additional regex term count columns if
+        configured in `config_obj`.
+
+    Raises:
+    ------
+        AttributeError: If config_obj does not have required filter configuration.
+
+    """
+    if config_obj.data_type_filter_dict is not None and not batch_target.empty:
+        if (
+            config_obj.data_type_filter_dict.get("filter_term_lists").get("bmi")
+            is not None
+        ):
+            if config_obj.verbosity >= 1:
+                logger.info(
+                    f"Applying document type filter to BMI observations: {config_obj.data_type_filter_dict}",
+                )
+            filter_term_list = config_obj.data_type_filter_dict.get(
+                "filter_term_lists",
+            ).get("bmi")
+            batch_target = filter_dataframe_by_fuzzy_terms(
+                batch_target,
+                filter_term_list,
+                column_name="obscatalogmasteritem_displayname",
+                verbose=config_obj.verbosity,
+            )
+
+        if (
+            config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                "bmi_term_regex",
+            )
+            is not None
+        ):
+            if config_obj.verbosity > 1:
+                logger.info("Appending regex term counts to BMI observations...")
+                if config_obj.verbosity > 5 and not batch_target.empty:
+                    logger.debug(
+                        f"DataFrame before regex term counts:\n{batch_target.head().to_string()}",
+                    )
+            batch_target = append_regex_term_counts(
+                df=batch_target,
+                terms=config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                    "bmi_term_regex",
+                ),
+                text_column="observation_valuetext_analysed",
+                debug=config_obj.verbosity > 5,
+            )
+    else:
+        if config_obj.verbosity >= 1:
+            logger.info(
+                "Data type filter dictionary is None or batch target is empty. No filtering applied to BMI observations.",
+            )
+    return batch_target
+
+
+def apply_data_type_core_02_filters(
+    config_obj: Any,
+    batch_target: pd.DataFrame,
+) -> pd.DataFrame:
+    """Applies data type filters to a DataFrame of CORE_SpO2 observations.
+
+    This function filters a DataFrame based on rules defined in the `config_obj`.
+    It can apply fuzzy term matching on the 'obscatalogmasteritem_displayname' column
+    and also count occurrences of regex patterns in the 'observation_valuetext_analysed'
+    column, adding the counts as new columns.
+
+    Args:
+    ----
+        config_obj: A configuration object containing filter settings with a
+            `data_type_filter_dict` attribute that specifies filter rules.
+        batch_target: The DataFrame of CORE_SpO2 observations to be filtered, expected
+            to have 'obscatalogmasteritem_displayname' and 'observation_valuetext_analysed'
+            columns.
+
+    Returns:
+    -------
+        The filtered DataFrame with additional regex term count columns if
+        configured in `config_obj`.
+
+    Raises:
+    ------
+        AttributeError: If config_obj does not have required filter configuration.
+
+    """
+    if config_obj.data_type_filter_dict is not None and not batch_target.empty:
+        if (
+            config_obj.data_type_filter_dict.get("filter_term_lists").get("core_02")
+            is not None
+        ):
+            if config_obj.verbosity >= 1:
+                logger.info(
+                    f"Applying document type filter to CORE_SpO2 observations: {config_obj.data_type_filter_dict}",
+                )
+            filter_term_list = config_obj.data_type_filter_dict.get(
+                "filter_term_lists",
+            ).get("core_02")
+            batch_target = filter_dataframe_by_fuzzy_terms(
+                batch_target,
+                filter_term_list,
+                column_name="obscatalogmasteritem_displayname",
+                verbose=config_obj.verbosity,
+            )
+
+        if (
+            config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                "core_02_term_regex",
+            )
+            is not None
+        ):
+            if config_obj.verbosity > 1:
+                logger.info("Appending regex term counts to CORE_SpO2 observations...")
+                if config_obj.verbosity > 5 and not batch_target.empty:
+                    logger.debug(
+                        f"DataFrame before regex term counts:\n{batch_target.head().to_string()}",
+                    )
+            batch_target = append_regex_term_counts(
+                df=batch_target,
+                terms=config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                    "core_02_term_regex",
+                ),
+                text_column="observation_valuetext_analysed",
+                debug=config_obj.verbosity > 5,
+            )
+    else:
+        if config_obj.verbosity >= 1:
+            logger.info(
+                "Data type filter dictionary is None or batch target is empty. No filtering applied to CORE_SpO2 observations.",
+            )
+    return batch_target
+
+
+def apply_data_type_core_resus_filters(
+    config_obj: Any,
+    batch_target: pd.DataFrame,
+) -> pd.DataFrame:
+    """Applies data type filters to a DataFrame of CORE_RESUS_STATUS observations.
+
+    This function filters a DataFrame based on rules defined in the `config_obj`.
+    It can apply fuzzy term matching on the 'obscatalogmasteritem_displayname' column
+    and also count occurrences of regex patterns in the 'observation_valuetext_analysed'
+    column, adding the counts as new columns.
+
+    Args:
+    ----
+        config_obj: A configuration object containing filter settings with a
+            `data_type_filter_dict` attribute that specifies filter rules.
+        batch_target: The DataFrame of CORE_RESUS_STATUS observations to be filtered, expected
+            to have 'obscatalogmasteritem_displayname' and 'observation_valuetext_analysed'
+            columns.
+
+    Returns:
+    -------
+        The filtered DataFrame with additional regex term count columns if
+        configured in `config_obj`.
+
+    Raises:
+    ------
+        AttributeError: If config_obj does not have required filter configuration.
+
+    """
+    if config_obj.data_type_filter_dict is not None and not batch_target.empty:
+        if (
+            config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                "core_resus",
+            )
+            is not None
+        ):
+            if config_obj.verbosity >= 1:
+                logger.info(
+                    f"Applying document type filter to CORE_RESUS_STATUS observations: {config_obj.data_type_filter_dict}",
+                )
+            filter_term_list = config_obj.data_type_filter_dict.get(
+                "filter_term_lists",
+            ).get("core_resus")
+            batch_target = filter_dataframe_by_fuzzy_terms(
+                batch_target,
+                filter_term_list,
+                column_name="obscatalogmasteritem_displayname",
+                verbose=config_obj.verbosity,
+            )
+
+        if (
+            config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                "core_resus_term_regex",
+            )
+            is not None
+        ):
+            if config_obj.verbosity > 1:
+                logger.info(
+                    "Appending regex term counts to CORE_RESUS_STATUS observations...",
+                )
+                if config_obj.verbosity > 5 and not batch_target.empty:
+                    logger.debug(
+                        f"DataFrame before regex term counts:\n{batch_target.head().to_string()}",
+                    )
+            batch_target = append_regex_term_counts(
+                df=batch_target,
+                terms=config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                    "core_resus_term_regex",
+                ),
+                text_column="observation_valuetext_analysed",
+                debug=config_obj.verbosity > 5,
+            )
+    else:
+        if config_obj.verbosity >= 1:
+            logger.info(
+                "Data type filter dictionary is None or batch target is empty. No filtering applied to CORE_RESUS_STATUS observations.",
+            )
+    return batch_target
+
+
+def apply_data_type_covid_filters(
+    config_obj: Any,
+    batch_target: pd.DataFrame,
+) -> pd.DataFrame:
+    """Applies data type filters to a DataFrame of COVID-19 test observations.
+
+    This function filters a DataFrame based on rules defined in the `config_obj`.
+    It can apply fuzzy term matching on the 'basicobs_itemname_analysed' column
+    and also count occurrences of regex patterns in the 'basicobs_value_analysed'
+    column, adding the counts as new columns.
+
+    Args:
+    ----
+        config_obj: A configuration object containing filter settings with a
+            `data_type_filter_dict` attribute that specifies filter rules.
+        batch_target: The DataFrame of COVID-19 test observations to be filtered, expected
+            to have 'basicobs_itemname_analysed' and 'basicobs_value_analysed'
+            columns.
+
+    Returns:
+    -------
+        The filtered DataFrame with additional regex term count columns if
+        configured in `config_obj`.
+
+    Raises:
+    ------
+        AttributeError: If config_obj does not have required filter configuration.
+
+    """
+    if config_obj.data_type_filter_dict is not None and not batch_target.empty:
+        if (
+            config_obj.data_type_filter_dict.get("filter_term_lists").get("covid")
+            is not None
+        ):
+            if config_obj.verbosity >= 1:
+                logger.info(
+                    f"Applying document type filter to COVID-19 test observations: {config_obj.data_type_filter_dict}",
+                )
+            filter_term_list = config_obj.data_type_filter_dict.get(
+                "filter_term_lists",
+            ).get("covid")
+            batch_target = filter_dataframe_by_fuzzy_terms(
+                batch_target,
+                filter_term_list,
+                column_name="basicobs_itemname_analysed",
+                verbose=config_obj.verbosity,
+            )
+
+        if (
+            config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                "covid_term_regex",
+            )
+            is not None
+        ):
+            if config_obj.verbosity > 1:
+                logger.info(
+                    "Appending regex term counts to COVID-19 test observations...",
+                )
+                if config_obj.verbosity > 5 and not batch_target.empty:
+                    logger.debug(
+                        f"DataFrame before regex term counts:\n{batch_target.head().to_string()}",
+                    )
+            batch_target = append_regex_term_counts(
+                df=batch_target,
+                terms=config_obj.data_type_filter_dict.get("filter_term_lists").get(
+                    "covid_term_regex",
+                ),
+                text_column="basicobs_value_analysed",
+                debug=config_obj.verbosity > 5,
+            )
+    else:
+        if config_obj.verbosity >= 1:
+            logger.info(
+                "Data type filter dictionary is None or batch target is empty. No filtering applied to COVID-19 test observations.",
+            )
+    return batch_target
