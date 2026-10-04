@@ -95,6 +95,7 @@ ignore = [
     "RUF001",  # Typo in code
     "ISC001",  # Line too long after breaking
     "N801",  # Class name should use CapWords
+    "N818",  # Exception name should end with Error - intentional pattern for error hierarchy
     "S104",  # Possible hardcoded path
     "DTZ003",  # Naive datetime
     "B904",  # raise inside except without from

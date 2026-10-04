@@ -3684,35 +3684,34 @@ def generate_bmi_data(
                     minute = random.randint(0, 59)
                     second = random.randint(0, 59)
                     date_values.append(datetime(year, month, day, hour, minute, second))
+                # 30% chance for other recent dates or original range
+                elif random.random() < 0.5:
+                    year = 2024
+                    month = random.randint(1, 6)
+                    day_max = calendar.monthrange(year, month)[1]
+                    day = random.randint(1, min(day_max, 28))
+                    date_values.append(
+                        datetime(
+                            year,
+                            month,
+                            day,
+                            random.randint(0, 23),
+                            random.randint(0, 59),
+                            random.randint(0, 59),
+                        ),
+                    )
                 else:
-                    # 30% chance for other recent dates or original range
-                    if random.random() < 0.5:
-                        year = 2024
-                        month = random.randint(1, 6)
-                        day_max = calendar.monthrange(year, month)[1]
-                        day = random.randint(1, min(day_max, 28))
-                        date_values.append(
-                            datetime(
-                                year,
-                                month,
-                                day,
-                                random.randint(0, 23),
-                                random.randint(0, 59),
-                                random.randint(0, 59),
-                            ),
-                        )
-                    else:
-                        # Use original range for remaining
-                        date_values.append(
-                            create_random_date_from_globals(
-                                global_start_year,
-                                global_start_month,
-                                global_end_year,
-                                global_end_month,
-                                global_start_day,
-                                global_end_day,
-                            ),
-                        )
+                    # Use original range for remaining
+                    date_values.append(
+                        create_random_date_from_globals(
+                            global_start_year,
+                            global_start_month,
+                            global_end_year,
+                            global_end_month,
+                            global_start_day,
+                            global_end_day,
+                        ),
+                    )
 
         data = {
             "observation_guid": [faker.uuid4() for _ in range(num_rows)],

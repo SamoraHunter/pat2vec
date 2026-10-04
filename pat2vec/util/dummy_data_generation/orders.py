@@ -798,12 +798,11 @@ def generate_drug_orders_data(
             # Calculate sequential dates with realistic clinical timing
             if base_date is not None:
                 entry_base = base_datetime + timedelta(minutes=j * 15)
+            elif j == 0:
+                entry_base = base_datetime
             else:
-                if j == 0:
-                    entry_base = base_datetime
-                else:
-                    days_offset = j * random.uniform(0.1, 3)
-                    entry_base = base_datetime + timedelta(days=days_offset)
+                days_offset = j * random.uniform(0.1, 3)
+                entry_base = base_datetime + timedelta(days=days_offset)
 
             # Sequential timing: entered → created (5-60 minutes) → performed (15 min - 12 hours)
             entered_to_created_range = DRUG_ORDER_TIMING["entered_to_created"]

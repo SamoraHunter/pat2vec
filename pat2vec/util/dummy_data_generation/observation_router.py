@@ -517,11 +517,10 @@ def cohort_searcher_with_terms_and_search_dummy(
             global_end_month=global_end_month,
             fields_list=fields_list,
         )
-    else:
-        if verbose:
-            logger.warning(
-                f"No specific dummy data generator for index '{index_name}' with search string '{search_string}'.",
-            )
+    elif verbose:
+        logger.warning(
+            f"No specific dummy data generator for index '{index_name}' with search string '{search_string}'.",
+        )
 
     df = df.loc[:, ~df.columns.duplicated()]
 

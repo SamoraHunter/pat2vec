@@ -641,7 +641,3 @@ class TestPostProcessing(unittest.TestCase):
         )
         plot_missing_pattern_bloods(dfb)
         mock_show.assert_called_once()
-
-
-if __name__ == "__main__":
-    unittest.main()

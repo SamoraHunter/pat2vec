@@ -2120,12 +2120,11 @@ class config_class:
                 start_col = self.individual_patient_window_start_column_name
                 if start_col:
                     required_columns.append(start_col)
+            # Default column names for IPW
+            elif self.lookback:
+                required_columns.append("anchor_date")
             else:
-                # Default column names for IPW
-                if self.lookback:
-                    required_columns.append("anchor_date")
-                else:
-                    required_columns.append("start_date")
+                required_columns.append("start_date")
 
             missing_columns = []
             for col in required_columns:

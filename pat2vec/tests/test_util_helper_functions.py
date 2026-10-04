@@ -419,11 +419,10 @@ class TestHelperFunctions(unittest.TestCase):
                 db_url, connect_args={"check_same_thread": False}
             )
 
-            features_df = pd.DataFrame({"client_idcode": ["P1"]})
-
             n_cols = 1870
-            for i in range(n_cols):
-                features_df[f"feature_{i}"] = float(i)
+            features_dict = {"client_idcode": ["P1"]}
+            features_dict.update({f"feature_{i}": [float(i)] for i in range(n_cols)})
+            features_df = pd.DataFrame(features_dict)
 
             save_patient_features(features_df, "P1", mock_config)
 
@@ -444,10 +443,10 @@ class TestHelperFunctions(unittest.TestCase):
         mock_config.db_engine.name = "postgresql"
         mock_config.patient_id_column_name = "client_idcode"
 
-        features_df = pd.DataFrame({"client_idcode": ["P1"]})
         n_cols = 100
-        for i in range(n_cols):
-            features_df[f"feature_{i}"] = float(i)
+        features_dict = {"client_idcode": ["P1"]}
+        features_dict.update({f"feature_{i}": [float(i)] for i in range(n_cols)})
+        features_df = pd.DataFrame(features_dict)
 
         with patch("pat2vec.util.helper_functions.inspect") as mock_inspect:
             mock_inspect.return_value.has_table.return_value = False

@@ -225,7 +225,7 @@ def get_pat_batch_epic_imaging_reports_annotations(
 
         if config_obj.verbosity >= 6:
             _logger.debug(
-                f"DEBUG: Got {len(pat_batch)} rows from raw epic_imaging_reports source",
+                f"Got {len(pat_batch)} rows from raw epic_imaging_reports source",
             )
 
         if pat_batch.empty:

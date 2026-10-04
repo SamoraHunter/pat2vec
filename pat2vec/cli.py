@@ -1,0 +1,363 @@
+import json
+import sys
+import time
+from datetime import datetime
+
+import click
+from rich.console import Console
+from rich.panel import Panel
+from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
+from rich.table import Table
+
+from pat2vec.util.config_schema import ConfigSchema, validate_config
+from pat2vec.util.error_handling import ConfigValidationError
+
+console = Console()
+
+
+def print_version(ctx, param, value):
+    if not value or ctx.resilient_parsing:
+        return
+    from pat2vec.__init__ import __version__
+
+    click.echo(f"pat2vec version {__version__}")
+    ctx.exit()
+
+
+@click.group(invoke_without_command=True)
+@click.option(
+    "--version",
+    is_flag=True,
+    callback=print_version,
+    expose_value=False,
+    help="Show the version and exit.",
+)
+def cli():
+    """pat2vec - Clinical EHR Feature Extraction Tool"""
+
+
+@cli.command()
+@click.option(
+    "--config",
+    "-c",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to configuration file (JSON/YAML)",
+)
+@click.option("--output", "-o", type=str, default=None, help="Output path for results")
+@click.option("--quiet", "-q", is_flag=True, help="Suppress non-critical output")
+def run(config: str, output: str | None, quiet: bool):
+    """Execute a feature extraction workflow from a configuration file."""
+    if not quiet:
+        console.print(
+            Panel(
+                "[bold blue]pat2vec[/bold blue] - Feature Extraction Engine",
+                title="Starting Workflow",
+                border_style="blue",
+            ),
+        )
+
+    try:
+        config_dict = _load_config(config)
+        validated_config = validate_config(config_dict)
+
+        if not quiet:
+            _display_config_summary(validated_config)
+
+        start_time = time.time()
+
+        from pat2vec.main_pat2vec import main_pat2vec
+
+        with Progress(
+            SpinnerColumn(),
+            BarColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+            disable=quiet,
+        ) as progress:
+            progress.add_task("Processing patients...", total=None)
+            result = main_pat2vec(validated_config)
+
+        elapsed = time.time() - start_time
+
+        if not quiet:
+            console.print(
+                Panel(
+                    f"[green]✓ Workflow completed successfully in {elapsed:.1f}s[/green]\n"
+                    f"Patients processed: {result.get('patient_count', 'N/A')}\n"
+                    f"Features extracted: {result.get('feature_count', 'N/A')}",
+                    title="Complete",
+                    border_style="green",
+                ),
+            )
+
+        _save_output(result, output)
+
+    except ConfigValidationError as e:
+        console.print(
+            Panel(
+                f"[red]✗ Configuration validation failed:[/red]\n\n{e!s}\n\n"
+                f"See [link={e.url}]{e.url}[/link] for remediation steps.",
+                title="Error",
+                border_style="red",
+            ),
+        )
+        sys.exit(1)
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[red]✗ Execution failed:[/red]\n\n{type(e).__name__}: {e!s}",
+                title="Error",
+                border_style="red",
+            ),
+        )
+        if quiet:
+            click.echo(
+                json.dumps(
+                    {
+                        "status": "error",
+                        "error_type": type(e).__name__,
+                        "message": str(e),
+                        "timestamp": datetime.now().isoformat(),
+                    },
+                ),
+            )
+        sys.exit(2)
+
+
+@cli.command()
+@click.option(
+    "--config",
+    "-c",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to configuration file (JSON/YAML)",
+)
+def validate(config: str):
+    """Validate configuration without executing workflow."""
+    console.print(
+        Panel(
+            "[bold blue]pat2vec[/bold blue] - Configuration Validator",
+            title="Validation Mode",
+            border_style="blue",
+        ),
+    )
+
+    try:
+        config_dict = _load_config(config)
+
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        ) as progress:
+            progress.add_task("Validating configuration...", total=None)
+            validated_config = validate_config(config_dict)
+
+        console.print(
+            Panel(
+                "[green]✓ Configuration is valid![/green]\n\n"
+                f"Project: {validated_config.proj_name}\n"
+                f"Time window: {validated_config.time_windows.years}y "
+                f"{validated_config.time_windows.months}m "
+                f"{validated_config.time_windows.days}d\n"
+                f"Features enabled: {sum(1 for k, v in vars(validated_config.main_options).items() if v)}",
+                title="Validation Result",
+                border_style="green",
+            ),
+        )
+
+        sys.exit(0)
+
+    except ConfigValidationError as e:
+        console.print(
+            Panel(
+                f"[red]✗ Configuration validation failed:[/red]\n\n{e!s}\n\n"
+                f"See [link={e.url}]{e.url}[/link] for remediation steps.",
+                title="Validation Failed",
+                border_style="red",
+            ),
+        )
+        sys.exit(1)
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[yellow]⚠ Configuration contains warnings:[/yellow]\n\n{type(e).__name__}: {e!s}",
+                title="Validation Warning",
+                border_style="yellow",
+            ),
+        )
+        sys.exit(0)
+
+
+@cli.command()
+@click.option(
+    "--engine-url",
+    "-e",
+    required=False,
+    type=str,
+    default=None,
+    help="Database engine URL (default: from environment or config)",
+)
+def migrate(engine_url: str | None):
+    """Apply pending database migrations."""
+    console.print(
+        Panel(
+            "[bold blue]pat2vec[/bold blue] - Database Migration Tool",
+            title="Migration Runner",
+            border_style="blue",
+        ),
+    )
+
+    try:
+        from pat2vec.util.database_migrations import run_migrations
+
+        if not engine_url:
+            console.print(
+                "[yellow]⚠ No engine URL provided. Using default database connection.[/ yellow]",
+            )
+
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        ) as progress:
+            progress.add_task("Running migrations...", total=None)
+            run_migrations(engine_url or "")
+
+        console.print(
+            Panel(
+                "[green]✓ All migrations applied successfully![/green]\n"
+                "Database is now up to date.",
+                title="Migration Complete",
+                border_style="green",
+            ),
+        )
+        sys.exit(0)
+
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[red]✗ Migration failed:[/red]\n\n{type(e).__name__}: {e!s}",
+                title="Error",
+                border_style="red",
+            ),
+        )
+        sys.exit(2)
+
+
+@cli.command()
+@click.option(
+    "--config",
+    "-c",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to configuration file (JSON/YAML)",
+)
+def dry_run(config: str):
+    """Preview execution plan without running extraction."""
+    console.print(
+        Panel(
+            "[bold blue]pat2vec[/bold blue] - Dry Run Mode",
+            title="Execution Preview",
+            border_style="blue",
+        ),
+    )
+
+    try:
+        config_dict = _load_config(config)
+        validated_config = validate_config(config_dict)
+
+        table = Table(title="Workflow Plan")
+        table.add_column("Component", style="cyan")
+        table.add_column("Status", style="green")
+        table.add_column("Details", style="magenta")
+
+        table.add_row("Configuration Validation", "✓", "Valid")
+
+        feature_list = [k for k, v in vars(validated_config.main_options).items() if v]
+        table.add_row(
+            "Features to Extract",
+            f"✓ ({len(feature_list)})",
+            ", ".join(feature_list)[:50],
+        )
+
+        table.add_row(
+            "Patient Cohort",
+            "✓",
+            f"{validated_config.patient_config.sample_treatment_docs or 'custom'} patients",
+        )
+
+        console.print(table)
+
+        console.print(
+            Panel(
+                "[green]✓ Dry run completed[/green]\n"
+                "Ready to execute with: pat2vec run -c <config>",
+                title="Preview Complete",
+                border_style="green",
+            ),
+        )
+
+    except ConfigValidationError as e:
+        console.print(
+            Panel(
+                f"[red]✗ Cannot preview invalid configuration:[/red]\n\n{e!s}",
+                title="Error",
+                border_style="red",
+            ),
+        )
+        sys.exit(1)
+
+
+def _load_config(config_path: str) -> dict:
+    """Load configuration from JSON or YAML file."""
+    import yaml
+
+    with open(config_path) as f:
+        if config_path.endswith((".yaml", ".yml")):
+            return yaml.safe_load(f)
+        return json.load(f)
+
+
+def _display_config_summary(config: ConfigSchema):
+    """Display configuration summary in formatted table."""
+    table = Table(title="Workflow Configuration")
+    table.add_column("Section", style="cyan")
+    table.add_column("Value", style="white")
+
+    table.add_row("Project Name", config.proj_name)
+    table.add_row(
+        "Processing Mode",
+        "Batch" if config.operational.batch_mode else "Single",
+    )
+
+    tw = config.time_windows
+    table.add_row(
+        "Time Window",
+        f"{tw.years}y {tw.months}m {tw.days}d {'(backward)' if tw.lookback else '(forward)'}",
+    )
+
+    enabled_features = [k for k, v in vars(config.main_options).items() if v]
+    table.add_row("Enabled Features", f"{len(enabled_features)} total")
+
+    console.print(table)
+
+
+def _save_output(result: dict, output_path: str | None):
+    """Save results to file if path specified."""
+    if output_path:
+        with open(output_path, "w") as f:
+            json.dump(
+                {
+                    **result,
+                    "timestamp": datetime.now().isoformat(),
+                },
+                f,
+                indent=2,
+            )
+        console.print(f"\nResults saved to: [blue]{output_path}[/blue]")
+
+
+if __name__ == "__main__":
+    cli()

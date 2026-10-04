@@ -574,27 +574,28 @@ def get_index_config_for_method(method_name: str) -> IndexConfig | None:
 
 def print_index_config_summary() -> None:
     """Print a human-readable summary of all index configurations."""
+    import logging
+
+    logger = logging.getLogger(__name__)
     configs = get_all_index_configs()
 
-    print("=" * 80)
-    print("ELASTICSEARCH INDEX CONFIGURATION SUMMARY")
-    print("=" * 80)
-    print()
+    logger.info("=" * 80)
+    logger.info("ELASTICSEARCH INDEX CONFIGURATION SUMMARY")
+    logger.info("=" * 80)
 
     for method_name, config in sorted(configs.items()):
-        print(f"Method: {method_name}")
-        print(f"  Index Pattern: {config.index_pattern}")
-        print(f"  Time Field: {config.time_field or 'None'}")
+        logger.info(f"Method: {method_name}")
+        logger.info(f"  Index Pattern: {config.index_pattern or 'None'}")
+        logger.info(f"  Time Field: {config.time_field or 'None'}")
         if config.date_fields:
-            print(f"  Date Fields: {', '.join(config.date_fields)}")
-        print(f"  Field Count: {len(config.fields)}")
+            logger.info(f"  Date Fields: {', '.join(config.date_fields)}")
+        logger.info(f"  Field Count: {len(config.fields)}")
         if config.description:
-            print(f"  Description: {config.description}")
-        print()
+            logger.info(f"  Description: {config.description}")
 
-    print("=" * 80)
-    print(f"Total methods configured: {len(configs)}")
-    print("=" * 80)
+    logger.info("=" * 80)
+    logger.info(f"Total methods configured: {len(configs)}")
+    logger.info("=" * 80)
 
 
 def validate_configs_against_cluster(index_map: dict[str, str]) -> list[dict[str, Any]]:

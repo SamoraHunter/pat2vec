@@ -408,11 +408,10 @@ def get_pat_batch_epic_clinical_notes_annotations(
                 f"Could not write epic clinical notes annotations to DB for patient {current_pat_client_id_code}: {e}",
             )
             raise
-    else:
-        if config_obj.verbosity > 3:
-            _logger.debug(
-                "Skipping database storage (should_store=False or empty batch)",
-            )
+    elif config_obj.verbosity > 3:
+        _logger.debug(
+            "Skipping database storage (should_store=False or empty batch)",
+        )
 
     if config_obj.verbosity > 3:
         _logger.info("\n=== get_pat_batch_epic_clinical_notes_annotations END ===\n")

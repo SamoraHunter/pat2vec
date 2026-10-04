@@ -1586,7 +1586,7 @@ class main:
                     "batch_epic_clinical_notes",
                     "batch_epic_clinical_notes_annotations",
                 ):
-                    _logger.debug(f"\n=== DEBUG {config['var']} ===")
+                    _logger.debug(f"\n=== {config['var']} ===")
                     _logger.debug(
                         f"Row count: {len(res) if res is not None else 'None'}",
                     )

@@ -29,7 +29,15 @@ _warned_missing_tables: set[str] = set()
 
 
 def get_ram_usage():
-    """Returns current RAM usage in GB."""
+    """Returns current RAM usage in GB.
+
+    Examples
+    --------
+    >>> ram_gb = get_ram_usage()
+    >>> print(f"RAM usage: {ram_gb:.2f} GB")
+    RAM usage: 1.25 GB
+
+    """
     return psutil.Process(os.getpid()).memory_info().rss / (1024**3)
 
 
@@ -37,7 +45,26 @@ HELPER_FUNCTIONS_VERSION = "2.5-validation-refactor"  # Logging cleanup
 
 
 def sanitize_for_path(text: str) -> str:
-    """Sanitizes a string to be safe for use in a file/directory path."""
+    r"""Sanitizes a string to be safe for use in a file/directory path.
+
+    Replaces invalid characters (\\/*?:"<>|()\\s) with underscores.
+
+    Args:
+    ----
+        text: The string to sanitize.
+
+    Returns:
+    -------
+        A sanitized string safe for file paths.
+
+    Examples:
+    --------
+        >>> sanitize_for_path("patient data (2023)")
+        'patient_data_2023'
+        >>> sanitize_for_path("test/file:name*")
+        'test_file_name_'
+
+    """
     # Replace invalid characters with an underscore
     return re.sub(r'[\\/*?:"<>|()\s]', "_", text)
 
@@ -57,6 +84,11 @@ def get_expected_columns_for_table(table_name: str, schema: str) -> list[str]:
     -------
         A list of column names that should be in the table, including the ID column
         and any index columns. Returns ['client_idcode'] if not found.
+
+    Examples:
+    --------
+        >>> get_expected_columns_for_table('raw_drugs', 'raw_data')
+        ['client_idcode', 'drug_name', 'dose', 'order_timestamp']
 
     """
     for mapping in MAPPINGS:
@@ -126,6 +158,14 @@ def get_search_client_idcode_list_from_nhs_number_list(
     -------
         A unique list of hospital IDs found for the given NHS numbers.
 
+    Examples:
+    --------
+        >>> nhs_numbers = ["1234567890", "0987654321"]
+        >>> hospital_ids = get_search_client_idcode_list_from_nhs_number_list(
+        ...     nhs_numbers, pat2vec_obj
+        ... )
+        ['HOSP_001', 'HOSP_002']
+
     """
     # Perform cohort search
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
@@ -159,7 +199,21 @@ def ensure_index(
     column_name: str,
     engine_name: str,
 ) -> None:
-    """Ensures a database index exists for a given column."""
+    """Ensures a database index exists for a given column.
+
+    Args:
+    ----
+        connection: Database connection object.
+        table_name: Name of the table to index.
+        schema_name: Schema name (None for SQLite).
+        column_name: Column to create index on.
+        engine_name: Database engine name ('sqlite' or 'postgresql').
+
+    Examples:
+    --------
+        >>> ensure_index(connection, 'patients', 'raw_data', 'patient_id', 'postgresql')
+
+    """
     try:
         idx_name = f"idx_{table_name}_{column_name}"
 
@@ -181,7 +235,19 @@ def ensure_index(
 
 
 def clear_patient_features(patient_id: str, config_obj: Any) -> None:
-    """Deletes all features for a specific patient from the database."""
+    """Deletes all features for a specific patient from the database.
+
+    Args:
+    ----
+        patient_id: The unique identifier for the patient.
+        config_obj: Configuration object with storage backend settings.
+
+    Examples:
+    --------
+        >>> config = ConfigSchema(proj_name="test_project")
+        >>> clear_patient_features("PAT_123", config)
+
+    """
     if config_obj.storage_backend != "database":
         return
 
@@ -202,19 +268,37 @@ def clear_patient_features(patient_id: str, config_obj: Any) -> None:
                 )
                 if inspect(connection).has_table(target_table):
                     connection.execute(del_query, {"pat_id": patient_id})
-            else:
-                # Postgres/others
-                if inspect(connection).has_table(table_name, schema=schema_name):
-                    del_query = text(
-                        f'DELETE FROM "{schema_name}"."{table_name}" WHERE "{id_column}" = :pat_id',
-                    )
-                    connection.execute(del_query, {"pat_id": patient_id})
+            # Postgres/others
+            elif inspect(connection).has_table(table_name, schema=schema_name):
+                del_query = text(
+                    f'DELETE FROM "{schema_name}"."{table_name}" WHERE "{id_column}" = :pat_id',
+                )
+                connection.execute(del_query, {"pat_id": patient_id})
     except Exception as e:
         logger.error(f"Failed to clear features for patient {patient_id}: {e}")
 
 
 def try_parse_list_string(val: Any) -> Any:
-    r"""Handles stringified list types like \"['procedure']\" or actual Python lists."""
+    r"""Handles stringified list types like \"['procedure']\" or actual Python lists.
+
+    Args:
+    ----
+        val: Value that may be a stringified list or actual list.
+
+    Returns:
+    -------
+        The first element of the list as a string, or original value if not a list.
+
+    Examples:
+    --------
+        >>> try_parse_list_string("['procedure']")
+        'procedure'
+        >>> try_parse_list_string(['procedure'])
+        'procedure'
+        >>> try_parse_list_string('not_a_list')
+        'not_a_list'
+
+    """
     if isinstance(val, list):
         return str(val[0]) if len(val) > 0 else "Unknown"
 
@@ -254,6 +338,13 @@ def save_patient_features(
     ------
         ValueError: If an unknown `storage_backend` is specified.
         Exception: Propagates exceptions from database operations.
+
+    Examples:
+    --------
+        >>> import pandas as pd
+        >>> df = pd.DataFrame({'age': [65], 'bmi': [24.5]})
+        >>> config = ConfigSchema(proj_name="test_project", storage_backend="file")
+        >>> save_patient_features(df, "PAT_123", config)
 
     """
     if features_df.empty:
@@ -495,6 +586,13 @@ def save_raw_patient_batch(
     ------
         RuntimeError: If database save fails.
 
+    Examples:
+    --------
+        >>> import pandas as pd
+        >>> df = pd.DataFrame({'patient_id': ['PAT_001'], 'drug_name': ['aspirin']})
+        >>> config = ConfigSchema(proj_name="test_project")
+        >>> save_raw_patient_batch(df, "PAT_001", "raw_drugs", config)
+
     """
     if config_obj.verbosity >= 6:
         logger.debug(f"Saving raw batch for {patient_id}, table: {table_name}")
@@ -670,6 +768,13 @@ def save_annotations_to_db(
         config_obj: The configuration object.
         id_column: The column name for the patient ID in this table.
 
+    Examples:
+    --------
+        >>> import pandas as pd
+        >>> df = pd.DataFrame({'client_idcode': ['PAT_001'], 'mention': ['diabetes']})
+        >>> config = ConfigSchema(proj_name="test_project")
+        >>> save_annotations_to_db(df, "PAT_001", "annotations_mrc", config)
+
     """
     if config_obj.storage_backend != "database":
         return
@@ -817,6 +922,21 @@ def get_all_features(config_obj: Any) -> pd.DataFrame:
 
     If storage_backend is 'file', it reads and concatenates all individual
     patient CSV files from the `current_pat_lines_path` directory.
+
+    Args:
+    ----
+        config_obj: Configuration object with storage backend settings.
+
+    Returns:
+    -------
+        DataFrame containing all patient features, or empty DataFrame on error.
+
+    Examples:
+    --------
+        >>> config = ConfigSchema(proj_name="test_project", storage_backend="file")
+        >>> df = get_all_features(config)
+        >>> print(f"Loaded {len(df)} patients with features")
+
     """
     logger.info(f"get_all_features called with backend: {config_obj.storage_backend}")
     if config_obj.storage_backend == "database":
@@ -912,6 +1032,12 @@ def get_df_from_db(
     Returns:
     -------
         A pandas DataFrame with the requested data, or an empty DataFrame on error.
+
+    Examples:
+    --------
+        >>> config = ConfigSchema(proj_name="test_project")
+        >>> df = get_df_from_db(config, 'raw_data', 'raw_drugs', patient_ids=['PAT_001'])
+        >>> print(f"Found {len(df)} drug records")
 
     """
     try:

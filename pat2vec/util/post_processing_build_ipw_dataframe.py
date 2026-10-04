@@ -68,30 +68,52 @@ def build_ipw_dataframe(
     if custom_pat_list is not None:
         logger.info(f"Using custom pat list, len: {len(custom_pat_list)}")
         pat_list_stripped = custom_pat_list
-    else:
-        if config_obj and getattr(config_obj, "storage_backend", "file") == "database":
-            pat_list_stripped = []
-            try:
-                engine = config_obj.db_engine
-                if not engine:
-                    logger.error("Database engine not initialized in config_obj.")
-                    return pd.DataFrame()
+    elif config_obj and getattr(config_obj, "storage_backend", "file") == "database":
+        pat_list_stripped = []
+        try:
+            engine = config_obj.db_engine
+            if not engine:
+                logger.error("Database engine not initialized in config_obj.")
+                return pd.DataFrame()
 
-                inspector = inspect(engine)
+            inspector = inspect(engine)
 
-                # Try to get patient list from raw documents first, as it's the most comprehensive source
-                t_docs = (
-                    "raw_data_raw_epr_docs"
-                    if engine.name == "sqlite"
-                    else "raw_epr_docs"
+            # Try to get patient list from raw documents first, as it's the most comprehensive source
+            t_docs = (
+                "raw_data_raw_epr_docs" if engine.name == "sqlite" else "raw_epr_docs"
+            )
+            s_docs = None if engine.name == "sqlite" else "raw_data"
+            if inspector.has_table(t_docs, schema=s_docs):
+                with engine.connect() as connection:
+                    full_t = (
+                        f'"{t_docs}"'
+                        if engine.name == "sqlite"
+                        else f'"{s_docs}"."{t_docs}"'
+                    )
+                    result = connection.execute(
+                        text(f'SELECT DISTINCT "client_idcode" FROM {full_t}'),
+                    )
+                    pat_list_stripped = [
+                        str(row[0]) for row in result if row[0] is not None
+                    ]
+
+            # If no patients found in docs, try demographics
+            if not pat_list_stripped:
+                logger.info(
+                    "No patients found in raw_epr_docs, trying raw_demographics.",
                 )
-                s_docs = None if engine.name == "sqlite" else "raw_data"
-                if inspector.has_table(t_docs, schema=s_docs):
+                t_demo = (
+                    "raw_data_raw_demographics"
+                    if engine.name == "sqlite"
+                    else "raw_demographics"
+                )
+                s_demo = None if engine.name == "sqlite" else "raw_data"
+                if inspector.has_table(t_demo, schema=s_demo):
                     with engine.connect() as connection:
                         full_t = (
-                            f'"{t_docs}"'
+                            f'"{t_demo}"'
                             if engine.name == "sqlite"
-                            else f'"{s_docs}"."{t_docs}"'
+                            else f'"{s_demo}"."{t_demo}"'
                         )
                         result = connection.execute(
                             text(f'SELECT DISTINCT "client_idcode" FROM {full_t}'),
@@ -100,61 +122,34 @@ def build_ipw_dataframe(
                             str(row[0]) for row in result if row[0] is not None
                         ]
 
-                # If no patients found in docs, try demographics
-                if not pat_list_stripped:
-                    logger.info(
-                        "No patients found in raw_epr_docs, trying raw_demographics.",
-                    )
-                    t_demo = (
-                        "raw_data_raw_demographics"
-                        if engine.name == "sqlite"
-                        else "raw_demographics"
-                    )
-                    s_demo = None if engine.name == "sqlite" else "raw_data"
-                    if inspector.has_table(t_demo, schema=s_demo):
-                        with engine.connect() as connection:
-                            full_t = (
-                                f'"{t_demo}"'
-                                if engine.name == "sqlite"
-                                else f'"{s_demo}"."{t_demo}"'
-                            )
-                            result = connection.execute(
-                                text(f'SELECT DISTINCT "client_idcode" FROM {full_t}'),
-                            )
-                            pat_list_stripped = [
-                                str(row[0]) for row in result if row[0] is not None
-                            ]
+            # As a last resort, if raw data tables are empty, check the features table
+            if not pat_list_stripped:
+                logger.warning(
+                    "Could not find patients in raw data tables, trying features table.",
+                )
+                t_feat = "features_features" if engine.name == "sqlite" else "features"
+                s_feat = None if engine.name == "sqlite" else "features"
+                if inspector.has_table(t_feat, schema=s_feat):
+                    with engine.connect() as connection:
+                        full_t = (
+                            f'"{t_feat}"'
+                            if engine.name == "sqlite"
+                            else f'"{s_feat}"."{t_feat}"'
+                        )
+                        result = connection.execute(
+                            text(f'SELECT DISTINCT "client_idcode" FROM {full_t}'),
+                        )
+                        pat_list_stripped = [
+                            str(row[0]) for row in result if row[0] is not None
+                        ]
 
-                # As a last resort, if raw data tables are empty, check the features table
-                if not pat_list_stripped:
-                    logger.warning(
-                        "Could not find patients in raw data tables, trying features table.",
-                    )
-                    t_feat = (
-                        "features_features" if engine.name == "sqlite" else "features"
-                    )
-                    s_feat = None if engine.name == "sqlite" else "features"
-                    if inspector.has_table(t_feat, schema=s_feat):
-                        with engine.connect() as connection:
-                            full_t = (
-                                f'"{t_feat}"'
-                                if engine.name == "sqlite"
-                                else f'"{s_feat}"."{t_feat}"'
-                            )
-                            result = connection.execute(
-                                text(f'SELECT DISTINCT "client_idcode" FROM {full_t}'),
-                            )
-                            pat_list_stripped = [
-                                str(row[0]) for row in result if row[0] is not None
-                            ]
-
-            except Exception as e:
-                logger.error(f"Could not fetch patient list from database: {e}")
-        else:  # file-based
-            pat_list = os.listdir(config_obj.pre_document_batch_path)
-            pat_list_stripped = [
-                os.path.splitext(file)[0] for file in pat_list if file.endswith(".csv")
-            ]
+        except Exception as e:
+            logger.error(f"Could not fetch patient list from database: {e}")
+    else:  # file-based
+        pat_list = os.listdir(config_obj.pre_document_batch_path)
+        pat_list_stripped = [
+            os.path.splitext(file)[0] for file in pat_list if file.endswith(".csv")
+        ]
 
     results_list = []
     for pat in tqdm(pat_list_stripped, desc="Building IPW DataFrame"):

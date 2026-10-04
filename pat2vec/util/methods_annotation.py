@@ -1375,22 +1375,21 @@ def calculate_pretty_name_count_features(
 
             if patient_id is not None:
                 result_vector.insert(0, "client_idcode", patient_id)
+    # When input DataFrame is empty but expected_names are provided,
+    # create a DataFrame with zeros for each expected name.
+    # Otherwise, return a DataFrame with only client_idcode (no features).
+    elif expected_names is not None:
+        counts = pd.Series([0] * len(expected_names), index=expected_names)
+        result_vector = counts.to_frame().T
+        result_vector.columns = [
+            f"pretty_name_count_{suffix}_{col}" for col in result_vector.columns
+        ]
+        result_vector = result_vector.reset_index(drop=True)
+        result_vector = result_vector.astype(float)
     else:
-        # When input DataFrame is empty but expected_names are provided,
-        # create a DataFrame with zeros for each expected name.
-        # Otherwise, return a DataFrame with only client_idcode (no features).
-        if expected_names is not None:
-            counts = pd.Series([0] * len(expected_names), index=expected_names)
-            result_vector = counts.to_frame().T
-            result_vector.columns = [
-                f"pretty_name_count_{suffix}_{col}" for col in result_vector.columns
-            ]
-            result_vector = result_vector.reset_index(drop=True)
-            result_vector = result_vector.astype(float)
-        else:
-            # No expected names - return empty DataFrame with just client_idcode if provided
-            result_vector = pd.DataFrame()
-            if patient_id is not None:
-                result_vector["client_idcode"] = [patient_id]
+        # No expected names - return empty DataFrame with just client_idcode if provided
+        result_vector = pd.DataFrame()
+        if patient_id is not None:
+            result_vector["client_idcode"] = [patient_id]
 
     return result_vector

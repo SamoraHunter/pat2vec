@@ -600,16 +600,15 @@ def main_batch(
                             _logger.error(pat_concatted)
 
                         pat_concatted.to_csv(output_path)
+                    elif multi_process:
+                        write_remote(
+                            output_path,
+                            pat_concatted,
+                            config_obj=config_obj,
+                        )
                     else:
-                        if multi_process:
-                            write_remote(
-                                output_path,
-                                pat_concatted,
-                                config_obj=config_obj,
-                            )
-                        else:
-                            with sftp_client.open(output_path, "w") as file:
-                                pat_concatted.to_csv(file)
+                        with sftp_client.open(output_path, "w") as file:
+                            pat_concatted.to_csv(file)
 
                 try:
                     update_pbar(
@@ -651,10 +650,9 @@ def main_batch(
                 _logger.error(message)
                 raise
 
+        elif not multi_process:
+            skipped_counter = skipped_counter + 1
         else:
-            if not multi_process:
-                skipped_counter = skipped_counter + 1
-            else:
-                with skipped_counter.get_lock():
-                    skipped_counter.value += 1
+            with skipped_counter.get_lock():
+                skipped_counter.value += 1
     return None

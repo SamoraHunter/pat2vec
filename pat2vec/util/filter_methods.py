@@ -119,11 +119,10 @@ def apply_data_type_epr_docs_filters(
                 text_column="body_analysed",
                 debug=config_obj.verbosity > 5,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied.",
+        )
     return batch_target
 
 
@@ -172,9 +171,8 @@ def apply_bloods_data_type_filter(
                 column_name="basicobs_itemname_analysed",
                 verbose=config_obj.verbosity,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info("Data type filter dictionary is None. No filtering applied.")
+    elif config_obj.verbosity >= 1:
+        logger.info("Data type filter dictionary is None. No filtering applied.")
     return batch_target
 
 
@@ -247,11 +245,10 @@ def apply_data_type_epic_clinical_notes_filters(
                 text_column="document_Content",
                 debug=config_obj.verbosity > 5,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied to Epic clinical notes.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied to Epic clinical notes.",
+        )
     return batch_target
 
 
@@ -326,11 +323,10 @@ def apply_data_type_epic_clinical_notes_appointments_filters(
                 text_column="document_Content",
                 debug=config_obj.verbosity > 5,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied to Epic clinical notes appointments.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied to Epic clinical notes appointments.",
+        )
     return batch_target
 
 
@@ -375,11 +371,10 @@ def apply_data_type_epic_patients_filters(
                 column_name="patient_Gender",  # Example, could be patient_Ethnicity or other fields
                 verbose=config_obj.verbosity,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied to Epic patients.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied to Epic patients.",
+        )
     return batch_target
 
 
@@ -617,11 +612,10 @@ def apply_data_type_mct_docs_filters(
                 text_column="body_analysed",
                 debug=config_obj.verbosity > 5,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied.",
+        )
     return batch_target
 
 
@@ -853,11 +847,10 @@ def apply_data_type_textual_obs_filters(
                 text_column="textualObs",
                 debug=config_obj.verbosity > 5,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied to textual observations.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied to textual observations.",
+        )
     return batch_target
 
 
@@ -1039,11 +1032,10 @@ def apply_data_type_appointments_filters(
                 text_column="body_analysed",
                 debug=config_obj.verbosity > 5,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied to appointments.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied to appointments.",
+        )
     return batch_target
 
 
@@ -1115,11 +1107,10 @@ def apply_data_type_bmi_filters(
                 text_column="observation_valuetext_analysed",
                 debug=config_obj.verbosity > 5,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied to BMI observations.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied to BMI observations.",
+        )
     return batch_target
 
 
@@ -1191,11 +1182,10 @@ def apply_data_type_core_02_filters(
                 text_column="observation_valuetext_analysed",
                 debug=config_obj.verbosity > 5,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied to CORE_SpO2 observations.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied to CORE_SpO2 observations.",
+        )
     return batch_target
 
 
@@ -1271,11 +1261,10 @@ def apply_data_type_core_resus_filters(
                 text_column="observation_valuetext_analysed",
                 debug=config_obj.verbosity > 5,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied to CORE_RESUS_STATUS observations.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied to CORE_RESUS_STATUS observations.",
+        )
     return batch_target
 
 
@@ -1349,9 +1338,8 @@ def apply_data_type_covid_filters(
                 text_column="basicobs_value_analysed",
                 debug=config_obj.verbosity > 5,
             )
-    else:
-        if config_obj.verbosity >= 1:
-            logger.info(
-                "Data type filter dictionary is None or batch target is empty. No filtering applied to COVID-19 test observations.",
-            )
+    elif config_obj.verbosity >= 1:
+        logger.info(
+            "Data type filter dictionary is None or batch target is empty. No filtering applied to COVID-19 test observations.",
+        )
     return batch_target

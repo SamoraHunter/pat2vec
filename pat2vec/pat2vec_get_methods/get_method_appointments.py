@@ -177,7 +177,7 @@ def get_appointments(
 
     """
     _logger.debug(
-        f"DEBUG get_appointments CALLED: client={current_pat_client_id_code}, date_range={target_date_range}",
+        f"get_appointments CALLED: client={current_pat_client_id_code}, date_range={target_date_range}",
     )
 
     if config_obj is None:
@@ -196,15 +196,15 @@ def get_appointments(
     appointments_time_field = config_obj.appointments_time_field
 
     _logger.debug(
-        f"DEBUG get_appointments: batch_mode={batch_mode}, pat_batch.empty={pat_batch.empty}",
+        f"get_appointments: batch_mode={batch_mode}, pat_batch.empty={pat_batch.empty}",
     )
     if not pat_batch.empty:
         _logger.debug(
-            f"DEBUG get_appointments: pat_batch.shape={pat_batch.shape}, columns={list(pat_batch.columns)}",
+            f"get_appointments: pat_batch.shape={pat_batch.shape}, columns={list(pat_batch.columns)}",
         )
 
         _logger.debug(
-            f"DEBUG appointments search: {start_year}-{start_month}-{start_day} to {end_year}-{end_month}-{end_day}, time_field={appointments_time_field}",
+            f"appointments search: {start_year}-{start_month}-{start_day} to {end_year}-{end_month}-{end_day}, time_field={appointments_time_field}",
         )
 
     if pat_batch.empty:

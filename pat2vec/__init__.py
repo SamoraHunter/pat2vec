@@ -1042,17 +1042,23 @@ __all__ = [
     "WARD_TYPE_WEIGHTS",
     "BatchConfig",
     "CogStack",
+    "CohortProfile",
     "ColumnAnonymizer",
     "CsvProfiler",
+    "DataQualityChecker",
     "DeIdAnonymizer",
     "ElasticContainer",
     "EthnicityAbstractor",
+    "FeatureSelector",
     "IndexConfig",
     "PathsClass",
+    "TemporalConsistencyChecker",
     "TestGetDemographics3",
     "TestGetMethodDemo",
     "TestProcessDemographicsData",
     "TestSearchDemographics",
+    "TimeSeriesFeatureResult",
+    "TimeSeriesFeatures",
     "add_offset_column",
     "aggregate_dataframe_mean",
     "analyze_client_codes",
@@ -1558,3 +1564,14 @@ __all__ = [
     "write_csv_wrapper",
     "write_remote",
 ]
+
+from .util.analysis import (
+    CohortProfile,
+    DataQualityChecker,
+    FeatureSelector,
+    TemporalConsistencyChecker,
+)
+from .util.time_series import (
+    TimeSeriesFeatureResult,
+    TimeSeriesFeatures,
+)

@@ -468,12 +468,18 @@ def migrate_csv_to_db(config_obj: Any):
 if __name__ == "__main__":
     """Example usage: This script is intended to be imported and run with a valid config_obj."""
 
+    import logging
+
+    logger = logging.getLogger(__name__)
+
     # User needs to provide config, likely via importing their setup
-    print("\nThis script is intended to be imported and run with a valid config_obj.")
-    print("  from pat2vec.util.config_pat2vec import config_class")
-    print(
+    logger.info(
+        "\nThis script is intended to be imported and run with a valid config_obj.",
+    )
+    logger.info("  from pat2vec.util.config_pat2vec import config_class")
+    logger.info(
         "  conf = config_class(storage_backend='database', db_connection_string='postgresql://user:pass@host/db')",
     )
-    print("  # ensure you import and call migrate_csv_to_db(conf)")
+    logger.info("  # ensure you import and call migrate_csv_to_db(conf)")
 
-    print("  # Ensure paths in conf point to existing CSV directories")
+    logger.info("  # Ensure paths in conf point to existing CSV directories")
