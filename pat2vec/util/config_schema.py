@@ -492,7 +492,12 @@ def validate_config(config_dict: dict[str, Any]) -> ConfigSchema:
         ...     'start_date': datetime(2020, 1, 1),
         ...     'main_options': FeatureOptions(bloods=True)
         ... })
-        <ConfigSchema object>
+        ConfigSchema(
+            proj_name='test_project',
+            start_date=datetime.datetime(2020, 1, 1, 0, 0),
+            main_options=FeatureOptions(...),
+            ...
+        )
 
     """
     try:

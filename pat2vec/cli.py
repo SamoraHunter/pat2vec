@@ -246,6 +246,74 @@ def migrate(engine_url: str | None):
         sys.exit(2)
 
 
+@cli.command(name="status")
+def status():
+    """Display current system status including database schema version."""
+    console.print(
+        Panel(
+            "[bold blue]pat2vec[/bold blue] - System Status",
+            title="Status Report",
+            border_style="blue",
+        ),
+    )
+
+    from pat2vec.util.config_schema import validate_config
+
+    console.print("[bold]System Information:[/bold]")
+    table = Table(show_header=False)
+    table.add_row("Version", "0.3.4")
+    table.add_row(
+        "Python Version",
+        f"{sys.version_info.major}.{sys.version_info.minor}",
+    )
+    console.print(table)
+
+    try:
+        config_dict = {}
+        validated_config = validate_config(config_dict)
+        console.print("\n[bold]Configuration:[/bold]")
+        console.print(f"  Default backend: {validated_config.backend.storage_backend}")
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[yellow]⚠ Configuration error:[/yellow]\n{e!s}",
+                border_style="yellow",
+            ),
+        )
+
+    try:
+        from pat2vec.util.database_migrations import MigrationManager
+
+        engine_url = "sqlite:///test.db"
+        manager = MigrationManager(engine_url)
+        current_version = manager.get_current_version()
+
+        console.print("\n[bold]Database Schema:[/bold]")
+        if current_version:
+            table = Table()
+            table.add_row("Current Version", current_version)
+            applied = manager.get_applied_migrations()
+            table.add_row("Applied Migrations", f"{len(applied)} total")
+            console.print(table)
+        else:
+            console.print("  No migrations applied (new database)")
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[yellow]⚠ Schema status unavailable:[/yellow]\n{e!s}",
+                border_style="yellow",
+            ),
+        )
+
+    console.print(
+        Panel(
+            "[green]✓ Status check completed[/green]",
+            title="Ready",
+            border_style="green",
+        ),
+    )
+
+
 @cli.command()
 @click.option(
     "--config",
@@ -357,6 +425,51 @@ def _save_output(result: dict, output_path: str | None):
                 indent=2,
             )
         console.print(f"\nResults saved to: [blue]{output_path}[/blue]")
+
+
+@cli.command()
+@click.option(
+    "--output",
+    "-o",
+    type=str,
+    default=None,
+    help="Output path for changelog (default: stdout)",
+)
+def changelog(output: str | None):
+    """Generate changelog from git commits since last tag."""
+    console.print(
+        Panel(
+            "[bold blue]pat2vec[/bold blue] - Changelog Generator",
+            title="Changelog",
+            border_style="blue",
+        ),
+    )
+
+    try:
+        from pat2vec.util.generate_changelog import generate_changelog
+
+        changelog_text = generate_changelog(output)
+
+        if output:
+            console.print(
+                Panel(
+                    f"[green]✓ Changelog saved to: {output}[/green]",
+                    title="Success",
+                    border_style="green",
+                ),
+            )
+        elif changelog_text:
+            console.print(changelog_text)
+
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[red]✗ Changelog generation failed:[/red]\n\n{type(e).__name__}: {e!s}",
+                title="Error",
+                border_style="red",
+            ),
+        )
+        sys.exit(2)
 
 
 if __name__ == "__main__":
