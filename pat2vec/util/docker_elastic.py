@@ -460,7 +460,7 @@ class ElasticContainer:
             ("host.docker.internal", self.port),
         ]
         if container_ip:
-            targets.append((container_ip, 9200))
+            targets.append((container_ip, self.port))
 
         logger.info(f"Waiting for Elasticsearch health on targets: {targets}")
 
