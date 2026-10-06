@@ -131,6 +131,7 @@ class config_class:
         check_patient_existence: bool = True,
         testing_elastic: bool = False,
         include_text_sample_in_annots: bool = False,
+        include_full_doc_in_annots: bool = False,
         all_patient_list: list[str] | None = None,
         _skip_empty_ipw_validation: bool = False,
         _skip_ipw_date_validation: bool = False,
@@ -309,6 +310,9 @@ class config_class:
 
         #: If `True`, includes the 'text_sample' column in annotation outputs.
         self.include_text_sample_in_annots = include_text_sample_in_annots
+
+        #: If `True`, includes the full document text in the first annotation row.
+        self.include_full_doc_in_annots = include_full_doc_in_annots
 
         #: The root directory for the project.
         self.root_path = root_path

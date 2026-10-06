@@ -239,6 +239,7 @@ def multi_annots_to_df_textual_obs(
     text_column: str = "textualObs",
     time_column: str = "basicobs_entered",
     include_text_sample: bool = False,
+    full_doc: bool = False,
     guid_column: str = "basicobs_guid",
 ) -> pd.DataFrame:
     """Converts MedCAT annotations for textual observations to a DataFrame and saves it (file or DB).
@@ -258,6 +259,8 @@ def multi_annots_to_df_textual_obs(
         time_column: The name of the timestamp column in `pat_batch`.
         guid_column: The name of the document identifier column in `pat_batch`.
         include_text_sample: If True, includes a text sample around the annotation.
+        full_doc: If True, includes the full document text in the first
+            annotation row. Defaults to False.
 
     Returns:
     -------
@@ -302,6 +305,7 @@ def multi_annots_to_df_textual_obs(
             time_column=time_column,
             guid_column=guid_column,
             include_text_sample=include_text_sample,
+            full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
         )
 
         col_list_drop_nan = ["client_idcode", time_column]
@@ -353,6 +357,7 @@ def multi_annots_to_df_epr_docs(
     text_column: str = "body_analysed",
     time_column: str = "updatetime",
     include_text_sample: bool = False,
+    full_doc: bool = False,
     guid_column: str = "document_guid",
 ) -> pd.DataFrame:
     """Converts MedCAT annotations for EPR documents to a DataFrame and saves it (file or DB).
@@ -368,6 +373,8 @@ def multi_annots_to_df_epr_docs(
         time_column: The name of the timestamp column in `pat_batch`.
         guid_column: The name of the document identifier column in `pat_batch`.
         include_text_sample: If True, includes a text sample around the annotation.
+        full_doc: If True, includes the full document text in the first
+            annotation row. Defaults to False.
 
     Returns:
     -------
@@ -410,6 +417,7 @@ def multi_annots_to_df_epr_docs(
             time_column=time_column,
             guid_column=guid_column,
             include_text_sample=include_text_sample,
+            full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
         )
 
         col_list_drop_nan = ["client_idcode", time_column]
@@ -464,6 +472,7 @@ def multi_annots_to_df_reports(
     text_column: str = "body_analysed",
     time_column: str = "updatetime",
     include_text_sample: bool = False,
+    full_doc: bool = False,
     guid_column: str = "basicobs_guid",
 ) -> pd.DataFrame:
     """Converts MedCAT annotations for reports to a DataFrame and saves it (file or DB).
@@ -483,6 +492,8 @@ def multi_annots_to_df_reports(
         time_column: The name of the timestamp column in `pat_batch`.
         guid_column: The name of the document identifier column in `pat_batch`.
         include_text_sample: If True, includes a text sample around the annotation.
+        full_doc: If True, includes the full document text in the first
+            annotation row. Defaults to False.
 
     Returns:
     -------
@@ -527,6 +538,7 @@ def multi_annots_to_df_reports(
             time_column=time_column,
             guid_column=guid_column,
             include_text_sample=include_text_sample,
+            full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
         )
 
         col_list_drop_nan = ["client_idcode", time_column]
@@ -577,6 +589,7 @@ def multi_annots_to_df_epic_lab_results(
     text_column: str = "document_LabComponentValue",
     time_column: str = "updatetime",
     include_text_sample: bool = False,
+    full_doc: bool = False,
     guid_column: str = "id",
     testing: bool = False,
 ) -> pd.DataFrame:
@@ -592,6 +605,8 @@ def multi_annots_to_df_epic_lab_results(
         text_column: The name of the text column in `pat_batch`.
         time_column: The name of the timestamp column in `pat_batch`.
         include_text_sample: If True, includes a text sample around the annotation.
+        full_doc: If True, includes the full document text in the first
+            annotation row. Defaults to False.
         guid_column: The name of the document identifier column in `pat_batch`.
 
     Returns:
@@ -626,6 +641,7 @@ def multi_annots_to_df_epic_lab_results(
             time_column=time_column,
             guid_column=guid_column,
             include_text_sample=include_text_sample,
+            full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
             testing=testing,
         )
         col_list_drop_nan = ["client_idcode", time_column]
@@ -666,6 +682,7 @@ def multi_annots_to_df_epic_orders(
     text_column: str = "document_Content",
     time_column: str = "updatetime",
     include_text_sample: bool = False,
+    full_doc: bool = False,
     guid_column: str = "id",
     testing: bool = False,
 ) -> pd.DataFrame:
@@ -681,6 +698,8 @@ def multi_annots_to_df_epic_orders(
         text_column: The name of the text column in `pat_batch`.
         time_column: The name of the timestamp column in `pat_batch`.
         include_text_sample: If True, includes a text sample around the annotation.
+        full_doc: If True, includes the full document text in the first
+            annotation row. Defaults to False.
         guid_column: The name of the document identifier column in `pat_batch`.
 
     Returns:
@@ -725,6 +744,7 @@ def multi_annots_to_df_epic_orders(
             time_column=time_column,
             guid_column=guid_column,
             include_text_sample=include_text_sample,
+            full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
             testing=testing,
         )
         col_list_drop_nan = ["client_idcode", time_column]
@@ -773,6 +793,7 @@ def multi_annots_to_df_epic_clinical_notes(
     text_column: str = "document_Content",
     time_column: str = "updatetime",
     include_text_sample: bool = False,
+    full_doc: bool = False,
     guid_column: str = "id",
     testing: bool = False,
 ) -> pd.DataFrame:
@@ -788,6 +809,8 @@ def multi_annots_to_df_epic_clinical_notes(
         text_column: The name of the text column in `pat_batch`.
         time_column: The name of the timestamp column in `pat_batch`.
         include_text_sample: If True, includes a text sample around the annotation.
+        full_doc: If True, includes the full document text in the first
+            annotation row. Defaults to False.
         guid_column: The name of the document identifier column in `pat_batch`.
 
     Returns:
@@ -832,6 +855,7 @@ def multi_annots_to_df_epic_clinical_notes(
             time_column=time_column,
             guid_column=guid_column,
             include_text_sample=include_text_sample,
+            full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
             testing=testing,
         )
 
@@ -887,6 +911,7 @@ def multi_annots_to_df_epic_clinical_notes_appointments(
     text_column: str = "document_Content",
     time_column: str = "updatetime",
     include_text_sample: bool = False,
+    full_doc: bool = False,
     guid_column: str = "id",
     testing: bool = False,
 ) -> pd.DataFrame:
@@ -902,6 +927,8 @@ def multi_annots_to_df_epic_clinical_notes_appointments(
         text_column: The name of the text column in `pat_batch`.
         time_column: The name of the timestamp column in `pat_batch`.
         include_text_sample: If True, includes a text sample around the annotation.
+        full_doc: If True, includes the full document text in the first
+            annotation row. Defaults to False.
         guid_column: The name of the document identifier column in `pat_batch`.
 
     Returns:
@@ -946,6 +973,7 @@ def multi_annots_to_df_epic_clinical_notes_appointments(
             time_column=time_column,
             guid_column=guid_column,
             include_text_sample=include_text_sample,
+            full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
             testing=testing,
         )
 
@@ -1001,6 +1029,7 @@ def multi_annots_to_df_epic_imaging_reports(
     text_column: str = "document_Content",
     time_column: str = "updatetime",
     include_text_sample: bool = False,
+    full_doc: bool = False,
     guid_column: str = "id",
     testing: bool = False,
 ) -> pd.DataFrame:
@@ -1016,6 +1045,8 @@ def multi_annots_to_df_epic_imaging_reports(
         text_column: The name of the text column in `pat_batch`.
         time_column: The name of the timestamp column in `pat_batch`.
         include_text_sample: If True, includes a text sample around the annotation.
+        full_doc: If True, includes the full document text in the first
+            annotation row. Defaults to False.
         guid_column: The name of the document identifier column in `pat_batch`.
 
     Returns:
@@ -1059,6 +1090,7 @@ def multi_annots_to_df_epic_imaging_reports(
             time_column=time_column,
             guid_column=guid_column,
             include_text_sample=include_text_sample,
+            full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
             testing=testing,
         )
         col_list_drop_nan = ["client_idcode", time_column]
@@ -1107,6 +1139,7 @@ def multi_annots_to_df_epic_medical_history(
     text_column: str = "document_Comment",
     time_column: str = "updatetime",
     include_text_sample: bool = False,
+    full_doc: bool = False,
     guid_column: str = "id",
     testing: bool = False,
 ) -> pd.DataFrame:
@@ -1122,6 +1155,8 @@ def multi_annots_to_df_epic_medical_history(
         text_column: The name of the text column in `pat_batch`.
         time_column: The name of the timestamp column in `pat_batch`.
         include_text_sample: If True, includes a text sample around the annotation.
+        full_doc: If True, includes the full document text in the first
+            annotation row. Defaults to False.
         guid_column: The name of the document identifier column in `pat_batch`.
 
     Returns:
@@ -1157,6 +1192,7 @@ def multi_annots_to_df_epic_medical_history(
             time_column=time_column,
             guid_column=guid_column,
             include_text_sample=include_text_sample,
+            full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
             testing=testing,
         )
         col_list_drop_nan = ["client_idcode", time_column]
@@ -1199,6 +1235,7 @@ def multi_annots_to_df_mct(
     text_column: str = "observation_valuetext_analysed",
     time_column: str = "observationdocument_recordeddtm",
     include_text_sample: bool = False,
+    full_doc: bool = False,
     guid_column: str = "observation_guid",
 ) -> pd.DataFrame:
     """Converts MedCAT annotations for MCT documents to a DataFrame and saves it (file or DB).
@@ -1218,6 +1255,8 @@ def multi_annots_to_df_mct(
         time_column: The name of the timestamp column in `pat_batch`.
         guid_column: The name of the document identifier column in `pat_batch`.
         include_text_sample: If True, includes a text sample around the annotation.
+        full_doc: If True, includes the full document text in the first
+            annotation row. Defaults to False.
 
     Returns:
     -------
@@ -1262,6 +1301,7 @@ def multi_annots_to_df_mct(
             time_column=time_column,
             guid_column=guid_column,
             include_text_sample=include_text_sample,
+            full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
         )
 
         col_list_drop_nan = ["client_idcode", time_column]

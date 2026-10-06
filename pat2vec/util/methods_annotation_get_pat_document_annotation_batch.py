@@ -97,6 +97,7 @@ def get_pat_document_annotation_batch_epic_orders(
         time_column=time_column,
         guid_column=guid_column,
         include_text_sample=config_obj.include_text_sample_in_annots,
+        full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
         testing=testing,
     )
 
@@ -248,6 +249,7 @@ def get_pat_document_annotation_batch(
         time_column=time_col,
         guid_column=guid_col,
         include_text_sample=config_obj.include_text_sample_in_annots,
+        full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
     )
 
 
@@ -312,6 +314,7 @@ def get_pat_document_annotation_batch_epic_imaging_reports(
         config_obj=config_obj,
         t=t,
         include_text_sample=config_obj.include_text_sample_in_annots,
+        full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
         text_column=text_column,
         time_column=time_column,
         guid_column=guid_column,
@@ -392,6 +395,7 @@ def get_pat_document_annotation_batch_epic_clinical_notes(
         config_obj=config_obj,
         t=t,
         include_text_sample=config_obj.include_text_sample_in_annots,
+        full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
         text_column=text_column,
         time_column=time_column,
         guid_column=guid_column,
@@ -458,6 +462,7 @@ def get_pat_document_annotation_batch_epic_clinical_notes_appointments(
         config_obj=config_obj,
         t=t,
         include_text_sample=config_obj.include_text_sample_in_annots,
+        full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
         text_column=text_column,
         time_column=time_column,
         guid_column=guid_column,
@@ -524,6 +529,7 @@ def get_pat_document_annotation_batch_epic_medical_history(
         config_obj=config_obj,
         t=t,
         include_text_sample=config_obj.include_text_sample_in_annots,
+        full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
         text_column=text_column,
         time_column=time_column,
         guid_column=guid_column,
@@ -582,6 +588,7 @@ def get_pat_document_annotation_batch_mct(
         config_obj=config_obj,
         t=t,
         include_text_sample=config_obj.include_text_sample_in_annots,
+        full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
     )
 
 
@@ -630,6 +637,7 @@ def get_pat_batch_textual_obs_annotation_batch(
         config_obj=config_obj,
         t=t,
         include_text_sample=config_obj.include_text_sample_in_annots,
+        full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
     )
 
 
@@ -678,4 +686,5 @@ def get_pat_document_annotation_batch_reports(
         config_obj=config_obj,
         t=t,
         include_text_sample=config_obj.include_text_sample_in_annots,
+        full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
     )

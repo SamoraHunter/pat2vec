@@ -109,6 +109,7 @@ def multi_annots_to_df(
                 time_column=time_column,
                 guid_column=guid_column,
                 include_text_sample=include_text_sample,
+                full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
             )
 
             if not doc_to_annot_df.empty:

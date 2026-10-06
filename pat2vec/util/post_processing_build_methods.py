@@ -118,6 +118,16 @@ def _generic_merged_builder(
                     if post_chunk_processor:
                         df = post_chunk_processor(df)
 
+                    # Remove any duplicate text_sample columns that may exist from source files
+                    text_sample_cols = [
+                        c for c in df.columns if c.startswith("text_sample")
+                    ]
+                    if len(text_sample_cols) > 1:
+                        logger.warning(
+                            f"Removing duplicate text_sample columns: {text_sample_cols[1:]}",
+                        )
+                        df = df.drop(columns=text_sample_cols[1:])
+
                     df = optimize_dtypes(df)
 
                     if standard_cols:
@@ -152,6 +162,17 @@ def _generic_merged_builder(
 
                 if chunk_dfs:
                     combined_df = pd.concat(chunk_dfs, ignore_index=True)
+
+                    # Remove duplicate text_sample columns that can occur during concat
+                    text_sample_cols = [
+                        c for c in combined_df.columns if c.startswith("text_sample")
+                    ]
+                    if len(text_sample_cols) > 1:
+                        logger.warning(
+                            f"Removing duplicate text_sample columns: {text_sample_cols[1:]}",
+                        )
+                        combined_df = combined_df.drop(columns=text_sample_cols[1:])
+
                     combined_df = optimize_dtypes(combined_df)
                     if standard_cols:
                         # Ensure consistency for append mode
@@ -292,13 +313,21 @@ def build_merged_epr_mct_annot_df(
         "observation_guid",
         "obscatalogmasteritem_displayname",
     ]
-
     # Conditionally include 'text_sample' based on config_obj
-    conditional_cols = (
-        ["text_sample"] if config_obj.include_text_sample_in_annots else []
-    )
-    fetch_list = list(set(EMPTY_ANNOT_COLS + source_metadata_cols + conditional_cols))
-    output_schema = EMPTY_ANNOT_COLS + conditional_cols
+
+    # Build fetch list without duplicates (since text_sample is in both)
+    fetch_list = []
+    for col in EMPTY_ANNOT_COLS + source_metadata_cols:
+        if col not in fetch_list and (
+            col != "text_sample" or config_obj.include_text_sample_in_annots
+        ):
+            fetch_list.append(col)
+
+    output_schema = [
+        c
+        for c in fetch_list
+        if c != "text_sample" or config_obj.include_text_sample_in_annots
+    ]
 
     merged_path = _generic_merged_builder(
         all_pat_list=all_pat_list,

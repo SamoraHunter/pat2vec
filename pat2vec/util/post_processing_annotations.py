@@ -916,6 +916,14 @@ def retrieve_pat_annots_mct_epr(
 
     all_annots = pd.concat(all_annots_dfs, ignore_index=True)
 
+    # Remove duplicate text_sample columns that can occur when concatenating sources
+    text_sample_cols = [c for c in all_annots.columns if c.startswith("text_sample")]
+    if len(text_sample_cols) > 1:
+        logger.warning(
+            f"Removing duplicate text_sample columns from retrieval: {text_sample_cols[1:]}",
+        )
+        all_annots = all_annots.drop(columns=text_sample_cols[1:])
+
     if not all_annots.empty and "cui" in all_annots.columns:
         all_annots["cui"] = pd.to_numeric(all_annots["cui"], errors="ignore")
 
