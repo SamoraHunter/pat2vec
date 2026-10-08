@@ -1,5 +1,4 @@
 from pat2vec.util.database_migrations import MigrationManager, run_migrations
-from pat2vec.util.generate_changelog import GenerateChangelogError
 from pat2vec.util.health_check import (
     DatabaseHealthChecker,
     ElasticsearchHealthChecker,
@@ -17,7 +16,6 @@ from pat2vec.util.time_series import (
 __all__ = [
     "DatabaseHealthChecker",
     "ElasticsearchHealthChecker",
-    "GenerateChangelogError",
     "HealthCheckManager",
     "HealthCheckResult",
     "HealthStatus",
