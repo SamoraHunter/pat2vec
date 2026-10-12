@@ -22,7 +22,7 @@ from pat2vec.util.post_processing import extract_datetime_to_column
 @pytest.fixture(scope="module")
 def epic_workflow_setup(elastic_container):
     """Setup using shared elastic container."""
-    grandparent_dir = "/workspaces/pat2vec"
+    grandparent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     schema_path = os.path.join(grandparent_dir, "test_files", "elastic_schemas.json")
 
     config_populate = config_class(

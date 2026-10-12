@@ -178,31 +178,33 @@ def _cleanup_test_artifacts():
             except Exception:
                 pass
 
-    # Clean up temp directories matching pattern /workspaces/pat2vec/tmp/*_test_project
-    tmp_proj_dir = Path("/workspaces/pat2vec/tmp")
-    if tmp_proj_dir.exists():
-        for item in tmp_proj_dir.iterdir():
-            if item.name.endswith("_test_project") and item.is_dir():
+    script_dir = Path(__file__).resolve().parent
+    project_root = script_dir.parent
+
+    # Clean up temp directories matching pattern *_test_project (in tmp or test_files)
+    import glob as glob_module
+
+    for pattern in ["tmp/*_test_project", "test_files/tmp/*_test_project"]:
+        pattern_path = project_root / pattern
+        for item in glob_module.glob(str(pattern_path)):  # noqa: PTH207
+            item_path = Path(item)
+            if item_path.is_dir():
                 try:
-                    shutil.rmtree(item)
+                    shutil.rmtree(item_path)
                 except Exception:
                     pass
 
-    # Clean up credential files matching pattern test_elastic_credentials_*_get.py
-    cred_pattern = "/workspaces/pat2vec/test_elastic_credentials_*_get.py"
-    for cred_file in glob.glob(cred_pattern):  # noqa: PTH207
-        try:
-            os.remove(cred_file)
-        except Exception:
-            pass
-
-    # Also clean up the legacy test_elastic_credentials.py if it exists
-    legacy_cred = "/workspaces/pat2vec/test_elastic_credentials.py"
-    try:
-        if os.path.exists(legacy_cred):
-            os.remove(legacy_cred)
-    except Exception:
-        pass
+    # Clean up credential files matching pattern test_elastic_credentials_*_get.py or legacy
+    for cred_pattern in [
+        "test_elastic_credentials_*_get.py",
+        "test_elastic_credentials.py",
+    ]:
+        pattern_path = project_root / cred_pattern
+        for cred_file in glob.glob(str(pattern_path)):  # noqa: PTH207
+            try:
+                os.remove(cred_file)
+            except Exception:
+                pass
 
 
 # --- Shared Elasticsearch container for test_get_methods/ ---
