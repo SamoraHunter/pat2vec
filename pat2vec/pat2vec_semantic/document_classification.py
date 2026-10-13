@@ -305,16 +305,19 @@ class DocumentClassifier:
             .astype(np.float32)
         )
 
-        similarities = np.dot(embedding, class_embeddings)
-        best_idx = int(np.argmax(similarities))
+        similarity_scores = np.dot(
+            embedding.reshape(1, -1),
+            class_embeddings.T,
+        ).flatten()
+        best_idx = int(np.argmax(similarity_scores))
         predicted_class = self.classes_[best_idx]
-        confidence = float(similarities[best_idx])
+        confidence = float(similarity_scores[best_idx])
 
         return {
             "predicted_class": predicted_class,
             "confidence": confidence,
             "class_similarities": dict(
-                zip(self.classes_, similarities.tolist(), strict=True),
+                zip(self.classes_, similarity_scores.tolist(), strict=True),
             ),
         }
 
