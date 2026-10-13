@@ -1048,7 +1048,6 @@ __all__ = [
     "DataQualityChecker",
     "DeIdAnonymizer",
     "DocumentClassifier",
-    "DocumentClusterer",
     "DocumentSimilarity",
     "ElasticContainer",
     "EthnicityAbstractor",
@@ -1187,7 +1186,6 @@ __all__ = [
     "demo_to_latest",
     "determine_document_date",
     "df_column_uniquify",
-    "discover_document_families",
     "draw_document_samples",
     "drop_columns_with_all_nan",
     "dummy_CAT",
@@ -1574,10 +1572,6 @@ __all__ = [
 from .pat2vec_semantic.document_classification import (
     DocumentClassifier,
     classify_documents,
-)
-from .pat2vec_semantic.document_discovery import (
-    DocumentClusterer,
-    discover_document_families,
 )
 from .pat2vec_semantic.document_similarity import (
     DocumentSimilarity,
