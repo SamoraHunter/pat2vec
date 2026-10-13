@@ -1,18 +1,15 @@
-"""
-Tests for pat2vec.util.database_migrations module.
+"""Tests for pat2vec.util.database_migrations module.
 
 Tests schema version tracking, migration application, and rollback functionality.
 """
 
 import pytest
+from sqlalchemy import text
 
 from pat2vec.util.database_migrations import (
     MigrationManager,
     get_migration_v0_4_0,
-    run_migrations,
 )
-
-from sqlalchemy import text
 
 
 class TestMigrationManager:
