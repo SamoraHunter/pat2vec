@@ -9,6 +9,7 @@ from pat2vec.pat2vec_clustering.clustering import cluster_documents, explain_clu
 from pat2vec.pat2vec_patients import aggregate_patients_with_hits
 from pat2vec.pat2vec_semantic import (
     ConceptIndex,
+    DocumentSimilarity,
     HybridRanking,
     HybridSearch,
     LocalKeywordSearch,
@@ -20,6 +21,7 @@ from pat2vec.pat2vec_semantic import (
 __all__ = [
     "ChunkRetriever",
     "ConceptIndex",
+    "DocumentSimilarity",
     "HybridRanking",
     "HybridSearch",
     "LocalKeywordSearch",
@@ -147,6 +149,37 @@ def _register_pandas_accessor() -> None:
                 doc_indices,
                 top_k=top_k_per_seed,
             )
+
+        def duplicates(
+            self,
+            text_column: str = "body_analysed",
+            threshold: float = 0.9,
+        ) -> list[dict]:
+            """Detect near-duplicate document pairs."""
+            from pat2vec.pat2vec_semantic import DocumentSimilarity
+
+            sim = DocumentSimilarity()
+            return sim.detect_duplicates(
+                self._obj,
+                text_column=text_column,
+                threshold=threshold,
+            )
+
+        def similarity_matrix(
+            self,
+            text_column: str = "body_analysed",
+            embedding_col: str = "embedding",
+        ) -> pd.DataFrame:
+            """Compute document similarity matrix with average similarity scores."""
+            from pat2vec.pat2vec_semantic import DocumentSimilarity
+
+            sim = DocumentSimilarity()
+            result_df, _ = sim.compute_similarity_matrix(
+                self._obj,
+                text_column=text_column,
+                embedding_col=embedding_col,
+            )
+            return result_df
 
         def hybrid_rank(
             self,

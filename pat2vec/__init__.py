@@ -1047,6 +1047,9 @@ __all__ = [
     "CsvProfiler",
     "DataQualityChecker",
     "DeIdAnonymizer",
+    "DocumentClassifier",
+    "DocumentClusterer",
+    "DocumentSimilarity",
     "ElasticContainer",
     "EthnicityAbstractor",
     "FeatureSelector",
@@ -1120,6 +1123,7 @@ __all__ = [
     "check_list_presence",
     "check_pat_document_annotation_complete",
     "check_patients_existence",
+    "classify_documents",
     "clean_observation_value",
     "clear_document_store",
     "clear_patient_features",
@@ -1131,7 +1135,9 @@ __all__ = [
     "cohort_searcher_with_terms_and_search_multi",
     "cohort_searcher_with_terms_no_search",
     "collapse_df_to_mean",
+    "compare_document_fingerprints",
     "compare_ipw_annotation_rows",
+    "compute_document_fingerprint",
     "compute_feature_stats",
     "config_class",
     "convert_client_idcode_to_nhs_number",
@@ -1181,6 +1187,7 @@ __all__ = [
     "demo_to_latest",
     "determine_document_date",
     "df_column_uniquify",
+    "discover_document_families",
     "draw_document_samples",
     "drop_columns_with_all_nan",
     "dummy_CAT",
@@ -1564,7 +1571,19 @@ __all__ = [
     "write_csv_wrapper",
     "write_remote",
 ]
-
+from .pat2vec_semantic.document_classification import (
+    DocumentClassifier,
+    classify_documents,
+)
+from .pat2vec_semantic.document_discovery import (
+    DocumentClusterer,
+    discover_document_families,
+)
+from .pat2vec_semantic.document_similarity import (
+    DocumentSimilarity,
+    compare_document_fingerprints,
+    compute_document_fingerprint,
+)
 from .util.analysis import (
     CohortProfile,
     DataQualityChecker,
