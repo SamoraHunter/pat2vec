@@ -1890,6 +1890,320 @@ def get_merged_pat_batch_bmi(
     return None
 
 
+def get_merged_pat_batch_height(
+    client_idcode_list: list[str],
+    search_term: str,
+    config_obj: Any,
+    cohort_searcher_with_terms_and_search: Any,
+) -> pd.DataFrame:
+    """Retrieves a merged batch of height-related observations for a list of patients.
+
+    This function queries the `observations` index for all patients in
+    `client_idcode_list`, filtering for Height observations.
+
+    Args:
+    ----
+        client_idcode_list: A list of client ID codes.
+        search_term: The term to search for (currently unused).
+        config_obj: The configuration object.
+        cohort_searcher_with_terms_and_search: The search function to use.
+
+    Returns:
+    -------
+        A DataFrame containing the merged batch of height observations.
+
+    """
+    if config_obj is None or not all(
+        hasattr(config_obj, attr)
+        for attr in [
+            "global_start_year",
+            "global_start_month",
+            "global_end_year",
+            "global_end_month",
+            "storage_backend",
+        ]
+    ):
+        msg = "Invalid or missing configuration object."
+        raise ValueError(msg)
+
+    overwrite_stored_pat_observations = config_obj.overwrite_stored_pat_observations
+    global_start_year = config_obj.global_start_year
+    global_start_month = config_obj.global_start_month
+    global_end_year = config_obj.global_end_year
+    global_end_month = config_obj.global_end_month
+    global_start_day = config_obj.global_start_day
+    global_end_day = config_obj.global_end_day
+
+    # --- DATABASE BACKEND LOGIC ---
+    if config_obj.storage_backend == "database":
+        try:
+            table_name = "raw_height"
+            schema_name = "raw_data"
+
+            if not overwrite_stored_pat_observations:
+                _logger.info(
+                    f"Attempting to load height data for {len(client_idcode_list)} patients from database '{schema_name}.{table_name}'.",
+                )
+                df = get_df_from_db(
+                    config_obj,
+                    schema_name,
+                    table_name,
+                    patient_ids=client_idcode_list,
+                    warn_on_missing=False,
+                )
+                if not df.empty:
+                    _logger.info(
+                        f"Successfully loaded {len(df)} records from database cache.",
+                    )
+                    return df
+
+            batch_target = cohort_searcher_with_terms_and_search(
+                index_name="observations",
+                fields_list=OBS_FIELDS,
+                term_name=config_obj.client_idcode_term_name,
+                entered_list=client_idcode_list,
+                search_string='obscatalogmasteritem_displayname:"OBS Height" AND '
+                f"observationdocument_recordeddtm:[{global_start_year}-{global_start_month}-{global_start_day} TO {global_end_year}-{global_end_month}-{global_end_day}]",
+            )
+
+            if (
+                config_obj.store_pat_batch_observations
+                or overwrite_stored_pat_observations
+            ):
+                engine = config_obj.db_engine
+                if not engine:
+                    _logger.error(
+                        "DB engine not initialized, cannot save merged height data.",
+                    )
+                    return batch_target
+
+                db_table_name = (
+                    f"{schema_name}_{table_name}"
+                    if engine.name == "sqlite"
+                    else table_name
+                )
+                db_schema = None if engine.name == "sqlite" else schema_name
+
+                cols_to_drop = ["_id", "_index", "_score"]
+                for col in cols_to_drop:
+                    if col in batch_target.columns:
+                        batch_target = batch_target.drop(columns=col)
+
+                _logger.info(
+                    f"Writing {len(batch_target)} records to database table '{db_schema}.{db_table_name}'...",
+                )
+                batch_target.to_sql(
+                    name=db_table_name,
+                    con=engine,
+                    schema=db_schema,
+                    if_exists="replace",
+                    index=False,
+                    chunksize=10000,
+                )
+
+            return batch_target
+
+        except Exception as e:
+            _logger.error(f"Database operation failed for height: {e}")
+            return pd.DataFrame()
+
+    # --- FILE-BASED (LEGACY) BACKEND LOGIC ---
+    elif config_obj.storage_backend == "file":
+        input_directory = config_obj.pre_merged_input_batches_path
+        os.makedirs(input_directory, exist_ok=True)
+        merged_batches_path = os.path.join(input_directory, "merged_height_batches.csv")
+
+        if not config_obj.overwrite_stored_pat_observations and os.path.exists(
+            merged_batches_path,
+        ):
+            _logger.info(
+                f"Merged batches file already exists at {merged_batches_path}. Loading from disk.",
+            )
+            return pd.read_csv(merged_batches_path)
+
+        try:
+            batch_target = cohort_searcher_with_terms_and_search(
+                index_name="observations",
+                fields_list=OBS_FIELDS,
+                term_name=config_obj.client_idcode_term_name,
+                entered_list=client_idcode_list,
+                search_string='obscatalogmasteritem_displayname:"OBS Height" AND '
+                f"observationdocument_recordeddtm:[{global_start_year}-{global_start_month}-{global_start_day} TO {global_end_year}-{global_end_month}-{global_end_day}]",
+            )
+
+            if (
+                config_obj.store_pat_batch_observations
+                or config_obj.overwrite_stored_pat_observations
+            ):
+                batch_target.to_csv(merged_batches_path, index=False)
+                if config_obj.verbosity >= 1:
+                    _logger.info(f"Merged batches saved to {merged_batches_path}")
+
+            return batch_target
+
+        except Exception as e:
+            _logger.error(f"Error retrieving batch height-related observations: {e}")
+            return pd.DataFrame()
+    return None
+
+
+def get_merged_pat_batch_weight(
+    client_idcode_list: list[str],
+    search_term: str,
+    config_obj: Any,
+    cohort_searcher_with_terms_and_search: Any,
+) -> pd.DataFrame:
+    """Retrieves a merged batch of weight-related observations for a list of patients.
+
+    This function queries the `observations` index for all patients in
+    `client_idcode_list`, filtering for Weight observations.
+
+    Args:
+    ----
+        client_idcode_list: A list of client ID codes.
+        search_term: The term to search for (currently unused).
+        config_obj: The configuration object.
+        cohort_searcher_with_terms_and_search: The search function to use.
+
+    Returns:
+    -------
+        A DataFrame containing the merged batch of weight observations.
+
+    """
+    if config_obj is None or not all(
+        hasattr(config_obj, attr)
+        for attr in [
+            "global_start_year",
+            "global_start_month",
+            "global_end_year",
+            "global_end_month",
+            "storage_backend",
+        ]
+    ):
+        msg = "Invalid or missing configuration object."
+        raise ValueError(msg)
+
+    overwrite_stored_pat_observations = config_obj.overwrite_stored_pat_observations
+    global_start_year = config_obj.global_start_year
+    global_start_month = config_obj.global_start_month
+    global_end_year = config_obj.global_end_year
+    global_end_month = config_obj.global_end_month
+    global_start_day = config_obj.global_start_day
+    global_end_day = config_obj.global_end_day
+
+    # --- DATABASE BACKEND LOGIC ---
+    if config_obj.storage_backend == "database":
+        try:
+            table_name = "raw_weight"
+            schema_name = "raw_data"
+
+            if not overwrite_stored_pat_observations:
+                _logger.info(
+                    f"Attempting to load weight data for {len(client_idcode_list)} patients from database '{schema_name}.{table_name}'.",
+                )
+                df = get_df_from_db(
+                    config_obj,
+                    schema_name,
+                    table_name,
+                    patient_ids=client_idcode_list,
+                    warn_on_missing=False,
+                )
+                if not df.empty:
+                    _logger.info(
+                        f"Successfully loaded {len(df)} records from database cache.",
+                    )
+                    return df
+
+            batch_target = cohort_searcher_with_terms_and_search(
+                index_name="observations",
+                fields_list=OBS_FIELDS,
+                term_name=config_obj.client_idcode_term_name,
+                entered_list=client_idcode_list,
+                search_string='obscatalogmasteritem_displayname:"OBS Weight" AND '
+                f"observationdocument_recordeddtm:[{global_start_year}-{global_start_month}-{global_start_day} TO {global_end_year}-{global_end_month}-{global_end_day}]",
+            )
+
+            if (
+                config_obj.store_pat_batch_observations
+                or overwrite_stored_pat_observations
+            ):
+                engine = config_obj.db_engine
+                if not engine:
+                    _logger.error(
+                        "DB engine not initialized, cannot save merged weight data.",
+                    )
+                    return batch_target
+
+                db_table_name = (
+                    f"{schema_name}_{table_name}"
+                    if engine.name == "sqlite"
+                    else table_name
+                )
+                db_schema = None if engine.name == "sqlite" else schema_name
+
+                cols_to_drop = ["_id", "_index", "_score"]
+                for col in cols_to_drop:
+                    if col in batch_target.columns:
+                        batch_target = batch_target.drop(columns=col)
+
+                _logger.info(
+                    f"Writing {len(batch_target)} records to database table '{db_schema}.{db_table_name}'...",
+                )
+                batch_target.to_sql(
+                    name=db_table_name,
+                    con=engine,
+                    schema=db_schema,
+                    if_exists="replace",
+                    index=False,
+                    chunksize=10000,
+                )
+
+            return batch_target
+
+        except Exception as e:
+            _logger.error(f"Database operation failed for weight: {e}")
+            return pd.DataFrame()
+
+    # --- FILE-BASED (LEGACY) BACKEND LOGIC ---
+    elif config_obj.storage_backend == "file":
+        input_directory = config_obj.pre_merged_input_batches_path
+        os.makedirs(input_directory, exist_ok=True)
+        merged_batches_path = os.path.join(input_directory, "merged_weight_batches.csv")
+
+        if not config_obj.overwrite_stored_pat_observations and os.path.exists(
+            merged_batches_path,
+        ):
+            _logger.info(
+                f"Merged batches file already exists at {merged_batches_path}. Loading from disk.",
+            )
+            return pd.read_csv(merged_batches_path)
+
+        try:
+            batch_target = cohort_searcher_with_terms_and_search(
+                index_name="observations",
+                fields_list=OBS_FIELDS,
+                term_name=config_obj.client_idcode_term_name,
+                entered_list=client_idcode_list,
+                search_string='obscatalogmasteritem_displayname:"OBS Weight" AND '
+                f"observationdocument_recordeddtm:[{global_start_year}-{global_start_month}-{global_start_day} TO {global_end_year}-{global_end_month}-{global_end_day}]",
+            )
+
+            if (
+                config_obj.store_pat_batch_observations
+                or config_obj.overwrite_stored_pat_observations
+            ):
+                batch_target.to_csv(merged_batches_path, index=False)
+                if config_obj.verbosity >= 1:
+                    _logger.info(f"Merged batches saved to {merged_batches_path}")
+
+            return batch_target
+
+        except Exception as e:
+            _logger.error(f"Error retrieving batch weight-related observations: {e}")
+            return pd.DataFrame()
+    return None
+
+
 def get_merged_pat_batch_obs(
     client_idcode_list: list[str],
     search_term: str,
