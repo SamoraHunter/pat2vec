@@ -29,7 +29,7 @@ class DocumentClassifier:
 
         Args:
             model_name: Sentence-transformers model name for embeddings.
-            cache_dir: Directory to cache embeddings. If None, uses /tmp/kilo/classifier.
+            cache_dir: Directory to cache embeddings. If None, uses /tmp/pat2vec_classifier.
             force_cpu: Force CPU inference even if GPU available.
 
         """
@@ -39,7 +39,7 @@ class DocumentClassifier:
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
         self.model_name = model_name
-        self.cache_dir = cache_dir or "/tmp/kilo/pat2vec_classifier"
+        self.cache_dir = cache_dir or "/tmp/pat2vec_classifier"
         self._model: Any | None = None
         self._classifier: Any | None = None
         self.classes_: list[str] | None = None
@@ -49,7 +49,7 @@ class DocumentClassifier:
         """Get or initialize sentence-transformers model.
 
         Checks local models/ first relative to the current working directory,
-        then cache_dir, then downloads from HuggingFace as fallback.
+        then downloads from HuggingFace using default cache location.
         """
         if self._model is None:
             from pathlib import Path
@@ -62,7 +62,8 @@ class DocumentClassifier:
             if local_model_path.exists() and local_model_path.is_dir():
                 model_path = str(local_model_path)
             else:
-                model_path = self.cache_dir
+                # Let sentence-transformers use default cache (respects HF_HOME env var)
+                model_path = self.model_name
 
             self._model = SentenceTransformer(model_path)
 

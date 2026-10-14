@@ -34,7 +34,7 @@ class DocumentClusterer:
 
         Args:
             model_name: Sentence-transformers model name for embeddings.
-            cache_dir: Directory to cache embeddings. If None, uses /tmp/kilo/clusterer.
+            cache_dir: Directory to cache embeddings. If None, uses /tmp/pat2vec_clusterer.
             force_cpu: Force CPU inference even if GPU available.
 
         """
@@ -44,7 +44,7 @@ class DocumentClusterer:
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
         self.model_name = model_name
-        self.cache_dir = cache_dir or "/tmp/kilo/pat2vec_clusterer"
+        self.cache_dir = cache_dir or "/tmp/pat2vec_clusterer"
         self._model: Any | None = None
         self.cluster_labels_: list[int] | None = None
         self.probable_clusters_: np.ndarray | None = None
@@ -53,8 +53,7 @@ class DocumentClusterer:
     def _get_model(self) -> Any:
         """Get or initialize sentence-transformers model.
 
-        Checks local /workspaces/pat2vec/models/ first, then cache_dir,
-        then downloads from HuggingFace as fallback.
+        Checks local /workspaces/pat2vec/models/ first, then downloads from HuggingFace.
         """
         if self._model is None:
             from pathlib import Path
@@ -67,7 +66,8 @@ class DocumentClusterer:
             if local_model_path.exists() and local_model_path.is_dir():
                 model_path = str(local_model_path)
             else:
-                model_path = self.cache_dir
+                # Let sentence-transformers use default cache (respects HF_HOME env var)
+                model_path = self.model_name
 
             self._model = SentenceTransformer(model_path)
 
