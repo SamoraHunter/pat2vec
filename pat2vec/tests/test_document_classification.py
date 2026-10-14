@@ -25,7 +25,7 @@ class TestDocumentClassifierHelperFunctions(unittest.TestCase):
         """Test classifier initialization with defaults."""
         clf = self.classifier()
         assert clf.model_name == "all-MiniLM-L6-v2"
-        assert "kilo" in clf.cache_dir
+        assert clf.cache_dir == "/tmp/pat2vec_classifier"
 
     def test_init_custom_params(self):
         """Test classifier initialization with custom parameters."""
@@ -43,8 +43,12 @@ class TestDocumentClassifierHelperFunctions(unittest.TestCase):
 
         df = pd.DataFrame(
             {
-                "body_analysed": ["Patient has diabetes", "Patient has hypertension"],
-                "label": ["diagnosis", "diagnosis"],
+                "body_analysed": [
+                    "Patient has diabetes",
+                    "Patient has hypertension",
+                    "Patient needs surgery",
+                ],
+                "label": ["diagnosis", "diagnosis", "procedure"],
             },
         )
 
@@ -52,7 +56,7 @@ class TestDocumentClassifierHelperFunctions(unittest.TestCase):
 
         assert result is clf
         assert clf.is_trained
-        assert len(clf.classes_) == 1
+        assert len(clf.classes_) == 2
 
     def test_fit_multiple_classes(self):
         """Test fitting with multiple classes."""
