@@ -184,18 +184,30 @@ class TestMockHDBSCAN(unittest.TestCase):
     """Test HDBSCAN clustering with mock library."""
 
     def setUp(self):
-        """Set up test with mock hdbscan."""
+        """Set up test with mock hdbscan and mocked embeddings."""
         import sys
 
         from pat2vec.pat2vec_semantic.document_discovery import DocumentClusterer
+
+        class MockModel:
+            def encode(self, texts, **kwargs):
+                results = []
+                for _ in texts:
+                    results.append(np.array([1.0, 0.0, 0.0], dtype=np.float32))
+                return np.vstack(results)
 
         class MockHDBSCAN:
             def __init__(self, **kwargs):
                 self.kwargs = kwargs
 
             def fit(self, X):
-                self.labels_ = [0, 0, 1] if len(X) >= 3 else [0]
-                self.probabilities_ = np.array([0.9, 0.85, 0.7])
+                n_samples = len(X)
+                if n_samples >= 3:
+                    self.labels_ = [0, 0, 1]
+                    self.probabilities_ = np.array([0.9, 0.85, 0.7])
+                else:
+                    self.labels_ = [0, 0]
+                    self.probabilities_ = np.array([0.9, 0.85])
                 return self
 
         mock_module = type(sys)("hdbscan")
@@ -203,6 +215,7 @@ class TestMockHDBSCAN(unittest.TestCase):
         sys.modules["hdbscan"] = mock_module
 
         self.clusterer = DocumentClusterer(model_name="mock-model")
+        self.clusterer._model = MockModel()
 
     def tearDown(self):
         """Clean up mock module."""
@@ -229,16 +242,44 @@ class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
     """Test the discover_document_families convenience function."""
 
     def test_default_hdbscan_method(self):
-        """Test default method selection."""
+        """Test default method selection with mock hdbscan to avoid ImportError."""
+        import sys
+
         from pat2vec.pat2vec_semantic.document_discovery import (
             discover_document_families,
         )
 
         df = pd.DataFrame({"body_analysed": ["doc1", "doc2"]})
 
-        result = discover_document_families(df)
+        class MockHDBSCAN:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
 
-        self.assertIsNone(result.get("cluster_labels"))
+            def fit(self, X):
+                n_samples = len(X)
+                if n_samples >= 3:
+                    self.labels_ = [0, 0, 1]
+                    from numpy import array
+
+                    self.probabilities_ = array([0.9, 0.85, 0.7])
+                else:
+                    self.labels_ = [0, 0]
+                    from numpy import array
+
+                    self.probabilities_ = array([0.9, 0.85])
+                return self
+
+        mock_module = type(sys)("hdbscan")
+        mock_module.HDBSCAN = MockHDBSCAN
+        sys.modules["hdbscan"] = mock_module
+
+        try:
+            result = discover_document_families(df)
+        finally:
+            if "hdbscan" in sys.modules:
+                del sys.modules["hdbscan"]
+
+        self.assertEqual(result.get("n_clusters"), 1)
 
     def test_method_selection(self):
         """Test method parameter selection."""
