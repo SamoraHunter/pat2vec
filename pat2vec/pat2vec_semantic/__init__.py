@@ -4,7 +4,7 @@ __version__ = "0.1.0"
 
 from .concept_index import ConceptIndex
 from .document_classification import DocumentClassifier, classify_documents
-from .document_discovery import DocumentClusterer, discover_document_families
+from .document_discovery import DocumentClusterer
 from .document_similarity import (
     DocumentSimilarity,
     compare_document_fingerprints,
@@ -30,7 +30,6 @@ __all__ = [
     "classify_documents",
     "compare_document_fingerprints",
     "compute_document_fingerprint",
-    "discover_document_families",
     "hybrid_search_fusion",
     "register_pandas_filters",
 ]

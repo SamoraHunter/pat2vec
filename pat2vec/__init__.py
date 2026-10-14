@@ -127,6 +127,11 @@ from .pat2vec_get_methods.get_method_epic_patients import (
     get_epic_patients,
     search_epic_patients,
 )
+from .pat2vec_get_methods.get_method_height import (
+    calculate_height_features,
+    get_height_features,
+    search_height_observations,
+)
 from .pat2vec_get_methods.get_method_hosp_site import (
     SEARCH_TERM,
     calculate_hospital_site_features,
@@ -168,6 +173,11 @@ from .pat2vec_get_methods.get_method_vte_status import (
     get_vte_status_features,
     prepare_vte_data,
     search_vte,
+)
+from .pat2vec_get_methods.get_method_weight import (
+    calculate_weight_features,
+    get_weight_features,
+    search_weight_observations,
 )
 from .pat2vec_get_methods.test_get_method_demo import (
     TestGetDemographics3,
@@ -306,6 +316,9 @@ from .patvec_get_batch_methods.main_get_pat_batch_epr_docs import (
 from .patvec_get_batch_methods.main_get_pat_batch_epr_docs_annotations import (
     get_pat_batch_epr_docs_annotations,
 )
+from .patvec_get_batch_methods.main_get_pat_batch_height import (
+    get_pat_batch_height,
+)
 from .patvec_get_batch_methods.main_get_pat_batch_mct_docs import (
     get_pat_batch_mct_docs,
 )
@@ -329,6 +342,9 @@ from .patvec_get_batch_methods.main_get_pat_batch_textual_obs_annotations import
 )
 from .patvec_get_batch_methods.main_get_pat_batch_textual_obs_docs import (
     get_pat_batch_textual_obs_docs,
+)
+from .patvec_get_batch_methods.main_get_pat_batch_weight import (
+    get_pat_batch_weight,
 )
 from .util.anonymisation_data_methods import (
     anonymize_feature_names,
@@ -1112,12 +1128,14 @@ __all__ = [
     "calculate_covid_features",
     "calculate_diagnostic_features",
     "calculate_drug_features",
+    "calculate_height_features",
     "calculate_hospital_site_features",
     "calculate_interval",
     "calculate_length_of_stay",
     "calculate_pretty_name_count_features",
     "calculate_smoking_features",
     "calculate_vte_features",
+    "calculate_weight_features",
     "check_csv_files_in_directory",
     "check_csv_integrity",
     "check_list_presence",
@@ -1328,6 +1346,7 @@ __all__ = [
     "get_expected_columns_for_table",
     "get_free_gpu",
     "get_guess_datetime_column",
+    "get_height_features",
     "get_hosp_site",
     "get_index_config_for_method",
     "get_index_for_method",
@@ -1338,11 +1357,13 @@ __all__ = [
     "get_merged_pat_batch_diagnostics",
     "get_merged_pat_batch_drugs",
     "get_merged_pat_batch_epr_docs",
+    "get_merged_pat_batch_height",
     "get_merged_pat_batch_mct_docs",
     "get_merged_pat_batch_news",
     "get_merged_pat_batch_obs",
     "get_merged_pat_batch_reports",
     "get_merged_pat_batch_textual_obs_docs",
+    "get_merged_pat_batch_weight",
     "get_news",
     "get_note_template",
     "get_or_create_annotations_for_text",
@@ -1360,6 +1381,7 @@ __all__ = [
     "get_pat_batch_epic_orders_annotations",
     "get_pat_batch_epr_docs",
     "get_pat_batch_epr_docs_annotations",
+    "get_pat_batch_height",
     "get_pat_batch_mct_docs",
     "get_pat_batch_mct_docs_annotations",
     "get_pat_batch_news",
@@ -1369,6 +1391,7 @@ __all__ = [
     "get_pat_batch_textual_obs_annotation_batch",
     "get_pat_batch_textual_obs_annotations",
     "get_pat_batch_textual_obs_docs",
+    "get_pat_batch_weight",
     "get_pat_document_annotation_batch",
     "get_pat_document_annotation_batch_epic_clinical_notes",
     "get_pat_document_annotation_batch_epic_clinical_notes_appointments",
@@ -1389,6 +1412,7 @@ __all__ = [
     "get_treatment_records_by_drug_order_name_epic",
     "get_vte_status",
     "get_vte_status_features",
+    "get_weight_features",
     "group_images_by_suffix",
     "guess_datetime_columns",
     "handle_inconsistent_dtypes",
@@ -1537,10 +1561,12 @@ __all__ = [
     "search_epic_medical_history",
     "search_epic_orders",
     "search_epic_patients",
+    "search_height_observations",
     "search_hospital_site",
     "search_news_observations",
     "search_smoking",
     "search_vte",
+    "search_weight_observations",
     "select_note_type_by_distribution",
     "select_specialty_by_distribution",
     "set_best_gpu",

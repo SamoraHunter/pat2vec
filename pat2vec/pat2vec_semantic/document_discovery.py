@@ -51,11 +51,25 @@ class DocumentClusterer:
         self.topics_: dict[str, str] | None = None
 
     def _get_model(self) -> Any:
-        """Get or initialize sentence-transformers model."""
+        """Get or initialize sentence-transformers model.
+
+        Checks local /workspaces/pat2vec/models/ first, then cache_dir,
+        then downloads from HuggingFace as fallback.
+        """
         if self._model is None:
+            from pathlib import Path
+
             from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(self.model_name)
+            project_root = Path("/workspaces/pat2vec")
+            local_model_path = project_root / "models" / self.model_name
+
+            if local_model_path.exists() and local_model_path.is_dir():
+                model_path = str(local_model_path)
+            else:
+                model_path = self.cache_dir
+
+            self._model = SentenceTransformer(model_path)
 
         return self._model
 

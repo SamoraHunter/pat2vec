@@ -74,6 +74,9 @@ from pat2vec.patvec_get_batch_methods.main_get_pat_batch_epr_docs import (
 from pat2vec.patvec_get_batch_methods.main_get_pat_batch_epr_docs_annotations import (
     get_pat_batch_epr_docs_annotations,
 )
+from pat2vec.patvec_get_batch_methods.main_get_pat_batch_height import (
+    get_pat_batch_height,
+)
 from pat2vec.patvec_get_batch_methods.main_get_pat_batch_mct_docs import (
     get_pat_batch_mct_docs,
 )
@@ -93,6 +96,9 @@ from pat2vec.patvec_get_batch_methods.main_get_pat_batch_textual_obs_annotations
 )
 from pat2vec.patvec_get_batch_methods.main_get_pat_batch_textual_obs_docs import (
     get_pat_batch_textual_obs_docs,
+)
+from pat2vec.patvec_get_batch_methods.main_get_pat_batch_weight import (
+    get_pat_batch_weight,
 )
 from pat2vec.util import config_pat2vec, helper_functions
 from pat2vec.util.generate_date_list import generate_date_list
@@ -1392,6 +1398,20 @@ class main:
                 "empty": empty_return,
             },
             {
+                "option": "height",
+                "var": "batch_height",
+                "func": get_pat_batch_height,
+                "args": {},
+                "empty": empty_return,
+            },
+            {
+                "option": "weight",
+                "var": "batch_weight",
+                "func": get_pat_batch_weight,
+                "args": {},
+                "empty": empty_return,
+            },
+            {
                 "option": "diagnostics",
                 "var": "batch_diagnostics",
                 "func": get_pat_batch_diagnostics,
@@ -1666,6 +1686,8 @@ class main:
             "batch_diagnostics": ("raw_diagnostics", "client_idcode"),
             "batch_news": ("raw_news", "client_idcode"),
             "batch_bmi": ("raw_bmi", "client_idcode"),
+            "batch_height": ("raw_height", "client_idcode"),
+            "batch_weight": ("raw_weight", "client_idcode"),
             "batch_demo": ("raw_demographics", "client_idcode"),
             "batch_appointments": ("raw_appointments", "HospitalID"),
             "batch_covid": ("raw_covid", "client_idcode"),
@@ -1701,6 +1723,8 @@ class main:
             "batch_diagnostics": "diagnostics",
             "batch_news": "news",
             "batch_bmi": "bmi",
+            "batch_height": "height",
+            "batch_weight": "weight",
             "batch_demo": "demo",
             "batch_appointments": "appointments",
             "batch_covid": "covid",
