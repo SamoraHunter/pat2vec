@@ -42,15 +42,15 @@ class DocumentSimilarity:
     def _get_model(self) -> Any:
         """Get or initialize sentence-transformers model.
 
-        Checks local /workspaces/pat2vec/models/ first, then cache_dir,
-        then downloads from HuggingFace as fallback.
+        Checks local models/ first relative to the current working directory,
+        then cache_dir, then downloads from HuggingFace as fallback.
         """
         if self._model is None:
             from pathlib import Path
 
             from sentence_transformers import SentenceTransformer
 
-            project_root = Path("/workspaces/pat2vec")
+            project_root = Path.cwd()
             local_model_path = project_root / "models" / self.model_name
 
             if local_model_path.exists() and local_model_path.is_dir():
