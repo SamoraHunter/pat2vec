@@ -25,6 +25,7 @@ seaborn
 sqlalchemy
 torch
 transformers
+sentence-transformers
 
 # Optional features ('all' group)
 bokeh
