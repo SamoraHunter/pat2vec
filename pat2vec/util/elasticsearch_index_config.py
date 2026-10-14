@@ -385,6 +385,20 @@ def get_all_index_configs() -> dict[str, IndexConfig]:
         description="Body Mass Index measurements",
     )
 
+    configs["get_height_features"] = IndexConfig(
+        index_pattern="observations",
+        fields=BMI_FIELDS,
+        time_field=None,
+        description="Height measurements (OBS Height)",
+    )
+
+    configs["get_weight_features"] = IndexConfig(
+        index_pattern="observations",
+        fields=BMI_FIELDS,
+        time_field=None,
+        description="Weight measurements (OBS Weight)",
+    )
+
     configs["get_core_02"] = IndexConfig(
         index_pattern="observations",
         fields=CORE_O2_FIELDS,

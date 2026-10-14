@@ -68,6 +68,7 @@ from pat2vec.pat2vec_get_methods.get_method_epic_orders_annotations import (
     get_current_pat_epic_orders_annotations,
 )
 from pat2vec.pat2vec_get_methods.get_method_epic_patients import get_epic_patients
+from pat2vec.pat2vec_get_methods.get_method_height import get_height_features
 from pat2vec.pat2vec_get_methods.get_method_hosp_site import get_hosp_site
 from pat2vec.pat2vec_get_methods.get_method_news import get_news
 from pat2vec.pat2vec_get_methods.get_method_pat_annotations import (
@@ -81,6 +82,7 @@ from pat2vec.pat2vec_get_methods.get_method_textual_obs_annotations import (
     get_current_pat_textual_obs_annotations,
 )
 from pat2vec.pat2vec_get_methods.get_method_vte_status import get_vte_status
+from pat2vec.pat2vec_get_methods.get_method_weight import get_weight_features
 from pat2vec.util.methods_get import (
     enum_exact_target_date_vector,
     enum_target_date_vector,
@@ -376,6 +378,20 @@ def main_batch(
                         "func": get_covid,
                         "batch_arg": "pat_batch",
                         "batch_key": "batch_covid",
+                    },
+                    {
+                        "option": "height",
+                        "pbar": "height",
+                        "func": get_height_features,
+                        "batch_arg": "pat_batch",
+                        "batch_key": "batch_height",
+                    },
+                    {
+                        "option": "weight",
+                        "pbar": "weight",
+                        "func": get_weight_features,
+                        "batch_arg": "pat_batch",
+                        "batch_key": "batch_weight",
                     },
                     {
                         "option": "appointments",

@@ -465,6 +465,12 @@ class config_class:
         #: Path to the BMI batches directory.
         self.pre_bmi_batch_path = f"current_pat_bmi_batches{self.suffix}/"
 
+        #: Path to the weight batches directory.
+        self.pre_weight_batch_path = f"current_pat_weight_batches{self.suffix}/"
+
+        #: Path to the height batches directory.
+        self.pre_height_batch_path = f"current_pat_height_batches{self.suffix}/"
+
         #: Path to the demographics batches directory.
         self.pre_demo_batch_path = f"current_pat_demo_batches{self.suffix}/"
 
@@ -649,6 +655,8 @@ class config_class:
         default_main_options = {
             "demo": True,
             "bmi": False,
+            "height": False,
+            "weight": False,
             "bloods": False,
             "drugs": False,
             "diagnostics": False,
@@ -857,6 +865,18 @@ class config_class:
             self.pre_bmi_batch_path = os.path.join(
                 self.root_path,
                 f"current_pat_bmi_batches{self.suffix}/",
+            )
+
+            #: Path to the weight batches directory.
+            self.pre_weight_batch_path = os.path.join(
+                self.root_path,
+                f"current_pat_weight_batches{self.suffix}/",
+            )
+
+            #: Path to the height batches directory.
+            self.pre_height_batch_path = os.path.join(
+                self.root_path,
+                f"current_pat_height_batches{self.suffix}/",
             )
 
             #: Path to the demographics batches directory.
