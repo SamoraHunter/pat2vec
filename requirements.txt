@@ -22,7 +22,7 @@ python-pptx
 rapidfuzz
 scikit-learn
 seaborn
-sentence-transformers
+sqlalchemy
 torch
 transformers
 

@@ -1364,6 +1364,84 @@ def merge_news_csv(
     )
 
 
+def merge_height_csv(
+    all_pat_list: list[str],
+    config_obj: Any,
+    overwrite: bool = False,
+    chunk_size: int = 500,
+) -> str:
+    """Merge all height data (files or DB) that match the patient list.
+
+    Args:
+        all_pat_list: List of patient IDs to process
+        config_obj: Configuration object
+        overwrite: Whether to overwrite existing output file
+        chunk_size: Number of patients to process per chunk (default 500)
+
+    """
+    return _generic_merged_builder(
+        all_pat_list=all_pat_list,
+        config_obj=config_obj,
+        output_filename="merged_height.csv",
+        standard_cols=[
+            "observation_guid",
+            "client_idcode",
+            "obscatalogmasteritem_displayname",
+            "observation_valuetext_analysed",
+            "observationdocument_recordeddtm",
+            "clientvisit_visitidcode",
+        ],
+        db_sources=[("raw_data", "raw_height", None)],
+        file_retriever=lambda p, c: (
+            pd.read_csv(os.path.join(c.pre_height_batch_path, f"{p}.csv"))
+            if os.path.isfile(os.path.join(c.pre_height_batch_path, f"{p}.csv"))
+            else pd.DataFrame()
+        ),
+        overwrite=overwrite,
+        chunk_size=chunk_size,
+        patient_id_col="client_idcode",
+    )
+
+
+def merge_weight_csv(
+    all_pat_list: list[str],
+    config_obj: Any,
+    overwrite: bool = False,
+    chunk_size: int = 500,
+) -> str:
+    """Merge all weight data (files or DB) that match the patient list.
+
+    Args:
+        all_pat_list: List of patient IDs to process
+        config_obj: Configuration object
+        overwrite: Whether to overwrite existing output file
+        chunk_size: Number of patients to process per chunk (default 500)
+
+    """
+    return _generic_merged_builder(
+        all_pat_list=all_pat_list,
+        config_obj=config_obj,
+        output_filename="merged_weight.csv",
+        standard_cols=[
+            "observation_guid",
+            "client_idcode",
+            "obscatalogmasteritem_displayname",
+            "observation_valuetext_analysed",
+            "observationdocument_recordeddtm",
+            "clientvisit_visitidcode",
+        ],
+        db_sources=[("raw_data", "raw_weight", None)],
+        file_retriever=lambda p, c: (
+            pd.read_csv(os.path.join(c.pre_weight_batch_path, f"{p}.csv"))
+            if os.path.isfile(os.path.join(c.pre_weight_batch_path, f"{p}.csv"))
+            else pd.DataFrame()
+        ),
+        overwrite=overwrite,
+        chunk_size=chunk_size,
+        patient_id_col="client_idcode",
+    )
+
+
 def merge_diagnostics_csv(
     all_pat_list: list[str],
     config_obj: Any,

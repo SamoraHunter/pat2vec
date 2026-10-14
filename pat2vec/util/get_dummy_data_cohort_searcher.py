@@ -3740,6 +3740,114 @@ def generate_bmi_data(
     return final_df[unique_fields]
 
 
+def generate_height_data(
+    num_rows: int,
+    entered_list: list[str],
+    global_start_year: int,
+    global_start_month: int,
+    global_start_day: int = 1,
+    global_end_year: int = 2023,
+    global_end_month: int = 12,
+    global_end_day: int = 31,
+    fields_list: list[str] = BMI_FIELDS,
+    base_date: datetime | None = None,
+) -> pd.DataFrame:
+    """Generates dummy data for Height observations.
+
+    Args:
+    ----
+        num_rows: Number of rows to generate per client.
+        entered_list: List of client IDs to generate data for.
+        global_start_year: Start year for the random date range.
+        global_start_month: Start month for the random date range.
+        global_end_year: End year for the random date range.
+        global_end_month: End month for the random date range.
+        global_start_day: Start day for the random date range. Defaults to 1.
+        global_end_day: End day for the random date range. Defaults to 31.
+        fields_list: List of columns to include in the DataFrame.
+        base_date: Optional datetime reference for testing.
+
+    Returns:
+    -------
+        A pandas DataFrame with generated dummy Height data.
+
+    Raises:
+    ------
+        None
+
+    """
+    df = generate_bmi_data(
+        num_rows=num_rows,
+        entered_list=entered_list,
+        global_start_year=global_start_year,
+        global_start_month=global_start_month,
+        global_start_day=global_start_day,
+        global_end_year=global_end_year,
+        global_end_month=global_end_month,
+        global_end_day=global_end_day,
+        fields_list=fields_list,
+        base_date=base_date,
+    )
+    # Filter to only height observations
+    if not df.empty:
+        df = df[df["obscatalogmasteritem_displayname"] == "OBS Height"].copy()
+    return df
+
+
+def generate_weight_data(
+    num_rows: int,
+    entered_list: list[str],
+    global_start_year: int,
+    global_start_month: int,
+    global_start_day: int = 1,
+    global_end_year: int = 2023,
+    global_end_month: int = 12,
+    global_end_day: int = 31,
+    fields_list: list[str] = BMI_FIELDS,
+    base_date: datetime | None = None,
+) -> pd.DataFrame:
+    """Generates dummy data for Weight observations.
+
+    Args:
+    ----
+        num_rows: Number of rows to generate per client.
+        entered_list: List of client IDs to generate data for.
+        global_start_year: Start year for the random date range.
+        global_start_month: Start month for the random date range.
+        global_end_year: End year for the random date range.
+        global_end_month: End month for the random date range.
+        global_start_day: Start day for the random date range. Defaults to 1.
+        global_end_day: End day for the random date range. Defaults to 31.
+        fields_list: List of columns to include in the DataFrame.
+        base_date: Optional datetime reference for testing.
+
+    Returns:
+    -------
+        A pandas DataFrame with generated dummy Weight data.
+
+    Raises:
+    ------
+        None
+
+    """
+    df = generate_bmi_data(
+        num_rows=num_rows,
+        entered_list=entered_list,
+        global_start_year=global_start_year,
+        global_start_month=global_start_month,
+        global_start_day=global_start_day,
+        global_end_year=global_end_year,
+        global_end_month=global_end_month,
+        global_end_day=global_end_day,
+        fields_list=fields_list,
+        base_date=base_date,
+    )
+    # Filter to only weight observations
+    if not df.empty:
+        df = df[df["obscatalogmasteritem_displayname"] == "OBS Weight"].copy()
+    return df
+
+
 def populate_elastic_with_dummy_data(
     config_obj: Any,
     n_patients: int = 10,
