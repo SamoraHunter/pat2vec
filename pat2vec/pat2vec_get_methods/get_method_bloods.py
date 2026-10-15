@@ -236,6 +236,11 @@ def get_current_pat_bloods(
                 f"After search_bloods_data (non-batch_mode): {len(current_pat_bloods)} rows for {current_pat_client_id_code}",
             )
 
+    # Ensure bloods_time_field column exists even when no data is returned
+    # This prevents KeyError when trying to convert datetime on empty results
+    if current_pat_bloods.empty and bloods_time_field not in current_pat_bloods.columns:
+        current_pat_bloods[bloods_time_field] = pd.NaT
+
     # --- Integrate Epic Lab Results if enabled ---
     if config_obj.main_options.get("epic_lab_results", False):
         if config_obj.verbosity >= 1:
