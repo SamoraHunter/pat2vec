@@ -72,8 +72,12 @@ The time series spans up to 25 years retrospectively, aligned to each patient's 
 `pat2vec` offers a flexible suite of tools for processing and analyzing patient data.
 
 **Patient Processing**
-- **Single & Batch Processing**: Process individual patients for detailed analysis or run large batches for cohort-level studies.
+- **Single & Batch Processing**: Process individual patients for detailed analysis or run large batches for cohort-level studies. Includes support for merged batch processing to optimize performance on large datasets.
 - **Ascribe Translog Support**: Retrieve medication and translog data from Epic systems with NHS number search support.
+
+**Advanced NLP & Semantic Discovery**
+- **Semantic Search & Similarity**: Find medical documents based on meaning using local sentence-transformers embeddings, including hybrid search (Keyword + Semantic).
+- **Document Clustering & Classification**: Unsupervised discovery of document families via clustering and supervised/zero-shot classification of clinical text.
 
 **Cohort Management**
 - **Cohort Search & Creation**: Define and build patient cohorts using flexible search criteria.

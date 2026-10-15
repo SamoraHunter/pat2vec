@@ -41,6 +41,6 @@ The `example_usage.ipynb` notebook provides a template for running the pipeline.
     - Paths to your input cohort CSV and output directories.
     - The list of features to extract.
     - Time windows for data extraction (look-back/look-forward periods).
-4.  **Run the Pipeline**: Execute the cells in the notebook to process your data.
+4.  **Run the Pipeline**: Execute the cells in the notebook to process your data. For larger cohorts, you can enable merged batch processing in the `config_class` to optimize performance and resource utilization.
 
 > **Note:** When working with real patient data, ensure the `testing` flag in the `config_class` is set to `False`.

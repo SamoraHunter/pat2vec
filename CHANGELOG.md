@@ -11,19 +11,23 @@ This document summarizes all changes made to the pat2vec repository since the la
 
 ### Added
 
+- Support for merged batch processing to optimize large cohort runs (`08e81301f`)
+- Add dummy data generation and options for height/weight features in batch processing (`e10b16329`, `0ca893f2e`)
 - Add UMLS API key support with environment variable fallbacks (`118d8e8`, SamoraHunter, 2026-10-02)
 - Add IPW validation skip flags and SNOMED API support to config_class (`caa1f0c`, SamoraHunter, 2026-10-02)
 - Add comprehensive validation methods to config_class for improved configuration management (`240bd8c`, SamoraHunter, 2026-10-02)
 
 ### Changed
 
+- Update cache directory paths and model loading logic to be more robust (`522a33087`)
+- Use `Path.cwd()` instead of hardcoded `/workspaces/pat2vec` path in semantic search for better portability (`e59a6231b`)
+- Update semantic search demo notebooks with outputs for better clarity (`3a84b7b4e`)
+
 ### Fixed
 
+- Add mock embeddings to document discovery and classification tests to remove sentence-transformers dependency during testing (`12e9aa098`, `99db5d120`)
 - Improve exception handling with explicit chaining in `get_prefetch_batches` (`a36ba3a`, SamoraHunter, 2026-10-02)
-- Fix days parameter from 0 to 1 in integration tests (`9a30889`, SamoraHunter, 2026-10-02)
-- Clear proxy environment and add better timeout for local Elasticsearch connections (`cdc83d9`, SamoraHunter, 2026-10-02)
-
-### Refactored
+...
 
 - Refactor test_get_methods_database.py with parameterized tests for improved coverage (`06b1e41`, SamoraHunter, 2026-10-02)
 - Align SQL text blocks to Black style in test files (`0983c10`, SamoraHunter, 2026-10-02)

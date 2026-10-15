@@ -80,6 +80,7 @@ These flags control how the pipeline runs, its verbosity, and its behavior for t
 - **`random_seed_val` (int):** A seed for random operations to ensure reproducibility.
 - **`calculate_vectors` (bool):** If `True` (default), the pipeline generates the final feature vector CSVs. If `False`, it only pre-fetches and saves the raw data batches, which can be useful for debugging the data extraction step.
 - **`prefetch_pat_batches` (bool):** If `True`, all raw data for the entire cohort is fetched and stored in memory before processing begins. This can speed up processing but requires significant RAM. It is not compatible with `individual_patient_window`.
+- **`merged_batch_processing` (bool):** When enabled, optimizes large cohort runs by merging batches to reduce overhead and improve throughput. Recommended for production environments with very large patient lists.
 
 ### Temporal Window Configuration
 
@@ -126,6 +127,8 @@ main_options_dict = {
     "core_resus": True,  # Core resuscitation information
     "news": True,  # NEWS (National Early Warning Score)
     "smoking": True,  # Smoking-related information
+    "height": True,  # Patient height
+    "weight": True,  # Patient weight
     "annotations": True,  # EPR document annotations via MedCAT
     "annotations_mrc": True,  # MRC annotations via MedCAT
     "negated_presence_annotations": False,  # Negated presence annotations
@@ -135,12 +138,6 @@ main_options_dict = {
     "textual_obs": False,  # Textual observations
     "ascribe_translog": True,  # Ascribe translog data from Epic
 }
-
-# 2. Pass the dictionary to your config_class instance
-config_obj = config_class(
-    main_options=main_options_dict,
-    # ... other configuration parameters
-)
 ```
 
 ### Cohort and Sampling
