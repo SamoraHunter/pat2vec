@@ -302,6 +302,7 @@ def get_current_pat_bloods(
     current_pat_bloods["datetime"] = pd.to_datetime(
         current_pat_bloods[bloods_time_field],
         errors="coerce",
+        utc=True,
     )
     if config_obj.verbosity >= 1:
         logger.info(
