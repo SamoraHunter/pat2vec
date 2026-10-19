@@ -267,3 +267,5 @@ ELASTICSEARCH_INDEX_CONFIG.json
 # Model directory (sentence-transformers models)
 /models/
 models/*
+notebooks/tmp/*
+tmp/*
