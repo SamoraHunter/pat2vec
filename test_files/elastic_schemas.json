@@ -649,5 +649,47 @@
                 "routing_partition_size": "1"
             }
         }
+    },
+    "epic_clinical_notes_appointments": {
+        "mappings": {
+            "properties": {
+                "document_PatientDurableKey": {
+                    "type": "keyword"
+                },
+                "document_CreatedWhen": {
+                    "type": "date"
+                },
+                "document_UpdatedWhen": {
+                    "type": "date"
+                },
+                "id": {
+                    "type": "keyword"
+                },
+                "document_Name": {
+                    "type": "text",
+                    "fields": {
+                        "keyword": {
+                            "type": "keyword"
+                        }
+                    }
+                },
+                "document_Content": {
+                    "type": "text"
+                },
+                "document_EncounterEpicCsn": {
+                    "type": "keyword"
+                },
+                "document_EncounterKey": {
+                    "type": "keyword"
+                }
+            }
+        },
+        "settings": {
+            "index": {
+                "refresh_interval": "5m",
+                "routing_partition_size": "1"
+            }
+        }
     }
+
 }

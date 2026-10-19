@@ -92,7 +92,11 @@ Combine keyword (BM25) and semantic search with configurable weights to maximize
 from pat2vec.pat2vec_semantic import HybridSearch
 
 hybrid_searcher = HybridSearch(docs_df)
-results = hybrid_searcher.search("diabetes treatment", methods=["keyword", "semantic"], weights={"keyword": 0.3, "semantic": 0.7})
+results = hybrid_searcher.search(
+    "diabetes treatment",
+    methods=["keyword", "semantic"],
+    weights={"keyword": 0.3, "semantic": 0.7},
+)
 ```
 
 ## Cohort Validation

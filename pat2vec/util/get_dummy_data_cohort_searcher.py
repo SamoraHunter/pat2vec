@@ -2557,7 +2557,6 @@ def cohort_searcher_with_terms_and_search_dummy(
                 base_date=base_date,
             )
         elif "NEWS" in search_string:
-
             if verbose:
                 logger.debug("Generating data for 'news'")
             probabilities = [0.1, 0.2, 0.4, 0.2, 0.1]
@@ -3839,6 +3838,7 @@ def generate_height_data(
             fields_list=fields_list,
             base_date=base_date,
         ).assign(obscatalogmasteritem_displayname="OBS Height")
+    return None
 
 
 def generate_weight_data(
