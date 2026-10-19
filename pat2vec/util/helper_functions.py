@@ -571,6 +571,8 @@ def save_raw_patient_batch(
     table_name: str,
     config_obj: Any,
     id_column: str = "client_idcode",
+    anonymize_before_save: bool = False,
+    model_path: str | Path | None = None,
 ) -> None:
     """Saves a raw data batch for a patient to the database.
 
@@ -581,6 +583,8 @@ def save_raw_patient_batch(
         table_name: The target table name (without schema prefix).
         config_obj: The configuration object.
         id_column: The column name for the patient ID in this table.
+        anonymize_before_save: If True, anonymize documents before saving to DB.
+        model_path: Path to DeIdModel pack for anonymization. Required if anonymize_before_save=True.
 
     Raises:
     ------
@@ -652,6 +656,25 @@ def save_raw_patient_batch(
             while len(updatetime_idx) > 1:
                 drop_idx = updatetime_idx.pop(0)
                 df = df.iloc[:, [i for i in range(len(df.columns)) if i != drop_idx]]
+
+            # Anonymize documents before saving to database
+            if anonymize_before_save and model_path:
+                try:
+                    from .anonymise_raw_docs import anonymize_dataframe_for_raw_table
+
+                    logger.info(f"Anonymizing documents for table {table_name}")
+                    df = anonymize_dataframe_for_raw_table(
+                        df=df,
+                        table_name=table_name,
+                        model_path=model_path,
+                        redact=True,
+                        suffix="_anonymized",
+                        inplace=False,
+                    )
+                except Exception as anon_error:
+                    logger.error(
+                        f"Failed to anonymize documents for table {table_name}: {anon_error}",
+                    )
 
             # Convert any list/dict/tuple columns to JSON strings for database compatibility
             for col in df.columns:
