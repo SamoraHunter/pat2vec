@@ -1720,6 +1720,24 @@ class main:
         if self.config_obj.storage_backend != "database":
             return
 
+        processing = getattr(
+            self.config_obj,
+            "processing",
+            None,
+        )
+        anonymize_before_save = (
+            False  # Default: no anonymization if processing attribute is missing
+        )
+        model_path = None
+
+        if processing is not None:
+            anonymize_before_save = getattr(
+                processing,
+                "anonymize_documents",
+                False,
+            ) and getattr(processing, "anonymize_before_save", True)
+            model_path = getattr(processing, "anonymization_model_path", None)
+
         batch_to_table = {
             "batch_epr": ("raw_epr_docs", "client_idcode"),
             "batch_mct": ("raw_mct_docs", "client_idcode"),
@@ -1821,6 +1839,8 @@ class main:
                 table_name,
                 self.config_obj,
                 id_column=id_col,
+                anonymize_before_save=anonymize_before_save,
+                model_path=model_path,
             )
 
     def _save_annotation_batches_to_db(
