@@ -628,6 +628,7 @@ def plot_ner_results(results_df: pd.DataFrame) -> None:
     plt.xlabel("CUI Name")
     plt.tight_layout()
     plt.show()
+    plt.close()
 
     # 2. Scatter Plot: Precision vs. Recall
     plt.figure(figsize=(8, 6))
@@ -638,6 +639,7 @@ def plot_ner_results(results_df: pd.DataFrame) -> None:
     plt.legend(bbox_to_anchor=(1.05, 1), loc="upper left")
     plt.tight_layout()
     plt.show()
+    plt.close()
 
     # 3. Bar Plot: Error Analysis (fps, fns, tps)
     results_df_melted = results_df[["cui_name", "fps", "fns", "tps"]].melt(
@@ -653,6 +655,7 @@ def plot_ner_results(results_df: pd.DataFrame) -> None:
     plt.xlabel("CUI Name")
     plt.tight_layout()
     plt.show()
+    plt.close()
 
     # 4. Scatter Plot: CUI Counts vs. F1-Score
     plt.figure(figsize=(8, 6))
@@ -663,6 +666,7 @@ def plot_ner_results(results_df: pd.DataFrame) -> None:
     plt.legend(bbox_to_anchor=(1.05, 1), loc="upper left")
     plt.tight_layout()
     plt.show()
+    plt.close()
 
     # --- Additional Plots ---
 
@@ -673,6 +677,7 @@ def plot_ner_results(results_df: pd.DataFrame) -> None:
     plt.suptitle("Pair Plot of Precision, Recall, and F1-Score", y=1.02)
     plt.tight_layout()
     plt.show()
+    plt.close()
 
     # 6. Distribution of F1-Scores
     plt.figure(figsize=(8, 6))
@@ -682,6 +687,7 @@ def plot_ner_results(results_df: pd.DataFrame) -> None:
     plt.ylabel("Frequency")
     plt.tight_layout()
     plt.show()
+    plt.close()
 
     # 7. Scatter Plot: F1-Score vs. CUI Counts (Size indicates another metric)
     plt.figure(figsize=(10, 7))
@@ -699,3 +705,4 @@ def plot_ner_results(results_df: pd.DataFrame) -> None:
     plt.legend(bbox_to_anchor=(1.05, 1), loc="upper left")
     plt.tight_layout()
     plt.show()
+    plt.close()
