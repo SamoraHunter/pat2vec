@@ -10,7 +10,15 @@ import pandas as pd
 
 try:
     import spacy
-    from medcat.utils.ner.deid import DeIdModel
+
+    # Try MedCAT 2.x import first, fall back to MedCAT 1.x
+    try:
+        from medcat.deid import DeIdModel
+    except ImportError:
+        try:
+            from medcat.utils.ner.deid import DeIdModel
+        except ImportError:
+            raise ImportError
 
     MEDCAT_AVAILABLE = True
 except ImportError:
@@ -478,7 +486,6 @@ class DeIdAnonymizer:
                     texts,
                     redact=redact,
                     n_process=n_process,
-                    batch_size=batch_size,
                 )
 
             self._log_operation(
@@ -585,7 +592,6 @@ class DeIdAnonymizer:
                     texts_to_process,
                     redact=redact,
                     n_process=n_process,
-                    batch_size=batch_size,
                 )
 
                 if inplace:
@@ -775,7 +781,6 @@ class DeIdAnonymizer:
                         texts_to_process,
                         redact=redact,
                         n_process=n_process,
-                        batch_size=batch_size,
                     )
                     chunk[f"{col}{suffix}"] = anonymized_texts
 
