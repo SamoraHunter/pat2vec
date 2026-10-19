@@ -96,6 +96,8 @@ method_test_names = [
     "get_raw_diagnostics",
     "get_raw_news",
     "get_raw_bmi",
+    "get_raw_height",
+    "get_raw_weight",
     "get_raw_appointments",
     "get_raw_covid",
     "get_raw_smoking",
@@ -117,6 +119,8 @@ for method_name in method_test_names:
         "get_raw_diagnostics": {"client_idcode": ["P1"], "diagnosis": ["Dx"]},
         "get_raw_news": {"client_idcode": ["P1"], "news_score": [5]},
         "get_raw_bmi": {"client_idcode": ["P1"], "bmi_value": [25.5]},
+        "get_raw_height": {"client_idcode": ["P1"], "height_value": [175.0]},
+        "get_raw_weight": {"client_idcode": ["P1"], "weight_value": [70.0]},
         "get_raw_appointments": {
             "client_idcode": ["P1"],
             "appointment_date": ["2020-01-01"],

@@ -52,6 +52,18 @@ DATA_TYPE_CONFIG: dict[str, dict[str, str]] = {
         "path_attr": "pre_bmi_batch_path",
         "id_column": "client_idcode",
     },
+    "height": {
+        "db_table": "raw_height",
+        "db_schema": "raw_data",
+        "path_attr": "pre_height_batch_path",
+        "id_column": "client_idcode",
+    },
+    "weight": {
+        "db_table": "raw_weight",
+        "db_schema": "raw_data",
+        "path_attr": "pre_weight_batch_path",
+        "id_column": "client_idcode",
+    },
     "demographics": {
         "db_table": "raw_demographics",
         "db_schema": "raw_data",

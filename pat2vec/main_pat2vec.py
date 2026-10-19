@@ -704,6 +704,50 @@ class main:
             cohort_searcher_with_terms_and_search=self.cohort_searcher_with_terms_and_search,
         )
 
+    def get_raw_height(self, patient_id: str) -> pd.DataFrame:
+        """Retrieves raw height data for a specific patient.
+
+        Fetches height measurements from the configured storage backend (database or file).
+
+        Args:
+        ----
+            patient_id: The unique identifier for the patient.
+
+        Returns:
+        -------
+            A DataFrame containing height records with columns such as measurement time,
+            height value, and other relevant clinical information.
+
+        """
+        return retrieve_patient_data(
+            patient_id,
+            "height",
+            self.config_obj,
+            cohort_searcher_with_terms_and_search=self.cohort_searcher_with_terms_and_search,
+        )
+
+    def get_raw_weight(self, patient_id: str) -> pd.DataFrame:
+        """Retrieves raw weight data for a specific patient.
+
+        Fetches weight measurements from the configured storage backend (database or file).
+
+        Args:
+        ----
+            patient_id: The unique identifier for the patient.
+
+        Returns:
+        -------
+            A DataFrame containing weight records with columns such as measurement time,
+            weight value, and other relevant clinical information.
+
+        """
+        return retrieve_patient_data(
+            patient_id,
+            "weight",
+            self.config_obj,
+            cohort_searcher_with_terms_and_search=self.cohort_searcher_with_terms_and_search,
+        )
+
     def get_raw_ascribe_translog(self, patient_id: str) -> pd.DataFrame:
         """Retrieves raw ascribe translog data for a specific patient.
 

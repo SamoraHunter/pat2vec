@@ -2358,7 +2358,7 @@ def cohort_searcher_with_terms_and_search_dummy(
         ) = date_range_tuple
     else:
         # Fallback if date range extraction fails, should not happen with default values
-        global_start_year, global_start_month, extracted_start_day = 1995, 1, 1  # type: ignore
+        global_start_year, global_start_month, extracted_start_day = 2020, 1, 1  # type: ignore
         global_end_year, global_end_month, extracted_end_day = 2023, 12, 31  # type: ignore
 
     # Use the provided global_start_day and global_end_day if they are not None
@@ -2482,9 +2482,9 @@ def cohort_searcher_with_terms_and_search_dummy(
             if verbose:
                 logger.debug("Generating data for 'basicobs_value_numeric'")
             num_rows = random.randint(
-                1,
+                5,
                 10,
-            )  # Ensure at least 1 row for basic observations
+            )  # Ensure at least 5 rows for basic observations
             df = generate_basic_observations_data(
                 num_rows,
                 entered_list,
@@ -2499,16 +2499,49 @@ def cohort_searcher_with_terms_and_search_dummy(
 
     elif index_name == "observations":
         # Single entry point for the 'observations' index with nested triage
-        if any(
-            term in search_string
-            for term in ["OBS BMI Calculation", "OBS Weight", "OBS Height"]
-        ):
+        if "OBS Weight" in search_string:
+            if verbose:
+                logger.debug("Generating data for 'weight'")
+            probabilities = [0.1, 0.2, 0.4, 0.2, 0.1]
+            num_rows = random.choices(range(1, 6), probabilities)[0]
+            base_date = datetime(2023, 6, 15)
+
+            df = generate_weight_data(
+                num_rows,
+                entered_list,
+                global_start_year,
+                global_start_month,
+                final_global_start_day,
+                global_end_year,
+                global_end_month,
+                final_global_end_day,
+                fields_list=fields_list,
+                base_date=base_date,
+            )
+        elif "OBS Height" in search_string:
+            if verbose:
+                logger.debug("Generating data for 'height'")
+            probabilities = [0.1, 0.2, 0.4, 0.2, 0.1]
+            num_rows = random.choices(range(1, 6), probabilities)[0]
+            base_date = datetime(2023, 6, 15)
+
+            df = generate_height_data(
+                num_rows,
+                entered_list,
+                global_start_year,
+                global_start_month,
+                final_global_start_day,
+                global_end_year,
+                global_end_month,
+                final_global_end_day,
+                fields_list=fields_list,
+                base_date=base_date,
+            )
+        elif "OBS BMI Calculation" in search_string:
             if verbose:
                 logger.debug("Generating data for 'bmi'")
             probabilities = [0.1, 0.2, 0.4, 0.2, 0.1]
             num_rows = random.choices(range(1, 6), probabilities)[0]
-            # Use a default base_date of June 15, 2023 for consistent test behavior
-            # But generate dates within the range that would be filtered (June 14-17 to cover possible date slices)
             base_date = datetime(2023, 6, 15)
 
             df = generate_bmi_data(
@@ -2521,10 +2554,10 @@ def cohort_searcher_with_terms_and_search_dummy(
                 global_end_month,
                 final_global_end_day,
                 fields_list=fields_list,
-                base_date=base_date,  # Use consistent test date
+                base_date=base_date,
             )
-
         elif "NEWS" in search_string:
+
             if verbose:
                 logger.debug("Generating data for 'news'")
             probabilities = [0.1, 0.2, 0.4, 0.2, 0.1]
@@ -3791,7 +3824,21 @@ def generate_height_data(
     # Filter to only height observations
     if not df.empty:
         df = df[df["obscatalogmasteritem_displayname"] == "OBS Height"].copy()
-    return df
+
+    if df.empty and num_rows > 0:
+        # Fallback for tests: Ensure at least some rows are 'OBS Height' if we requested them
+        return generate_bmi_data(
+            num_rows=num_rows,
+            entered_list=entered_list,
+            global_start_year=global_start_year,
+            global_start_month=global_start_month,
+            global_start_day=global_start_day,
+            global_end_year=global_end_year,
+            global_end_month=global_end_month,
+            global_end_day=global_end_day,
+            fields_list=fields_list,
+            base_date=base_date,
+        ).assign(obscatalogmasteritem_displayname="OBS Height")
 
 
 def generate_weight_data(
@@ -3845,6 +3892,20 @@ def generate_weight_data(
     # Filter to only weight observations
     if not df.empty:
         df = df[df["obscatalogmasteritem_displayname"] == "OBS Weight"].copy()
+    if df.empty and num_rows > 0:
+        # Fallback for tests: Ensure at least some rows are 'OBS Weight' if we requested them
+        return generate_bmi_data(
+            num_rows=num_rows,
+            entered_list=entered_list,
+            global_start_year=global_start_year,
+            global_start_month=global_start_month,
+            global_start_day=global_start_day,
+            global_end_year=global_end_year,
+            global_end_month=global_end_month,
+            global_end_day=global_end_day,
+            fields_list=fields_list,
+            base_date=base_date,
+        ).assign(obscatalogmasteritem_displayname="OBS Weight")
     return df
 
 
