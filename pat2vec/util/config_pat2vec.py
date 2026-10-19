@@ -308,6 +308,22 @@ class config_class:
         #: If `True`, tests run against a configured Elasticsearch instance.
         self.testing_elastic = testing_elastic
 
+        #: Processing configuration object (for backward compatibility with newer Pydantic-based configs).
+        from types import SimpleNamespace
+
+        self.processing = SimpleNamespace(
+            anonymize_documents=False,
+            anonymize_before_save=True,
+            anonymization_model_path=None,
+            add_icd10=add_icd10 if "add_icd10" in locals() else False,
+            calculate_vectors=(
+                calculate_vectors if "calculate_vectors" in locals() else True
+            ),
+            prefetch_pat_batches=(
+                prefetch_pat_batches if "prefetch_pat_batches" in locals() else False
+            ),
+        )
+
         #: If `True`, includes the 'text_sample' column in annotation outputs.
         self.include_text_sample_in_annots = include_text_sample_in_annots
 

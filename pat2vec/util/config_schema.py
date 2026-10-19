@@ -1,4 +1,5 @@
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -166,6 +167,10 @@ class ProcessingConfig(BaseModel):
     add_opc4s: bool = False
     data_type_filter_dict: dict[str, Any] | None = None
     filter_split_notes: bool = True
+
+    anonymize_documents: bool = False
+    anonymization_model_path: str | Path | None = None
+    anonymize_before_save: bool = True
 
     client_idcode_term_name: str | None = None
 
