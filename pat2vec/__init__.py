@@ -1142,6 +1142,7 @@ __all__ = [
     "check_pat_document_annotation_complete",
     "check_patients_existence",
     "classify_documents",
+    "classify_documents_by_type",
     "clean_observation_value",
     "clear_document_store",
     "clear_patient_features",
@@ -1157,6 +1158,7 @@ __all__ = [
     "compare_ipw_annotation_rows",
     "compute_document_fingerprint",
     "compute_feature_stats",
+    "compute_likelihood_scores",
     "config_class",
     "convert_client_idcode_to_nhs_number",
     "convert_date",
@@ -1215,6 +1217,7 @@ __all__ = [
     "enum_exact_target_date_vector",
     "enum_target_date_vector",
     "exist_check",
+    "export_scored_documents",
     "extract_date_range",
     "extract_datetime_from_binary_columns",
     "extract_datetime_from_binary_columns_chunk_reader",
@@ -1287,6 +1290,7 @@ __all__ = [
     "generate_realistic_department",
     "generate_schema_from_cluster",
     "generate_smoking_data",
+    "generate_summary_statistics",
     "generate_synthetic_clinical_note",
     "generate_uuid",
     "generate_uuid_list",
@@ -1407,6 +1411,7 @@ __all__ = [
     "get_smoking",
     "get_smoking_features",
     "get_start_end_year_month",
+    "get_top_matches",
     "get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy",
     "get_treatment_records_by_drug_order_name",
     "get_treatment_records_by_drug_order_name_epic",
@@ -1609,6 +1614,13 @@ from .pat2vec_semantic.document_similarity import (
     DocumentSimilarity,
     compare_document_fingerprints,
     compute_document_fingerprint,
+)
+from .pat2vec_semantic.document_type_scoring import (
+    classify_documents_by_type,
+    compute_likelihood_scores,
+    export_scored_documents,
+    generate_summary_statistics,
+    get_top_matches,
 )
 from .util.analysis import (
     CohortProfile,
