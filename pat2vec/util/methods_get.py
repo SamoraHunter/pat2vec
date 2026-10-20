@@ -945,9 +945,9 @@ def add_offset_column(
         if not str_value or str_value.lower() in ["nan", "nat", "none", "null"]:
             return pd.NaT
 
-        # Method 1: Try pandas to_datetime with infer_datetime_format
+        # Method 1: Try pandas to_datetime
         try:
-            result = pd.to_datetime(str_value, infer_datetime_format=True)
+            result = pd.to_datetime(str_value)
             if pd.notna(result):
                 return result
         except Exception:
@@ -1113,22 +1113,53 @@ def build_patient_dict(
         msg = f"Column '{end_column}' does not exist."
         raise ValueError(msg)
 
-    patient_dict = {}
+    # Ensure start and end columns are datetime to avoid FutureWarning about timedelta inference
+    df_cleaned = dataframe.copy()
 
-    for _index, row in dataframe.iterrows():
-        patient_id = row[patient_id_column]
-        start_time = row[start_column]
-        end_time = row[end_column]
+    def _ensure_datetime(val):
+        if pd.isna(val):
+            return pd.NaT
+        if hasattr(val, "tzinfo"):
+            return val
+        return pd.to_datetime(val, utc=True)
 
-        # Check if start and end times are valid datetime objects
-        if pd.notnull(start_time) and pd.notnull(end_time):
-            # Add the patient_id and corresponding start and end times to the dictionary
-            patient_dict[patient_id] = (start_time, end_time)
-        else:
-            logger.warning(
-                f"Ignoring patient {patient_id}: start or end time is null. "
-                f"start: {start_time}, end: {end_time}",
-            )
+    try:
+        df_cleaned[start_column] = df_cleaned[start_column].apply(_ensure_datetime)
+    except (ValueError, TypeError):
+        pass
+    try:
+        df_cleaned[end_column] = df_cleaned[end_column].apply(_ensure_datetime)
+    except (ValueError, TypeError):
+        pass
+
+    # Filter rows where both start and end times are not null
+    valid_rows = df_cleaned[
+        df_cleaned[start_column].notna() & df_cleaned[end_column].notna()
+    ]
+
+    patient_dict = dict(
+        zip(
+            valid_rows[patient_id_column].tolist(),
+            [
+                tuple(row) for row in zip(valid_rows[start_column], valid_rows[end_column], strict=False)
+            ],
+            strict=False,
+        ),
+    )
+
+    # Log skipped patients
+    invalid_rows = df_cleaned[
+        df_cleaned[start_column].isna() | df_cleaned[end_column].isna()
+    ]
+    for _, row in invalid_rows.iterrows():
+        start_val = row[start_column]
+        end_val = row[end_column]
+        start_str = str(start_val) if pd.notna(start_val) else "NaT"
+        end_str = str(end_val) if pd.notna(end_val) else "NaT"
+        logger.warning(
+            f"Ignoring patient {row[patient_id_column]}: start or end time is null. "
+            f"start: {start_str}, end: {end_str}",
+        )
 
     return patient_dict
 
