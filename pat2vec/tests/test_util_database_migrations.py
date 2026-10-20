@@ -33,13 +33,9 @@ class TestMigrationManager:
 
         with manager.engine.connect() as conn:
             # Use correct query for SQLite (no schema-qualified table names)
-            result = conn.execute(
-                text(
-                    """
+            result = conn.execute(text("""
                     SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'
-                """
-                )
-            ).fetchone()
+                """)).fetchone()
             assert result is not None
 
     def test_get_current_version_empty_database(self, manager):
@@ -66,21 +62,13 @@ class TestMigrationManager:
         # Manually mark migration as applied (use correct table name for SQLite)
         with manager.engine.begin() as conn:
             if "sqlite" in str(manager.engine_url):
-                conn.execute(
-                    text(
-                        """
+                conn.execute(text("""
                         INSERT INTO schema_migrations (version) VALUES ('v0.4.0')
-                    """
-                    )
-                )
+                    """))
             else:
-                conn.execute(
-                    text(
-                        """
+                conn.execute(text("""
                         INSERT INTO pat2vec.schema_migrations (version) VALUES ('v0.4.0')
-                    """
-                    )
-                )
+                    """))
 
         available = ["v0.4.0"]
         has_pending = manager.has_pending_migrations(available)
@@ -96,23 +84,17 @@ class TestMigrationManager:
 
         with manager.engine.connect() as conn:
             # Check table was created (SQLite)
-            result = conn.execute(
-                text(
-                    """
+            result = conn.execute(text("""
                     SELECT name FROM sqlite_master WHERE type='table' AND name='test_table'
-                """
-                )
-            ).fetchone()
+                """)).fetchone()
             assert result is not None
 
             # Check migration recorded
             result = conn.execute(
-                text(
-                    """
+                text("""
                     SELECT version, description FROM schema_migrations
                     WHERE version = :version
-                """
-                ),
+                """),
                 {"version": version},
             ).fetchone()
             assert result is not None
@@ -148,35 +130,19 @@ class TestMigrationManager:
         with manager.engine.begin() as conn:
             # Use correct table name for SQLite
             if "sqlite" in str(manager.engine_url):
-                conn.execute(
-                    text(
-                        """
+                conn.execute(text("""
                         INSERT INTO schema_migrations (version) VALUES ('v2')
-                    """
-                    )
-                )
-                conn.execute(
-                    text(
-                        """
+                    """))
+                conn.execute(text("""
                         INSERT INTO schema_migrations (version) VALUES ('v1')
-                    """
-                    )
-                )
+                    """))
             else:
-                conn.execute(
-                    text(
-                        """
+                conn.execute(text("""
                         INSERT INTO pat2vec.schema_migrations (version) VALUES ('v2')
-                    """
-                    )
-                )
-                conn.execute(
-                    text(
-                        """
+                    """))
+                conn.execute(text("""
                         INSERT INTO pat2vec.schema_migrations (version) VALUES ('v1')
-                    """
-                    )
-                )
+                    """))
 
         applied = manager.get_applied_migrations()
         assert applied == ["v1", "v2"]  # Sorted by applied_at
@@ -191,20 +157,16 @@ class TestMigrationManager:
             # Use correct table name for SQLite
             if "sqlite" in str(manager.engine_url):
                 result_before = conn.execute(
-                    text(
-                        """
+                    text("""
                         SELECT COUNT(*) FROM schema_migrations WHERE version = :version
-                    """
-                    ),
+                    """),
                     {"version": version},
                 ).fetchone()[0]
             else:
                 result_before = conn.execute(
-                    text(
-                        """
+                    text("""
                         SELECT COUNT(*) FROM pat2vec.schema_migrations WHERE version = :version
-                    """
-                    ),
+                    """),
                     {"version": version},
                 ).fetchone()[0]
             assert result_before == 1
@@ -215,20 +177,16 @@ class TestMigrationManager:
             # Use correct table name for SQLite
             if "sqlite" in str(manager.engine_url):
                 result_after = conn.execute(
-                    text(
-                        """
+                    text("""
                         SELECT COUNT(*) FROM schema_migrations WHERE version = :version
-                    """
-                    ),
+                    """),
                     {"version": version},
                 ).fetchone()[0]
             else:
                 result_after = conn.execute(
-                    text(
-                        """
+                    text("""
                         SELECT COUNT(*) FROM pat2vec.schema_migrations WHERE version = :version
-                    """
-                    ),
+                    """),
                     {"version": version},
                 ).fetchone()[0]
             assert result_after == 0
