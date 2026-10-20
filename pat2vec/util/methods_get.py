@@ -1141,7 +1141,10 @@ def build_patient_dict(
         zip(
             valid_rows[patient_id_column].tolist(),
             [
-                tuple(row) for row in zip(valid_rows[start_column], valid_rows[end_column], strict=False)
+                tuple(row)
+                for row in zip(
+                    valid_rows[start_column], valid_rows[end_column], strict=False
+                )
             ],
             strict=False,
         ),
