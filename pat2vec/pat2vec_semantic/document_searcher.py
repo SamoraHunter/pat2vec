@@ -436,14 +436,18 @@ class QueryTemplateBuilder:
             raise ValueError(msg)
 
         queries = []
+
         for template in templates:
-            try:
-                query = template.format(**kwargs)
-                queries.append(query)
-            except KeyError as e:
-                placeholder = str(e).strip("'")
-                msg = f"Missing value for placeholder: {{{placeholder}}}"
-                raise ValueError(msg) from None
+            if not kwargs:
+                query = template
+            else:
+                try:
+                    query = template.format(**kwargs)
+                except KeyError as e:
+                    placeholder = str(e).strip("'")
+                    msg = f"Missing value for placeholder: {{{placeholder}}}"
+                    raise ValueError(msg) from None
+            queries.append(query)
 
         return queries
 
