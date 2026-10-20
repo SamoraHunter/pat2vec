@@ -28,7 +28,7 @@ class DocumentSimilarity:
 
         Args:
             model_name: Sentence-transformers model name.
-            cache_dir: Directory to cache embeddings. If None, uses /tmp/kilo/similarity.
+            cache_dir: Directory to cache embeddings. If None, uses /tmp/kilo/pat2vec_similarity.
             force_cpu: Force CPU inference even if GPU available.
 
         """
@@ -36,14 +36,16 @@ class DocumentSimilarity:
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
         self.model_name = model_name
-        self.cache_dir = cache_dir or "/tmp/kilo/pat2vec_similarity"
+        self.cache_dir = (
+            cache_dir or "/workspaces/pat2vec/notebooks/tmp/pat2vec_similarity"
+        )
         self._model: Any | None = None
 
     def _get_model(self) -> Any:
         """Get or initialize sentence-transformers model.
 
         Checks local models/ first relative to the current working directory,
-        then cache_dir, then downloads from HuggingFace as fallback.
+        then works upward through parent directories.
         """
         if self._model is None:
             from pathlib import Path
@@ -53,10 +55,25 @@ class DocumentSimilarity:
             project_root = Path.cwd()
             local_model_path = project_root / "models" / self.model_name
 
+            model_path = None
+
             if local_model_path.exists() and local_model_path.is_dir():
                 model_path = str(local_model_path)
             else:
-                model_path = self.cache_dir
+                # Try one dir up
+                parent_models = project_root.parent / "models" / self.model_name
+                if parent_models.exists() and parent_models.is_dir():
+                    model_path = str(parent_models)
+                else:
+                    # Try two dirs up (e.g., from notebooks/semantic to pat2vec root)
+                    root_models = (
+                        project_root.parent.parent / "models" / self.model_name
+                    )
+                    if root_models.exists() and root_models.is_dir():
+                        model_path = str(root_models)
+
+            if model_path is None:
+                model_path = self.model_name
 
             self._model = SentenceTransformer(model_path)
 

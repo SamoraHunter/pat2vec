@@ -28,11 +28,11 @@ class SemanticSearch:
 
         Args:
             documents_df: Optional document DataFrame. If provided, embeddings
-                         will be generated or loaded from cache.
+                          will be generated or loaded from cache.
             text_column: Column containing text to embed and search.
             embedding_col: Column name for storing embeddings (default 'embedding').
             model_name: Sentence-transformers model name (e.g., 'all-MiniLM-L6-v2').
-            cache_dir: Directory to cache embeddings. If None, uses /tmp/kilo/embeddings.
+            cache_dir: Directory to cache embeddings. If None, uses /workspaces/pat2vec/notebooks/tmp/embeddings.
             force_cpu: Force CPU inference even if GPU available (for safety).
 
         """
@@ -40,7 +40,7 @@ class SemanticSearch:
         self.embedding_col = embedding_col
 
         if cache_dir is None:
-            cache_dir = "/tmp/kilo/pat2vec_embeddings"
+            cache_dir = "/workspaces/pat2vec/notebooks/tmp/pat2vec_embeddings"
 
         os.makedirs(cache_dir, exist_ok=True)
         self.cache_dir = cache_dir
@@ -56,14 +56,46 @@ class SemanticSearch:
             self._initialize_from_dataframe(documents_df)
 
     def _get_model(self) -> Any:
-        """Get or initialize sentence-transformers model."""
+        """Get or initialize sentence-transformers model.
+
+        Checks local models/ first relative to project root (two dirs up from notebooks),
+        then downloads from HuggingFace using default cache location.
+        """
         if self._model is None:
+            import os
+            from pathlib import Path
+
             from sentence_transformers import SentenceTransformer
+
+            # Get the absolute path for the models directory
+            # First check relative to current working directory
+            project_root = Path.cwd()
+            local_model_path = project_root / "models" / self.model_name
+
+            model_path = None
+
+            if local_model_path.exists() and local_model_path.is_dir():
+                model_path = str(local_model_path)
+            else:
+                # Try one dir up (e.g., from notebooks/semantic to notebooks/)
+                notebook_models = project_root.parent / "models" / self.model_name
+                if notebook_models.exists() and notebook_models.is_dir():
+                    model_path = str(notebook_models)
+                else:
+                    # Try two dirs up (e.g., from notebooks/semantic to pat2vec root)
+                    root_models = (
+                        project_root.parent.parent / "models" / self.model_name
+                    )
+                    if root_models.exists() and root_models.is_dir():
+                        model_path = str(root_models)
+
+            if model_path is None:
+                model_path = self.model_name
 
             if self.force_cpu:
                 os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
-            self._model = SentenceTransformer(self.model_name)
+            self._model = SentenceTransformer(model_path)
 
         return self._model
 
