@@ -32,7 +32,7 @@ class SemanticSearch:
             text_column: Column containing text to embed and search.
             embedding_col: Column name for storing embeddings (default 'embedding').
             model_name: Sentence-transformers model name (e.g., 'all-MiniLM-L6-v2').
-            cache_dir: Directory to cache embeddings. If None, uses /workspaces/pat2vec/notebooks/tmp/embeddings.
+            cache_dir: Directory to cache embeddings. If None, uses relative path notebooks/tmp/embeddings.
             force_cpu: Force CPU inference even if GPU available (for safety).
 
         """
@@ -40,10 +40,14 @@ class SemanticSearch:
         self.embedding_col = embedding_col
 
         if cache_dir is None:
-            cache_dir = "/workspaces/pat2vec/notebooks/tmp/pat2vec_embeddings"
+            # Use relative path from the module location (works from any CWD)
+            from pathlib import Path
+
+            base_dir = Path(__file__).resolve().parent.parent
+            cache_dir = str(base_dir / "notebooks" / "tmp" / "pat2vec_embeddings")
 
         os.makedirs(cache_dir, exist_ok=True)
-        self.cache_dir = cache_dir
+        self.cache_dir = str(cache_dir)
         self.force_cpu = force_cpu
         self.model_name = model_name
 

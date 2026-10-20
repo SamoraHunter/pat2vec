@@ -36,9 +36,13 @@ class DocumentSimilarity:
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
         self.model_name = model_name
-        self.cache_dir = (
-            cache_dir or "/workspaces/pat2vec/notebooks/tmp/pat2vec_similarity"
-        )
+        # Use relative path from the module location (works from any CWD)
+        from pathlib import Path
+
+        base_dir = Path(__file__).resolve().parent.parent
+        default_cache = str(base_dir / "notebooks" / "tmp" / "pat2vec_similarity")
+
+        self.cache_dir = cache_dir or default_cache
         self._model: Any | None = None
 
     def _get_model(self) -> Any:
