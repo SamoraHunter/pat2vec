@@ -168,14 +168,12 @@ def _score_semantic(
         if "semantic_score" in results.columns:
             scores = results["semantic_score"].values
         else:
-            scores = np.ones(len(documents_df)) * 0.5
+            msg = "No semantic_score column in search results"
+            raise RuntimeError(msg)
 
     except Exception as e:
-        warnings.warn(
-            f"Semantic scoring failed for query '{query_text}': {e}",
-            stacklevel=2,
-        )
-        scores = np.ones(len(documents_df)) * 0.5
+        msg = f"Semantic scoring failed for query '{query_text}': {e}"
+        raise RuntimeError(msg) from e
 
     return scores
 
@@ -259,9 +257,7 @@ def _score_hybrid(
         query_text=query_text,
     )
 
-    combined = 0.7 * semantic_scores + 0.3 * keyword_scores
-
-    return combined
+    return 0.7 * semantic_scores + 0.3 * keyword_scores
 
 
 def _combine_method_scores(scores_list: list[np.ndarray], method: str) -> np.ndarray:
@@ -332,9 +328,8 @@ def get_top_matches(
         if score_col in scored_df.columns:
             top_docs = scored_df.nlargest(n, score_col)
         else:
-            raise ValueError(
-                f"Method '{method}' scores not found. Available columns: {list(scored_df.columns)}",
-            )
+            msg = f"Method '{method}' scores not found. Available columns: {list(scored_df.columns)}"
+            raise ValueError(msg)
     else:
         score_cols = [
             c
@@ -342,7 +337,8 @@ def get_top_matches(
             if c.startswith(f"{query_name}_") and "_score" in c
         ]
         if not score_cols:
-            raise ValueError(f"No scoring columns found for query '{query_name}'")
+            msg = f"No scoring columns found for query '{query_name}'"
+            raise ValueError(msg)
 
         temp_col = f"{query_name}_avg_temp"
         avg_scores = pd.Series([0] * len(scored_df), index=scored_df.index)
@@ -390,10 +386,7 @@ def classify_documents_by_type(
     else:
         thresholds = {k: float(v) for k, v in threshold.items()}
 
-    type_score_cols = [f"{q}_best_method" for q in query_names]
-    available_queries = [
-        c.replace("_best_method", "") for c in type_score_cols if c in scored_df.columns
-    ]
+    type_score_cols = [f"{q}_best_method" for q in query_names]  # noqa: F841
 
     results_df = scored_df.copy()
 
@@ -405,7 +398,6 @@ def classify_documents_by_type(
         best_scores = {}
         for q in query_names:
             method_col = f"{q}_best_method"
-            score_col = f"{q}_best_score"
 
             if method_col not in results_df.columns:
                 continue
