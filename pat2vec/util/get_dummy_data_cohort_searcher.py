@@ -3820,14 +3820,20 @@ def generate_height_data(
         fields_list=fields_list,
         base_date=base_date,
     )
-    # Filter to only height observations
-    if not df.empty:
-        df = df[df["obscatalogmasteritem_displayname"] == "OBS Height"].copy()
 
-    if df.empty and num_rows > 0:
-        # Fallback for tests: Ensure at least some rows are 'OBS Height' if we requested them
-        return generate_bmi_data(
-            num_rows=num_rows,
+    if df.empty:
+        return pd.DataFrame()
+
+    height_df = df[df["obscatalogmasteritem_displayname"] == "OBS Height"].copy()
+
+    expected_rows = num_rows * len(entered_list)
+    if len(height_df) >= expected_rows:
+        return height_df
+
+    if not height_df.empty and len(height_df) < expected_rows:
+        needed = expected_rows - len(height_df)
+        additional = generate_bmi_data(
+            num_rows=needed,
             entered_list=entered_list,
             global_start_year=global_start_year,
             global_start_month=global_start_month,
@@ -3837,8 +3843,17 @@ def generate_height_data(
             global_end_day=global_end_day,
             fields_list=fields_list,
             base_date=base_date,
-        ).assign(obscatalogmasteritem_displayname="OBS Height")
-    return None
+        )
+        additional["obscatalogmasteritem_displayname"] = "OBS Height"
+        return pd.concat([height_df, additional], ignore_index=True)
+
+    if num_rows > 0:
+        result = df.copy()
+        result["obscatalogmasteritem_displayname"] = "OBS Height"
+        expected = min(expected_rows, len(result))
+        return result.iloc[:expected] if len(result) > expected else result
+
+    return pd.DataFrame()
 
 
 def generate_weight_data(
