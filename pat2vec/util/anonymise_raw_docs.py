@@ -128,8 +128,7 @@ def anonymize_dataframe_for_raw_table(
     if text_columns is None:
         available_tables = list(TABLE_TEXT_COLUMNS.keys())
         message = (
-            f"Unknown table name '{table_name}'. "
-            f"Available tables: {available_tables}"
+            f"Unknown table name '{table_name}'. Available tables: {available_tables}"
         )
         raise ValueError(message)
 
