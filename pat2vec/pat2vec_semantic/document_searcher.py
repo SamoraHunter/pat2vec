@@ -6,9 +6,12 @@ This module provides:
 - Pre-configured document type presets for common clinical documents
 """
 
-from typing import Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import pandas as pd
+
+if TYPE_CHECKING:
+    from .semantic_search import SemanticSearch
 
 
 class DocumentSearcher:
@@ -32,7 +35,7 @@ class DocumentSearcher:
 
     """
 
-    PRESETS: dict[str, list[str]] = {
+    PRESETS: ClassVar[dict[str, list[str]]] = {
         "MDT notes": [
             "multidisciplinary team discussion consensus treatment plan",
             "tumour board meeting recommendations patient case review",
@@ -94,8 +97,6 @@ class DocumentSearcher:
             force_cpu: Force CPU inference (safer for production).
 
         """
-        from .semantic_search import SemanticSearch
-
         self.text_column = text_column
         self.model_name = model_name
         self.force_cpu = force_cpu
@@ -120,9 +121,12 @@ class DocumentSearcher:
             Self for method chaining.
 
         """
-        from .semantic_search import SemanticSearch
-
         self._documents_df = documents_df.copy()
+        if TYPE_CHECKING:
+            from .semantic_search import SemanticSearch
+        else:
+            from .semantic_search import SemanticSearch
+
         self._semantic_searcher = SemanticSearch(
             documents_df,
             text_column=self.text_column,
@@ -172,7 +176,7 @@ class DocumentSearcher:
                 all_results.append(results)
 
         if not all_results:
-            cols = self._documents_df.columns.tolist() + ["semantic_score"]
+            cols = [*self._documents_df.columns.tolist(), "semantic_score"]
             return pd.DataFrame(columns=cols)
 
         combined = pd.concat(all_results, ignore_index=True)
@@ -251,7 +255,7 @@ class DocumentSearcher:
             raise ValueError(msg)
 
         if results_df.empty:
-            cols = self._documents_df.columns.tolist() + ["semantic_score"]
+            cols = [*self._documents_df.columns.tolist(), "semantic_score"]
             return pd.DataFrame(columns=cols)
 
         if confidence_threshold > 0:
@@ -303,7 +307,9 @@ class DocumentSearcher:
         """
         import pandas as pd
 
-        from ..util.post_processing_build_methods import build_merged_epr_mct_doc_df
+        from pat2vec.util.post_processing_build_methods import (
+            build_merged_epr_mct_doc_df,
+        )
 
         all_patient_list = getattr(pat2vec_obj, "all_patient_list", [])
         config_obj = getattr(pat2vec_obj, "config_obj", pat2vec_obj)
