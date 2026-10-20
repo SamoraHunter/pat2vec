@@ -466,7 +466,7 @@ def calculate_age_append(df: pd.DataFrame) -> pd.DataFrame:
 
     """
     # Drop rows with missing 'client_dob' values
-    df = df.dropna(subset=["client_dob"])
+    df = df.dropna(subset=["client_dob"]).copy()
 
     # Ensure 'client_dob' is in datetime format and remove timezone
     df["client_dob"] = pd.to_datetime(df["client_dob"], errors="coerce", utc=True)
