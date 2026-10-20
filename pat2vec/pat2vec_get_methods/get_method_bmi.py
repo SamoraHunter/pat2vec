@@ -298,64 +298,63 @@ def get_bmi_features(
             config_obj=config_obj,
         )
 
-    # Check if we have BMI calculation data
+    # Check if we have any relevant observation data (BMI, Height, or Weight)
     bmi_calculation_data = current_pat_raw_bmi[  # type: ignore
         current_pat_raw_bmi["obscatalogmasteritem_displayname"] == "OBS BMI Calculation"
     ]
 
-    if len(bmi_calculation_data) == 0:
-        bmi_features = pd.DataFrame(
-            data={"client_idcode": [current_pat_client_id_code]},
-        )
-    else:
-        # Initialize features DataFrame
-        bmi_features = pd.DataFrame(
-            data={"client_idcode": [current_pat_client_id_code]},
-        )
+    height_obs = current_pat_raw_bmi[
+        current_pat_raw_bmi["obscatalogmasteritem_displayname"] == "OBS Height"
+    ]
+    weight_obs = current_pat_raw_bmi[
+        current_pat_raw_bmi["obscatalogmasteritem_displayname"] == "OBS Weight"
+    ]
 
-        # Get BMI features
-        bmi_sample = bmi_calculation_data[
-            (bmi_calculation_data["observation_valuetext_analysed"].astype(float) < 200)
-            & (bmi_calculation_data["observation_valuetext_analysed"].astype(float) > 6)
-        ]
+    # Initialize features DataFrame with client_idcode
+    bmi_features = pd.DataFrame(data={"client_idcode": [current_pat_client_id_code]})
 
-        bmi_stats = calculate_bmi_features(bmi_sample, "bmi", config_obj.negate_biochem)
-        for key, value in bmi_stats.items():
-            bmi_features[key] = value
+    # Get BMI features - ensure at least basic stats exist even without data
+    bmi_sample = bmi_calculation_data[
+        (bmi_calculation_data["observation_valuetext_analysed"].astype(float) < 200)
+        & (bmi_calculation_data["observation_valuetext_analysed"].astype(float) > 6)
+    ]
 
-        # Get height features
-        height_sample = current_pat_raw_bmi[
-            current_pat_raw_bmi["obscatalogmasteritem_displayname"] == "OBS Height"
-        ]
-        height_sample = height_sample[
-            (height_sample["observation_valuetext_analysed"].astype(float) < 300)
-            & (height_sample["observation_valuetext_analysed"].astype(float) > 30)
-        ]
+    bmi_stats = calculate_bmi_features(bmi_sample, "bmi", config_obj.negate_biochem)
 
-        height_stats = calculate_bmi_features(
-            height_sample,
-            "height",
-            config_obj.negate_biochem,
-        )
-        for key, value in height_stats.items():
-            bmi_features[key] = value
+    # Always create bmi_mean and bmi_median even if no data (with NaN if negate_biochem is False)
+    if len(bmi_sample) == 0:
+        bmi_features["bmi_mean"] = float("nan")
+        bmi_features["bmi_median"] = float("nan")
+    for key, value in bmi_stats.items():
+        bmi_features[key] = value
 
-        # Get weight features
-        weight_sample = current_pat_raw_bmi[
-            current_pat_raw_bmi["obscatalogmasteritem_displayname"] == "OBS Weight"
-        ]
-        weight_sample = weight_sample[
-            (weight_sample["observation_valuetext_analysed"].astype(float) < 800)
-            & (weight_sample["observation_valuetext_analysed"].astype(float) > 1)
-        ]
+    # Get height features
+    height_sample = height_obs[
+        (height_obs["observation_valuetext_analysed"].astype(float) < 300)
+        & (height_obs["observation_valuetext_analysed"].astype(float) > 30)
+    ]
 
-        weight_stats = calculate_bmi_features(
-            weight_sample,
-            "weight",
-            config_obj.negate_biochem,
-        )
-        for key, value in weight_stats.items():
-            bmi_features[key] = value
+    height_stats = calculate_bmi_features(
+        height_sample,
+        "height",
+        config_obj.negate_biochem,
+    )
+    for key, value in height_stats.items():
+        bmi_features[key] = value
+
+    # Get weight features
+    weight_sample = weight_obs[
+        (weight_obs["observation_valuetext_analysed"].astype(float) < 800)
+        & (weight_obs["observation_valuetext_analysed"].astype(float) > 1)
+    ]
+
+    weight_stats = calculate_bmi_features(
+        weight_sample,
+        "weight",
+        config_obj.negate_biochem,
+    )
+    for key, value in weight_stats.items():
+        bmi_features[key] = value
 
     if config_obj.verbosity >= 6:
         display(bmi_features)
