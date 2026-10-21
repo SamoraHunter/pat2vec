@@ -157,4 +157,5 @@ exclude = [
     "test_isolation_fix.py",
     "test_elastic_credentials_textual_obs_get.py",
     "*.ipynb",
+    "test_util_simplified_api.py",
 ]

@@ -1143,7 +1143,9 @@ def build_patient_dict(
             [
                 tuple(row)
                 for row in zip(
-                    valid_rows[start_column], valid_rows[end_column], strict=False
+                    valid_rows[start_column],
+                    valid_rows[end_column],
+                    strict=False,
                 )
             ],
             strict=False,
