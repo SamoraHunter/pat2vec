@@ -165,7 +165,7 @@ def get_pat_batch_diagnostics(
                         raise RuntimeError(msg)
                 elif not batch_target.empty:
                     os.makedirs(os.path.dirname(batch_obs_target_path), exist_ok=True)
-                    batch_target.to_csv(batch_obs_target_path)
+                    batch_target.to_csv(batch_obs_target_path, index=False)
         else:
             batch_target = pd.read_csv(batch_obs_target_path)
         return batch_target

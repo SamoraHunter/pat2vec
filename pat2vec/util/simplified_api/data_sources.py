@@ -21,6 +21,7 @@ def build_merged_docs_simple(
     proj_name: str = "project",
     overwrite: bool = False,
     chunk_size: int = 1,
+    deduplicate: bool = False,
 ) -> str:
     """Build merged document dataframe from EPR and MCT sources.
 
@@ -29,6 +30,7 @@ def build_merged_docs_simple(
         proj_name: Project name
         overwrite: If True, rebuild even if output file already exists
         chunk_size: Number of patients per chunk
+        deduplicate: If True, removes duplicate rows based on body_analysed column with detailed logging
 
     Returns:
         Absolute path to output CSV file (e.g., ".../merged_batches/docs_mct_epr.csv")
@@ -74,6 +76,7 @@ def build_merged_docs_simple(
         config_obj,
         overwrite=overwrite,
         chunk_size=chunk_size,
+        deduplicate=deduplicate,
     )
 
 
@@ -81,6 +84,7 @@ def build_merged_annots_simple(
     db_path: str,
     proj_name: str = "project",
     overwrite: bool = False,
+    deduplicate: bool = False,
 ) -> str:
     """Build merged annotation dataframe from EPR and MCT sources.
 
@@ -88,6 +92,7 @@ def build_merged_annots_simple(
         db_path: Path to SQLite database file
         proj_name: Project name
         overwrite: If True, rebuild even if output file already exists
+        deduplicate: If True, removes duplicate rows based on identifier columns with detailed logging
 
     Returns:
         Absolute path to output CSV file (e.g., ".../merged_batches/annots_mct_epr.csv")
@@ -126,7 +131,12 @@ def build_merged_annots_simple(
         msg = f"Failed to get patient list from {db_path}: {e}"
         raise RuntimeError(msg) from e
 
-    return build_merged_epr_mct_annot_df(all_pat_list, config_obj, overwrite=overwrite)
+    return build_merged_epr_mct_annot_df(
+        all_pat_list,
+        config_obj,
+        overwrite=overwrite,
+        deduplicate=deduplicate,
+    )
 
 
 def build_merged_bloods_simple(

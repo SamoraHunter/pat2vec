@@ -5,9 +5,6 @@ from typing import Any
 import pandas as pd
 from sqlalchemy import inspect, text
 
-_logger = logging.getLogger(__name__)
-
-
 from pat2vec.util.clinical_note_splitter import split_and_append_chunks
 from pat2vec.util.elasticsearch_index_config import EPR_DOCS_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
@@ -15,6 +12,8 @@ from pat2vec.util.filter_methods import filter_dataframe_by_fuzzy_terms
 from pat2vec.util.helper_functions import get_df_from_db
 from pat2vec.util.methods_annotation_regex import append_regex_term_counts
 from pat2vec.util.methods_get import exist_check
+
+_logger = logging.getLogger(__name__)
 
 
 def get_pat_batch_epr_docs(
@@ -44,6 +43,8 @@ def get_pat_batch_epr_docs(
             "global_start_month",
             "global_end_year",
             "global_end_month",
+            "global_start_day",
+            "global_end_day",
         ]
     ):
         msg = "Invalid or missing configuration object."
@@ -134,8 +135,7 @@ def get_pat_batch_epr_docs(
 
             filters = (config_obj.data_type_filter_dict or {}).get(
                 "filter_term_lists",
-                {},
-            )
+            ) or {}
 
             if filters.get("epr_docs") is not None:
                 if config_obj.verbosity >= 1:
@@ -163,91 +163,101 @@ def get_pat_batch_epr_docs(
             if batch_target.empty:
                 return batch_target
 
-            if config_obj.storage_backend == "database":
-                cols_to_drop = ["_id", "_index", "_score"]
-                for col in cols_to_drop:
-                    if col in batch_target.columns:
-                        batch_target = batch_target.drop(columns=col)
+            cols_to_drop = ["_id", "_index", "_score"]
+            for col in cols_to_drop:
+                if col in batch_target.columns:
+                    batch_target = batch_target.drop(columns=col)
 
+            postprocess_applied = False
             if config_obj.store_pat_batch_docs or overwrite_stored_pat_docs:
-                col_list_drop_nan = ["body_analysed", "updatetime", "client_idcode"]
-                valid_cols = [c for c in col_list_drop_nan if c in batch_target.columns]
-                if not batch_target.empty and valid_cols:
-                    batch_target = batch_target.dropna(subset=valid_cols).copy()
+                postprocess_applied = True
 
-                if split_clinical_notes_bool and not batch_target.empty:
-                    batch_target = split_and_append_chunks(batch_target, epr=True)
+            if split_clinical_notes_bool and not batch_target.empty:
+                batch_target = split_and_append_chunks(batch_target, epr=True)
+                postprocess_applied = True
 
-                if config_obj.filter_split_notes:
-                    batch_target = filter_dataframe_by_timestamp(
-                        df=batch_target,
-                        start_year=int(global_start_year),
-                        start_month=int(global_start_month),
-                        end_year=int(global_end_year),
-                        end_month=int(global_end_month),
-                        start_day=int(global_start_day),
-                        end_day=int(global_end_day),
-                        timestamp_string="updatetime",
-                        dropna=False,
-                    )
+            if (
+                config_obj.filter_split_notes
+                and not batch_target.empty
+                and "updatetime" in batch_target.columns
+            ):
+                batch_target = filter_dataframe_by_timestamp(
+                    df=batch_target,
+                    start_year=int(global_start_year),
+                    start_month=int(global_start_month),
+                    end_year=int(global_end_year),
+                    end_month=int(global_end_month),
+                    start_day=int(global_start_day),
+                    end_day=int(global_end_day),
+                    timestamp_string="updatetime",
+                    dropna=False,
+                )
+                postprocess_applied = True
 
-                cols_to_drop = ["_id", "_index", "_score", "source_file"]
-                for col in cols_to_drop:
-                    if col in batch_target.columns:
-                        batch_target = batch_target.drop(columns=col)
+            col_list_drop_nan = ["body_analysed", "updatetime", "client_idcode"]
+            valid_cols = [c for c in col_list_drop_nan if c in batch_target.columns]
+            if not batch_target.empty and valid_cols:
+                batch_target = batch_target.dropna(subset=valid_cols).copy()
+                postprocess_applied = True
 
-                if config_obj.storage_backend == "database" and not batch_target.empty:
-                    try:
-                        engine = config_obj.db_engine
-                        if engine:
-                            with engine.begin() as connection:
-                                table_name_db = "raw_epr_docs"
-                                schema_name_db = "raw_data"
-                                db_table = (
-                                    f"{schema_name_db}_{table_name_db}"
-                                    if engine.name == "sqlite"
-                                    else table_name_db
+            cols_to_drop = ["_id", "_index", "_score", "source_file"]
+            for col in cols_to_drop:
+                if col in batch_target.columns:
+                    batch_target = batch_target.drop(columns=col)
+
+            if config_obj.storage_backend == "database" and not batch_target.empty:
+                try:
+                    engine = config_obj.db_engine
+                    if engine:
+                        with engine.begin() as connection:
+                            table_name_db = "raw_epr_docs"
+                            schema_name_db = "raw_data"
+                            db_table = (
+                                f"{schema_name_db}_{table_name_db}"
+                                if engine.name == "sqlite"
+                                else table_name_db
+                            )
+                            db_schema = (
+                                None if engine.name == "sqlite" else schema_name_db
+                            )
+                            inspector = inspect(connection)
+                            if not inspector.has_table(db_table, schema=db_schema):
+                                create_df = batch_target.iloc[:0].copy()
+                                _logger.debug(
+                                    f"Creating table {db_table} with columns: {list(create_df.columns)}",
                                 )
-                                db_schema = (
-                                    None if engine.name == "sqlite" else schema_name_db
-                                )
-                                inspector = inspect(connection)
-                                if not inspector.has_table(db_table, schema=db_schema):
-                                    create_df = batch_target.iloc[:0].copy()
-                                    _logger.debug(
-                                        f"Creating table {db_table} with columns: {list(create_df.columns)}",
-                                    )
-                                    create_df.to_sql(
-                                        name=db_table,
-                                        con=connection,
-                                        schema=db_schema,
-                                        if_exists="append",
-                                        index=False,
-                                    )
-                                del_query = text(
-                                    f"DELETE FROM {db_table if engine.name == 'sqlite' else f'{schema_name_db}.{table_name_db}'} WHERE client_idcode = :pat_id",
-                                )
-                                connection.execute(
-                                    del_query,
-                                    {"pat_id": current_pat_client_id_code},
-                                )
-                                batch_target.to_sql(
+                                create_df.to_sql(
                                     name=db_table,
                                     con=connection,
                                     schema=db_schema,
                                     if_exists="append",
                                     index=False,
                                 )
-                    except Exception as e:
-                        _logger.error("Failed to save EPR docs batch to DB: %s", e)
-                elif not batch_target.empty:
-                    os.makedirs(os.path.dirname(batch_epr_target_path), exist_ok=True)
-                    batch_target.to_csv(batch_epr_target_path, index=False)
+                            del_query = text(
+                                f"DELETE FROM {db_table if engine.name == 'sqlite' else f'{schema_name_db}.{table_name_db}'} WHERE client_idcode = :pat_id",
+                            )
+                            connection.execute(
+                                del_query,
+                                {"pat_id": current_pat_client_id_code},
+                            )
+                            batch_target.to_sql(
+                                name=db_table,
+                                con=connection,
+                                schema=db_schema,
+                                if_exists="append",
+                                index=False,
+                            )
+                        postprocess_applied = True
+                except Exception:
+                    _logger.exception("Failed to save EPR docs batch to DB")
+            elif not batch_target.empty and postprocess_applied:
+                os.makedirs(os.path.dirname(batch_epr_target_path), exist_ok=True)
+                batch_target.to_csv(batch_epr_target_path, index=False)
 
         else:
             batch_target = pd.read_csv(batch_epr_target_path)
 
         return batch_target
-    except Exception as e:
-        _logger.error(f"Error retrieving batch EPR documents: {e}")
+    except Exception:
+        _logger.exception("Error retrieving batch EPR documents")
         raise

@@ -196,7 +196,7 @@ def get_pat_batch_obs(
 
                     if not os.path.exists(directory_path):
                         os.makedirs(directory_path)
-                    batch_target.to_csv(batch_obs_target_path)
+                    batch_target.to_csv(batch_obs_target_path, index=False)
         else:
             batch_target = pd.read_csv(batch_obs_target_path)
 

@@ -200,11 +200,11 @@ def get_pat_batch_appointments(
                         os.path.dirname(appointments_target_path),
                         exist_ok=True,
                     )
-                    batch_target.to_csv(appointments_target_path)
+                    batch_target.to_csv(appointments_target_path, index=False)
         else:
             batch_target = pd.read_csv(appointments_target_path)
         return batch_target
     except Exception as e:
-        """"""
-        _logger.error(f"Error retrieving batch appointments orders: {e}")
-        raise RuntimeError(msg)
+        error_msg = f"Error retrieving batch appointments orders: {e}"
+        _logger.error(error_msg)
+        raise RuntimeError(error_msg) from e

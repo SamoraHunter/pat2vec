@@ -6,7 +6,7 @@ _logger = logging.getLogger(__name__)
 
 
 import pandas as pd
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from pat2vec.util.helper_functions import (
     get_df_from_db,

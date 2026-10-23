@@ -59,8 +59,10 @@ class TestEpicImagingReportsAnnotationsGet:
             try:
                 shutil.rmtree(dir_to_remove, ignore_errors=True)
             except Exception as e:
-                msg = f"Failed to clean up '{dir_to_remove}' directory: {e}. "
-                "Critical error - cannot start with stale data."
+                msg = (
+                    f"Failed to clean up '{dir_to_remove}' directory: {e}. "
+                    "Critical error - cannot start with stale data."
+                )
                 raise RuntimeError(msg) from e
 
         schema_path = os.path.abspath("test_files/elastic_schemas.json")

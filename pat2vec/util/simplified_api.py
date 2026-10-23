@@ -25,7 +25,7 @@ Typical usage:
     annots_path = p2v.build_annotations()
 
 Workflow:
----------
+--------
 1. **Load existing project**: Point to any database file - the API automatically
    loads configuration and sets up project structure.
 
@@ -38,12 +38,12 @@ Workflow:
 4. **Semantic search**: Load extracted docs into DocumentSearcher for querying.
 
 API Reference:
---------------
+-------------
 .. autoclass:: Pat2VecProject
     :members:
 
 Integration with Semantic Search:
----------------------------------
+--------------------------------
 The build methods output paths compatible with DocumentSearcher:
 
     from pat2vec.pat2vec_semantic import DocumentSearcher

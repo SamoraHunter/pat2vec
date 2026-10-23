@@ -8,7 +8,9 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 
 from pat2vec.util.post_processing_build_methods import (
+    _log_duplicates,
     build_merged_epr_mct_annot_df,
+    build_merged_epr_mct_doc_df,
     join_docs_to_annots,
     optimize_dtypes,
     retrieve_pat_bloods,
@@ -402,6 +404,76 @@ class TestPostProcessingBuildMethodsExtended:
             df = pd.read_csv(output_path)
             assert len(df) > 0
             assert "cui" in df.columns
+
+        finally:
+            shutil.rmtree(test_dir)
+
+    def test_log_duplicates_empty_df(self):
+        """Test logging with empty DataFrame."""
+        df = pd.DataFrame(columns=["body_analysed", "document_batch_source"])
+        result = _log_duplicates(df)
+        assert result["total_duplicates"] == 0
+        assert len(result["duplicates_by_source"]) == 0
+
+    def test_log_duplicates_no_duplicates(self):
+        """Test logging with no duplicates."""
+        df = pd.DataFrame(
+            {
+                "body_analysed": ["text1", "text2", "text3"],
+                "document_batch_source": ["epr", "mct", "epr"],
+            }
+        )
+        result = _log_duplicates(df)
+        assert result["total_duplicates"] == 0
+
+    def test_log_duplicates_with_duplicates(self):
+        """Test logging with duplicates and source tracking."""
+        df = pd.DataFrame(
+            {
+                "body_analysed": ["same_text", "same_text", "different"],
+                "document_batch_source": ["epr", "mct", "epr"],
+            }
+        )
+        result = _log_duplicates(df)
+        assert result["total_duplicates"] == 2
+        assert "epr" in result["duplicates_by_source"]
+        assert "mct" in result["duplicates_by_source"]
+        assert len(result["duplicate_body_samples"]) > 0
+
+    def test_build_merged_epr_mct_doc_df_deduplicate(self):
+        """Test document building with deduplication."""
+        import tempfile
+        import shutil
+
+        test_dir = tempfile.mkdtemp()
+        try:
+            config_obj = MagicMock()
+            config_obj.root_path = test_dir
+            config_obj.proj_name = "test_project"
+            config_obj.storage_backend = "database"
+            config_obj.db_engine = MagicMock()
+
+            df_docs = pd.DataFrame(
+                {
+                    "client_idcode": ["P1", "P1", "P2"],
+                    "body_analysed": ["same_text", "same_text", "different_text"],
+                    "document_batch_source": ["epr", "mct", "epr"],
+                    "document_guid": ["G1", "G2", "G3"],
+                }
+            )
+
+            with patch(
+                "pat2vec.util.post_processing_build_methods.get_df_from_db",
+                return_value=df_docs,
+            ):
+                output_path = build_merged_epr_mct_doc_df(
+                    ["P1", "P2"], config_obj, overwrite=True, deduplicate=True
+                )
+
+            assert os.path.exists(output_path)
+            df_result = pd.read_csv(output_path)
+            # After deduplication, should have only 2 rows (not 3)
+            assert len(df_result) == 2
 
         finally:
             shutil.rmtree(test_dir)

@@ -693,12 +693,18 @@ class Pat2VecProject:
             )
             return result["name"].tolist()
 
-    def build_documents(self, overwrite: bool = False, chunk_size: int = 1) -> str:
+    def build_documents(
+        self,
+        overwrite: bool = False,
+        chunk_size: int = 1,
+        deduplicate: bool = False,
+    ) -> str:
         """Build merged document dataframe.
 
         Args:
             overwrite: If True, rebuild even if output file exists
             chunk_size: Number of patients per chunk
+            deduplicate: If True, removes duplicate rows based on body_analysed column with detailed logging
 
         Returns:
             Path to output CSV file containing merged documents
@@ -711,13 +717,19 @@ class Pat2VecProject:
             self.proj_name,
             overwrite,
             chunk_size,
+            deduplicate,
         )
 
-    def build_annotations(self, overwrite: bool = False) -> str:
+    def build_annotations(
+        self,
+        overwrite: bool = False,
+        deduplicate: bool = False,
+    ) -> str:
         """Build merged annotation dataframe.
 
         Args:
             overwrite: If True, rebuild even if output file exists
+            deduplicate: If True, removes duplicate rows based on identifier columns with detailed logging
 
         Returns:
             Path to output CSV file containing merged annotations
@@ -725,7 +737,12 @@ class Pat2VecProject:
         """
         from pat2vec.util.simplified_api.data_sources import build_merged_annots_simple
 
-        return build_merged_annots_simple(self.db_path, self.proj_name, overwrite)
+        return build_merged_annots_simple(
+            self.db_path,
+            self.proj_name,
+            overwrite,
+            deduplicate,
+        )
 
     def build_bloods(self, overwrite: bool = False) -> str:
         """Build merged bloods dataframe.

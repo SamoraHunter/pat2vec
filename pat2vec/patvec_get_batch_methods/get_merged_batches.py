@@ -70,8 +70,8 @@ def verify_split_data_concatenated(
 
     # Read and concatenate all CSVs in sorted order (adjust sorting logic as needed)
     csv_files = sorted(
-        [f for f in saved_files if f.endswith(".csv")],
-        key=lambda x: int(x.split("_")[1].split(".")[0]),
+        [f for f in Path(save_folder).iterdir() if f.suffix == ".csv"],
+        key=lambda x: x.stem,
     )
 
     concatenated_df = pd.concat(
@@ -287,20 +287,17 @@ def get_merged_pat_batch_bloods(
             )
 
             # Apply data type filters if specified
-            if (
-                config_obj.data_type_filter_dict
-                and config_obj.data_type_filter_dict.get("filter_term_lists", {}).get(
-                    "bloods",
-                )
-            ):
+            filters = (config_obj.data_type_filter_dict or {}).get(
+                "filter_term_lists",
+                {},
+            )
+            if filters.get("bloods") is not None:
                 if config_obj.verbosity >= 1:
                     _logger.info(
-                        "Applying doc type filter to bloods",
-                        config_obj.data_type_filter_dict,
+                        "Applying doc type filter to bloods: %s",
+                        filters["bloods"],
                     )
-                filter_term_list = config_obj.data_type_filter_dict[
-                    "filter_term_lists"
-                ]["bloods"]
+                filter_term_list = filters["bloods"]
                 batch_target = filter_dataframe_by_fuzzy_terms(
                     batch_target,
                     filter_term_list,
@@ -369,20 +366,17 @@ def get_merged_pat_batch_bloods(
                 search_string=f"basicobs_value_numeric:* AND {bloods_time_field}:[{global_start_year}-{global_start_month}-{global_start_day} TO {global_end_year}-{global_end_month}-{global_end_day}]",
             )
 
-            if (
-                config_obj.data_type_filter_dict
-                and config_obj.data_type_filter_dict.get("filter_term_lists", {}).get(
-                    "bloods",
-                )
-            ):
+            filters = (config_obj.data_type_filter_dict or {}).get(
+                "filter_term_lists",
+                {},
+            )
+            if filters.get("bloods") is not None:
                 if config_obj.verbosity >= 1:
                     _logger.info(
-                        "Applying doc type filter to bloods",
-                        config_obj.data_type_filter_dict,
+                        "Applying doc type filter to bloods: %s",
+                        filters["bloods"],
                     )
-                filter_term_list = config_obj.data_type_filter_dict[
-                    "filter_term_lists"
-                ]["bloods"]
+                filter_term_list = filters["bloods"]
                 batch_target = filter_dataframe_by_fuzzy_terms(
                     batch_target,
                     filter_term_list,
@@ -486,20 +480,17 @@ def get_merged_pat_batch_drugs(
             )
 
             # Apply data type filters
-            if (
-                config_obj.data_type_filter_dict
-                and config_obj.data_type_filter_dict.get("filter_term_lists", {}).get(
-                    "drugs",
-                )
-            ):
+            filters = (config_obj.data_type_filter_dict or {}).get(
+                "filter_term_lists",
+                {},
+            )
+            if filters.get("drugs") is not None:
                 if config_obj.verbosity >= 1:
                     _logger.info(
-                        "Applying doc type filter to drugs",
-                        config_obj.data_type_filter_dict,
+                        "Applying doc type filter to drugs: %s",
+                        filters["drugs"],
                     )
-                filter_term_list = config_obj.data_type_filter_dict[
-                    "filter_term_lists"
-                ]["drugs"]
+                filter_term_list = filters["drugs"]
                 batch_target = filter_dataframe_by_fuzzy_terms(
                     batch_target,
                     filter_term_list,
@@ -571,20 +562,17 @@ def get_merged_pat_batch_drugs(
                 search_string=f'order_typecode:"medication" AND {drug_time_field}:[{global_start_year}-{global_start_month}-{global_start_day} TO {global_end_year}-{global_end_month}-{global_end_day}]',
             )
 
-            if (
-                config_obj.data_type_filter_dict
-                and config_obj.data_type_filter_dict.get("filter_term_lists", {}).get(
-                    "drugs",
-                )
-            ):
+            filters = (config_obj.data_type_filter_dict or {}).get(
+                "filter_term_lists",
+                {},
+            )
+            if filters.get("drugs") is not None:
                 if config_obj.verbosity >= 1:
                     _logger.info(
-                        "Applying doc type filter to drugs",
-                        config_obj.data_type_filter_dict,
+                        "Applying doc type filter to drugs: %s",
+                        filters["drugs"],
                     )
-                filter_term_list = config_obj.data_type_filter_dict[
-                    "filter_term_lists"
-                ]["drugs"]
+                filter_term_list = filters["drugs"]
                 batch_target = filter_dataframe_by_fuzzy_terms(
                     batch_target,
                     filter_term_list,
@@ -682,20 +670,17 @@ def get_merged_pat_batch_diagnostics(
                 search_string=f'order_typecode:"diagnostic" AND {diagnostic_time_field}:[{global_start_year}-{global_start_month}-{global_start_day} TO {global_end_year}-{global_end_month}-{global_end_day}]',
             )
 
-            if (
-                config_obj.data_type_filter_dict
-                and config_obj.data_type_filter_dict.get("filter_term_lists", {}).get(
-                    "diagnostics",
-                )
-            ):
+            filters = (config_obj.data_type_filter_dict or {}).get(
+                "filter_term_lists",
+                {},
+            )
+            if filters.get("diagnostics") is not None:
                 if config_obj.verbosity >= 1:
                     _logger.info(
-                        "Applying doc type filter to diagnostics",
-                        config_obj.data_type_filter_dict,
+                        "Applying doc type filter to diagnostics: %s",
+                        filters["diagnostics"],
                     )
-                filter_term_list = config_obj.data_type_filter_dict[
-                    "filter_term_lists"
-                ]["diagnostics"]
+                filter_term_list = filters["diagnostics"]
                 batch_target = filter_dataframe_by_fuzzy_terms(
                     batch_target,
                     filter_term_list,
@@ -768,27 +753,23 @@ def get_merged_pat_batch_diagnostics(
                 search_string=f'order_typecode:"diagnostic" AND {diagnostic_time_field}:[{global_start_year}-{global_start_month}-{global_start_day} TO {global_end_year}-{global_end_month}-{global_end_day}]',
             )
 
-            if config_obj.data_type_filter_dict is not None:
-                if (
-                    config_obj.data_type_filter_dict.get("filter_term_lists").get(
-                        "diagnostics",
+            filters = (config_obj.data_type_filter_dict or {}).get(
+                "filter_term_lists",
+                {},
+            )
+            if filters.get("diagnostics") is not None:
+                if config_obj.verbosity >= 1:
+                    _logger.info(
+                        "Applying doc type filter to diagnostics: %s",
+                        filters["diagnostics"],
                     )
-                    is not None
-                ):
-                    if config_obj.verbosity >= 1:
-                        _logger.info(
-                            "Applying doc type filter to diagnostics",
-                            config_obj.data_type_filter_dict,
-                        )
-                    filter_term_list = config_obj.data_type_filter_dict.get(
-                        "filter_term_lists",
-                    ).get("diagnostics")
-                    batch_target = filter_dataframe_by_fuzzy_terms(
-                        batch_target,
-                        filter_term_list,
-                        column_name="order_name",
-                        verbose=config_obj.verbosity,
-                    )
+                filter_term_list = filters["diagnostics"]
+                batch_target = filter_dataframe_by_fuzzy_terms(
+                    batch_target,
+                    filter_term_list,
+                    column_name="order_name",
+                    verbose=config_obj.verbosity,
+                )
 
             if store_pat_batch_observations or overwrite_stored_pat_observations:
                 batch_target.to_csv(merged_batches_path, index=False)

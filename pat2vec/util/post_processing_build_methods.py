@@ -82,11 +82,7 @@ def _generic_merged_builder(
             # Always use file_retriever for documents when available to prevent duplicates
             # from same document appearing in multiple tables. The db_sources path iterates over
             # each table, causing the same document_guid to be written if it exists in multiple sources.
-            if (
-                config_obj.storage_backend == "database"
-                and db_sources
-                and not file_retriever
-            ):
+            if config_obj.storage_backend == "database" and db_sources:
                 # Key optimization: one query per (table, chunk) for single-table cases like bloods
                 for schema, table, source_name in db_sources:
                     df = get_df_from_db(
@@ -243,8 +239,23 @@ def build_merged_epr_mct_annot_df(
     all_pat_list: list[str],
     config_obj: Any,
     overwrite: bool = False,
+    deduplicate: bool = False,
 ) -> str | None:
-    """Builds a merged DataFrame of annotations from EPR and MCT sources and textual obs and epic clinical notes, epic medical history, and other epic sources (file or DB)."""
+    """Builds a merged DataFrame of annotations.
+
+    Builds a merged DataFrame of annotations from EPR and MCT sources and textual obs
+    and epic clinical notes, epic medical history, and other epic sources (file or DB).
+
+    Args:
+        all_pat_list: List of patient IDs to process
+        config_obj: Configuration object
+        overwrite: Whether to overwrite existing output file
+        deduplicate: If True, removes duplicate rows based on identifier columns with detailed logging
+
+    NOTE: Annotations don't typically contain body_analysed (text content), but this parameter is included
+    for API consistency. When enabled, duplicates will be detected based on available identifier columns.
+
+    """
     # Sanitise all_pat_list using dict.fromkeys (faster and more memory efficient than set for large lists)
     all_pat_list = list(dict.fromkeys(str(p) for p in all_pat_list if p is not None))
     gc.collect()
@@ -416,6 +427,47 @@ def build_merged_epr_mct_annot_df(
         chunk_size=500,
         fetch_cols=fetch_list,
     )
+
+    if deduplicate and merged_path and os.path.exists(merged_path):
+        logger.info(
+            "DEDUPLICATE ENABLED: Performing post-processing to remove duplicates...",
+        )
+
+        try:
+            df = pd.read_csv(merged_path, dtype=str)
+            original_count = len(df)
+
+            source_col = (
+                "annotation_batch_source"
+                if "annotation_batch_source" in df.columns
+                else "document_batch_source"
+            )
+
+            log_result = _log_duplicates(df, source_column=source_col)
+
+            if log_result["total_duplicates"] > 0:
+                logger.info(f"BEFORE DEDUPLICATION: {original_count} rows")
+
+                subset_cols = (
+                    ["body_analysed"] if "body_analysed" in df.columns else [source_col]
+                )
+                df_deduped = df.drop_duplicates(subset=subset_cols, keep="first")
+                after_count = len(df_deduped)
+                removed_count = original_count - after_count
+
+                logger.info(
+                    f"AFTER DEDUPLICATION: {after_count} rows ({removed_count} duplicates removed)",
+                )
+
+                df_deduped.to_csv(merged_path, index=False)
+            else:
+                logger.info("NO DUPLICATES FOUND: Skipping deduplication")
+
+            del df
+            gc.collect()
+        except Exception as e:
+            logger.warning(f"Could not perform deduplication on annotations: {e}")
+
     gc.collect()
     return merged_path
 
@@ -424,6 +476,7 @@ def load_merged_epr_mct_annots(
     config_obj: Any,
     all_pat_list: list[str],
     nrows: int | None = None,
+    deduplicate: bool = False,
 ) -> str | pd.DataFrame:
     """Loads merged EPR and MCT annotations.
 
@@ -431,6 +484,13 @@ def load_merged_epr_mct_annots(
     Otherwise, returns the path to the CSV file.
 
     DO NOT load the entire resulting file into a single DataFrame if it is large.
+
+    Args:
+        config_obj: Configuration object
+        all_pat_list: List of patient IDs to process
+        nrows: Number of rows to return (for preview)
+        deduplicate: If True, removes duplicate rows from annotations
+
     """
     directory_path = os.path.join(config_obj.root_path, "merged_batches")
     output_file_path = os.path.join(directory_path, "annots_mct_epr.csv")
@@ -454,7 +514,11 @@ def load_merged_epr_mct_annots(
             return pd.DataFrame()
         return pd.concat(sample_dfs, ignore_index=True).head(nrows)
 
-    merged_path = build_merged_epr_mct_annot_df(all_pat_list, config_obj)
+    merged_path = build_merged_epr_mct_annot_df(
+        all_pat_list,
+        config_obj,
+        deduplicate=deduplicate,
+    )
     if merged_path and os.path.isfile(merged_path):
         if nrows is not None:
             return pd.read_csv(merged_path, nrows=nrows)
@@ -498,11 +562,96 @@ def build_merged_bloods(
     )
 
 
+def _log_duplicates(
+    df: pd.DataFrame,
+    source_column: str = "document_batch_source",
+) -> dict[str, int]:
+    """Log duplicate detection information for debugging.
+
+    Analyzes DataFrame to find duplicates based on body_analysed values and
+    tracks which sources they came from.
+
+    Args:
+        df: DataFrame to analyze
+        source_column: Column name that indicates the data source
+
+    Returns:
+        Dictionary with duplicate statistics
+
+    """
+    if df.empty or "body_analysed" not in df.columns:
+        return {
+            "total_duplicates": 0,
+            "duplicates_by_source": {},
+            "duplicate_body_samples": [],
+        }
+
+    duplicate_mask = df.duplicated(subset=["body_analysed"], keep=False)
+
+    if not duplicate_mask.any():
+        return {
+            "total_duplicates": 0,
+            "duplicates_by_source": {},
+            "duplicate_body_samples": [],
+        }
+
+    duplicates_df = df[duplicate_mask].copy()
+    total_duplicates = len(duplicates_df)
+
+    duplicates_by_source: dict[str, int] = {}
+    if source_column in duplicates_df.columns:
+        for source, group in duplicates_df.groupby(source_column):
+            count = len(group)
+            if count > 0:
+                duplicates_by_source[source] = count
+
+    duplicate_body_samples = []
+    body_counts = duplicates_df["body_analysed"].value_counts()
+    for body_val, count in body_counts.items():
+        if count > 1 and len(duplicate_body_samples) < 5:
+            sample_sources = (
+                duplicates_df[duplicates_df["body_analysed"] == body_val][source_column]
+                .unique()
+                .tolist()
+                if source_column in duplicates_df.columns
+                else []
+            )
+            duplicate_body_samples.append(
+                {
+                    "body_analysed": (
+                        str(body_val)[:100] + "..."
+                        if len(str(body_val)) > 100
+                        else str(body_val)
+                    ),
+                    "count": count,
+                    "sources": sample_sources,
+                },
+            )
+
+    logger.info(
+        f"DUPLICATE DETECTION: Found {total_duplicates} rows with duplicate body_analysed values",
+    )
+    if duplicates_by_source:
+        logger.info(f"DUPLICATE BREAKDOWN BY SOURCE: {duplicates_by_source}")
+    if duplicate_body_samples:
+        for i, sample in enumerate(duplicate_body_samples[:3]):
+            logger.info(
+                f"DUPLICATE SAMPLE {i+1}: '{sample['body_analysed']}' appears {sample['count']} time(s) from source(s): {sample['sources']}",
+            )
+
+    return {
+        "total_duplicates": total_duplicates,
+        "duplicates_by_source": duplicates_by_source,
+        "duplicate_body_samples": duplicate_body_samples,
+    }
+
+
 def build_merged_epr_mct_doc_df(
     all_pat_list: list[str],
     config_obj: Any,
     overwrite: bool = False,
     chunk_size: int = 1,
+    deduplicate: bool = False,
 ) -> str:
     """Builds a merged CSV of documents from EPR and MCT sources (file or DB).
 
@@ -511,6 +660,7 @@ def build_merged_epr_mct_doc_df(
         config_obj: Configuration object
         overwrite: Whether to overwrite existing output file
         chunk_size: Number of patients to process per chunk (default 1, documents contain large text)
+        deduplicate: If True, removes duplicate rows based on body_analysed column with detailed logging
 
     """
 
@@ -667,6 +817,34 @@ def build_merged_epr_mct_doc_df(
         chunk_size=chunk_size,  # Documents contain large text; process one patient at a time
         fetch_cols=DOC_STANDARD_COLS,
     )
+
+    if deduplicate and os.path.exists(merged_path):
+        logger.info(
+            "DEDUPLICATE ENABLED: Performing post-processing to remove duplicates...",
+        )
+        df = pd.read_csv(merged_path, dtype=str)
+        original_count = len(df)
+
+        log_result = _log_duplicates(df, source_column="document_batch_source")
+
+        if log_result["total_duplicates"] > 0:
+            logger.info(f"BEFORE DEDUPLICATION: {original_count} rows")
+
+            df_deduped = df.drop_duplicates(subset=["body_analysed"], keep="first")
+            after_count = len(df_deduped)
+            removed_count = original_count - after_count
+
+            logger.info(
+                f"AFTER DEDUPLICATION: {after_count} rows ({removed_count} duplicates removed)",
+            )
+
+            df_deduped.to_csv(merged_path, index=False)
+        else:
+            logger.info("NO DUPLICATES FOUND: Skipping deduplication")
+
+        del df
+        gc.collect()
+
     gc.collect()
     return merged_path
 

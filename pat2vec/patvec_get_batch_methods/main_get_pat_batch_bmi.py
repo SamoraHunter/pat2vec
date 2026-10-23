@@ -70,10 +70,10 @@ def get_pat_batch_bmi(
                 if not df.empty:
                     return df
         except Exception as e:
-            _logger.error(
-                f"Error with database backend for BMI for patient {current_pat_client_id_code}: {e}",
-            )
-            raise RuntimeError(msg)
+            error_msg = f"Error with database backend for BMI for patient {current_pat_client_id_code}: {e}"
+            _logger.error(error_msg)
+            runtime_error = RuntimeError(f"Error with database backend for BMI: {e}")
+            raise runtime_error from e
 
     batch_obs_target_path = os.path.join(
         config_obj.pre_bmi_batch_path,
@@ -154,15 +154,12 @@ def get_pat_batch_bmi(
                         raise RuntimeError(msg)
                 elif not batch_target.empty:
                     os.makedirs(os.path.dirname(batch_obs_target_path), exist_ok=True)
-                    batch_target.to_csv(batch_obs_target_path)
+                    batch_target.to_csv(batch_obs_target_path, index=False)
         else:
             batch_target = pd.read_csv(batch_obs_target_path)
 
         return batch_target
-        _logger.info(
-            f"get_pat_batch_bmi returning {len(batch_target)} rows for patient {current_pat_client_id_code}",
-        )
     except Exception as e:
-        """"""
-        _logger.error(f"Error retrieving batch BMI-related observations: {e}")
-        raise RuntimeError(msg)
+        error_msg = f"Error retrieving batch BMI-related observations: {e}"
+        _logger.error(error_msg)
+        raise RuntimeError(error_msg) from e

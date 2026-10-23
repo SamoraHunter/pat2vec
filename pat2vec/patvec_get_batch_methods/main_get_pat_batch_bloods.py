@@ -147,29 +147,23 @@ def get_pat_batch_bloods(
                 search_string=f"basicobs_value_numeric:* AND "
                 f"{bloods_time_field}:[{global_start_year}-{global_start_month}-{global_start_day} TO {global_end_year}-{global_end_month}-{global_end_day}]",
             )
-            if config_obj.data_type_filter_dict is not None:
-                if (
-                    config_obj.data_type_filter_dict.get("filter_term_lists").get(
-                        "bloods",
+            filters = (config_obj.data_type_filter_dict or {}).get(
+                "filter_term_lists",
+                {},
+            )
+
+            if filters.get("bloods") is not None:
+                if config_obj.verbosity >= 1:
+                    _logger.info(
+                        "applying doc type filter to bloods: %s",
+                        filters["bloods"],
                     )
-                    is not None
-                ):
-                    if config_obj.verbosity >= 1:
-                        _logger.info(
-                            "applying doc type filter to bloods",
-                            config_obj.data_type_filter_dict,
-                        )
-
-                        filter_term_list = config_obj.data_type_filter_dict.get(
-                            "filter_term_lists",
-                        ).get("bloods")
-
-                        batch_target = filter_dataframe_by_fuzzy_terms(
-                            batch_target,
-                            filter_term_list,
-                            column_name="basicobs_itemname_analysed",
-                            verbose=config_obj.verbosity,
-                        )
+                batch_target = filter_dataframe_by_fuzzy_terms(
+                    batch_target,
+                    filters["bloods"],
+                    column_name="basicobs_itemname_analysed",
+                    verbose=config_obj.verbosity,
+                )
 
             batch_target = apply_bloods_data_type_filter(config_obj, batch_target)
 
@@ -178,8 +172,6 @@ def get_pat_batch_bloods(
                 or overwrite_stored_pat_observations
             ):
                 if config_obj.storage_backend == "database" and not batch_target.empty:
-                    # Drop Elasticsearch metadata columns before saving to database
-
                     cols_to_drop = ["_id", "_index", "_score"]
 
                     for col in cols_to_drop:
@@ -237,7 +229,7 @@ def get_pat_batch_bloods(
                         raise RuntimeError(msg)
                 elif not batch_target.empty:
                     os.makedirs(os.path.dirname(batch_obs_target_path), exist_ok=True)
-                    batch_target.to_csv(batch_obs_target_path)
+                    batch_target.to_csv(batch_obs_target_path, index=False)
 
         else:
             batch_target = pd.read_csv(batch_obs_target_path)
