@@ -5,9 +5,8 @@ from typing import Any
 
 _logger = logging.getLogger(__name__)
 
-
 import pandas as pd
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from pat2vec.util.clinical_note_splitter import split_and_append_chunks
 from pat2vec.util.elasticsearch_index_config import OBS_FIELDS
@@ -213,14 +212,26 @@ def get_pat_batch_mct_docs(
                                 db_schema = (
                                     None if engine.name == "sqlite" else schema_name
                                 )
-                                if overwrite_stored_pat_docs:
-                                    del_query = text(
-                                        f"DELETE FROM {db_table if engine.name == 'sqlite' else f'{schema_name}.{table_name}'} WHERE client_idcode = :pat_id",
+                                inspector = inspect(connection)
+                                if not inspector.has_table(db_table, schema=db_schema):
+                                    create_df = batch_target.iloc[:0].copy()
+                                    _logger.debug(
+                                        f"Creating table {db_table} with columns: {list(create_df.columns)}",
                                     )
-                                    connection.execute(
-                                        del_query,
-                                        {"pat_id": current_pat_client_id_code},
+                                    create_df.to_sql(
+                                        name=db_table,
+                                        con=connection,
+                                        schema=db_schema,
+                                        if_exists="append",
+                                        index=False,
                                     )
+                                del_query = text(
+                                    f"DELETE FROM {db_table if engine.name == 'sqlite' else f'{schema_name}.{table_name}'} WHERE client_idcode = :pat_id",
+                                )
+                                connection.execute(
+                                    del_query,
+                                    {"pat_id": current_pat_client_id_code},
+                                )
                                 batch_target.to_sql(
                                     name=db_table,
                                     con=connection,

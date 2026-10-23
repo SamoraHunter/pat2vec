@@ -130,14 +130,28 @@ def get_pat_batch_diagnostics(
                                 )
                                 if config_obj.overwrite_stored_pat_observations:
                                     inspector = inspect(connection)
-                                    if inspector.has_table(db_table, schema=db_schema):
-                                        del_query = text(
-                                            f"DELETE FROM {db_table if engine.name == 'sqlite' else f'{schema_name}.{table_name}'} WHERE client_idcode = :pat_id",
+                                    if not inspector.has_table(
+                                        db_table,
+                                        schema=db_schema,
+                                    ):
+                                        create_df = batch_target.iloc[:0].copy()
+                                        _logger.debug(
+                                            f"Creating table {db_table} with columns: {list(create_df.columns)}",
                                         )
-                                        connection.execute(
-                                            del_query,
-                                            {"pat_id": current_pat_client_id_code},
+                                        create_df.to_sql(
+                                            name=db_table,
+                                            con=connection,
+                                            schema=db_schema,
+                                            if_exists="append",
+                                            index=False,
                                         )
+                                    del_query = text(
+                                        f"DELETE FROM {db_table if engine.name == 'sqlite' else f'{schema_name}.{table_name}'} WHERE client_idcode = :pat_id",
+                                    )
+                                    connection.execute(
+                                        del_query,
+                                        {"pat_id": current_pat_client_id_code},
+                                    )
                                 batch_target.to_sql(
                                     name=db_table,
                                     con=connection,

@@ -2,13 +2,11 @@ import logging
 import os
 from typing import Any
 
+import pandas as pd
 from sqlalchemy import inspect, text
 
 _logger = logging.getLogger(__name__)
 
-
-import pandas as pd
-from IPython.display import display
 
 from pat2vec.util.clinical_note_splitter import split_and_append_chunks
 from pat2vec.util.elasticsearch_index_config import EPR_DOCS_FIELDS
@@ -134,47 +132,33 @@ def get_pat_batch_epr_docs(
                 f"EPR search result: shape={batch_target.shape}, columns={list(batch_target.columns) if not batch_target.empty else 'empty'}, sample_updatetime={batch_target['updatetime'].iloc[0] if not batch_target.empty and 'updatetime' in batch_target.columns else 'N/A'}",
             )
 
-            if config_obj.data_type_filter_dict is not None and not batch_target.empty:
-                if (
-                    config_obj.data_type_filter_dict.get("filter_term_lists").get(
-                        "epr_docs",
-                    )
-                    is not None
-                ):
-                    if config_obj.verbosity >= 1:
-                        _logger.info(
-                            "applying doc type filter to EPR docs",
-                            config_obj.data_type_filter_dict,
-                        )
+            filters = (config_obj.data_type_filter_dict or {}).get(
+                "filter_term_lists",
+                {},
+            )
 
-                        filter_term_list = config_obj.data_type_filter_dict.get(
-                            "filter_term_lists",
-                        ).get("epr_docs")
-
-                        batch_target = filter_dataframe_by_fuzzy_terms(
-                            batch_target,
-                            filter_term_list,
-                            column_name="document_description",
-                            verbose=config_obj.verbosity,
-                        )
-
-                if (
-                    config_obj.data_type_filter_dict.get("filter_term_lists").get(
-                        "epr_docs_term_regex",
+            if filters.get("epr_docs") is not None:
+                if config_obj.verbosity >= 1:
+                    _logger.info(
+                        "applying doc type filter to EPR docs: %s",
+                        filters["epr_docs"],
                     )
-                    is not None
-                ):
-                    if config_obj.verbosity > 5:
-                        _logger.debug("append_regex_term_counts...")
-                        display(batch_target)
-                    batch_target = append_regex_term_counts(
-                        df=batch_target,
-                        terms=config_obj.data_type_filter_dict.get(
-                            "filter_term_lists",
-                        ).get("epr_docs_term_regex"),
-                        text_column="body_analysed",
-                        debug=config_obj.verbosity > 5,
-                    )
+                batch_target = filter_dataframe_by_fuzzy_terms(
+                    batch_target,
+                    filters["epr_docs"],
+                    column_name="document_description",
+                    verbose=config_obj.verbosity,
+                )
+
+            if filters.get("epr_docs_term_regex") is not None:
+                if config_obj.verbosity > 5:
+                    _logger.debug("append_regex_term_counts...")
+                batch_target = append_regex_term_counts(
+                    df=batch_target,
+                    terms=filters["epr_docs_term_regex"],
+                    text_column="body_analysed",
+                    debug=config_obj.verbosity > 5,
+                )
 
             if batch_target.empty:
                 return batch_target
@@ -186,76 +170,53 @@ def get_pat_batch_epr_docs(
                         batch_target = batch_target.drop(columns=col)
 
             if config_obj.store_pat_batch_docs or overwrite_stored_pat_docs:
-                # batch_target.dropna(subset='body_analysed', inplace=True)
-
-                if config_obj.verbosity > 5:
-                    _logger.debug("get_epr_docs_predropna: %d", len(batch_target))
-
                 col_list_drop_nan = ["body_analysed", "updatetime", "client_idcode"]
-
-                # Ensure columns exist before dropna to avoid KeyError
                 valid_cols = [c for c in col_list_drop_nan if c in batch_target.columns]
                 if not batch_target.empty and valid_cols:
                     batch_target = batch_target.dropna(subset=valid_cols).copy()
 
-                if config_obj.verbosity > 5:
-                    _logger.debug("get_epr_docs_postdropna: %d", len(batch_target))
-
                 if split_clinical_notes_bool and not batch_target.empty:
                     batch_target = split_and_append_chunks(batch_target, epr=True)
 
-                    # if drop out of range notes, filter batch_target by global date. before writing.
+                if config_obj.filter_split_notes:
+                    batch_target = filter_dataframe_by_timestamp(
+                        df=batch_target,
+                        start_year=int(global_start_year),
+                        start_month=int(global_start_month),
+                        end_year=int(global_end_year),
+                        end_month=int(global_end_month),
+                        start_day=int(global_start_day),
+                        end_day=int(global_end_day),
+                        timestamp_string="updatetime",
+                        dropna=False,
+                    )
 
-                    if config_obj.filter_split_notes:
-                        pre_filter_split_notes_len = len(batch_target)
-
-                        # reuse dataframe filter
-                        batch_target = filter_dataframe_by_timestamp(
-                            df=batch_target,
-                            start_year=int(global_start_year),
-                            start_month=int(global_start_month),
-                            end_year=int(global_end_year),
-                            end_month=int(global_end_month),
-                            start_day=int(global_start_day),
-                            end_day=int(global_end_day),
-                            timestamp_string="updatetime",
-                            dropna=False,
-                        )
-                        if config_obj.verbosity > 2:
-                            _logger.debug(
-                                f"pre_filter_split_notes_len: {pre_filter_split_notes_len}",
-                            )
-                            _logger.debug(
-                                f"post_filter_split_notes_len: {len(batch_target)}",
-                            )
-
-                # Drop Elasticsearch metadata columns and source_file before saving to database
-                if config_obj.storage_backend == "database":
-                    cols_to_drop = ["_id", "_index", "_score", "source_file"]
-                    for col in cols_to_drop:
-                        if col in batch_target.columns:
-                            batch_target = batch_target.drop(columns=col)
+                cols_to_drop = ["_id", "_index", "_score", "source_file"]
+                for col in cols_to_drop:
+                    if col in batch_target.columns:
+                        batch_target = batch_target.drop(columns=col)
 
                 if config_obj.storage_backend == "database" and not batch_target.empty:
                     try:
                         engine = config_obj.db_engine
                         if engine:
                             with engine.begin() as connection:
-                                table_name = "raw_epr_docs"
-                                schema_name = "raw_data"
+                                table_name_db = "raw_epr_docs"
+                                schema_name_db = "raw_data"
                                 db_table = (
-                                    f"{schema_name}_{table_name}"
+                                    f"{schema_name_db}_{table_name_db}"
                                     if engine.name == "sqlite"
-                                    else table_name
+                                    else table_name_db
                                 )
                                 db_schema = (
-                                    None if engine.name == "sqlite" else schema_name
+                                    None if engine.name == "sqlite" else schema_name_db
                                 )
-
-                                # Create table if it doesn't exist (similar to save_raw_patient_batch)
                                 inspector = inspect(connection)
                                 if not inspector.has_table(db_table, schema=db_schema):
                                     create_df = batch_target.iloc[:0].copy()
+                                    _logger.debug(
+                                        f"Creating table {db_table} with columns: {list(create_df.columns)}",
+                                    )
                                     create_df.to_sql(
                                         name=db_table,
                                         con=connection,
@@ -263,10 +224,8 @@ def get_pat_batch_epr_docs(
                                         if_exists="append",
                                         index=False,
                                     )
-
-                                # Delete existing data for this patient
                                 del_query = text(
-                                    f"DELETE FROM {db_table if engine.name == 'sqlite' else f'{schema_name}.{table_name}'} WHERE client_idcode = :pat_id",
+                                    f"DELETE FROM {db_table if engine.name == 'sqlite' else f'{schema_name_db}.{table_name_db}'} WHERE client_idcode = :pat_id",
                                 )
                                 connection.execute(
                                     del_query,
@@ -280,17 +239,15 @@ def get_pat_batch_epr_docs(
                                     index=False,
                                 )
                     except Exception as e:
-                        _logger.error(f"Failed to save EPR docs batch to DB: {e}")
+                        _logger.error("Failed to save EPR docs batch to DB: %s", e)
                 elif not batch_target.empty:
                     os.makedirs(os.path.dirname(batch_epr_target_path), exist_ok=True)
-                    batch_target.to_csv(batch_epr_target_path)
+                    batch_target.to_csv(batch_epr_target_path, index=False)
 
         else:
             batch_target = pd.read_csv(batch_epr_target_path)
 
         return batch_target
     except Exception as e:
-        _logger.error(
-            f"Error retrieving batch EPR documents: {e}",
-        )  # Log the original error
-        raise  # Re-raise the original exception
+        _logger.error(f"Error retrieving batch EPR documents: {e}")
+        raise

@@ -319,16 +319,15 @@ def get_pat_batch_epic_clinical_notes_appointments_annotations(
                                 ),
                             )
 
-                if config_obj.overwrite_stored_pat_docs:
-                    inspector = inspect(connection)
-                    if inspector.has_table(db_table, schema=db_schema):
-                        del_query = text(
-                            f'DELETE FROM "{db_table if engine.name == "sqlite" else f"{schema_name}.{table_name}"}" WHERE client_idcode = :pat_id',
-                        )
-                        connection.execute(
-                            del_query,
-                            {"pat_id": current_pat_client_id_code},
-                        )
+                inspector = inspect(connection)
+                if inspector.has_table(db_table, schema=db_schema):
+                    del_query = text(
+                        f'DELETE FROM "{db_table if engine.name == "sqlite" else f"{schema_name}.{table_name}"}" WHERE client_idcode = :pat_id',
+                    )
+                    connection.execute(
+                        del_query,
+                        {"pat_id": current_pat_client_id_code},
+                    )
                 batch_to_save.to_sql(
                     name=db_table,
                     con=connection,

@@ -6,7 +6,7 @@ _logger = logging.getLogger(__name__)
 
 
 import pandas as pd
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from pat2vec.util.helper_functions import get_df_from_db
 from pat2vec.util.methods_get import exist_check
@@ -163,6 +163,22 @@ def get_pat_batch_appointments(
                                     None if engine.name == "sqlite" else schema_name
                                 )
                                 if config_obj.overwrite_stored_pat_observations:
+                                    inspector = inspect(connection)
+                                    if not inspector.has_table(
+                                        db_table,
+                                        schema=db_schema,
+                                    ):
+                                        create_df = batch_target.iloc[:0].copy()
+                                        _logger.debug(
+                                            f"Creating table {db_table} with columns: {list(create_df.columns)}",
+                                        )
+                                        create_df.to_sql(
+                                            name=db_table,
+                                            con=connection,
+                                            schema=db_schema,
+                                            if_exists="append",
+                                            index=False,
+                                        )
                                     del_query = text(
                                         f'DELETE FROM {db_table if engine.name == "sqlite" else f"{schema_name}.{table_name}"} WHERE "HospitalID" = :pat_id',
                                     )

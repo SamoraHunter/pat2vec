@@ -6,7 +6,7 @@ _logger = logging.getLogger(__name__)
 
 
 import pandas as pd
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 
 from pat2vec.util.helper_functions import (
     get_df_from_db,
@@ -311,13 +311,23 @@ def get_pat_batch_epic_medical_history_annotations(
                                 lambda x: str(x) if isinstance(x, (list, dict)) else x,
                             )
 
-                if config_obj.overwrite_stored_pat_docs:
-                    inspector = inspect(connection)
-                    if inspector.has_table(db_table, schema=db_schema):
-                        connection.execute(
-                            f'DELETE FROM "{db_table}" WHERE client_idcode = :pat_id',
-                            {"pat_id": current_pat_client_id_code},
-                        )
+                inspector = inspect(connection)
+                if not inspector.has_table(db_table, schema=db_schema):
+                    create_df = batch_to_save.iloc[:0].copy()
+                    _logger.debug(
+                        f"Creating table {db_table} with columns: {list(create_df.columns)}",
+                    )
+                    create_df.to_sql(
+                        name=db_table,
+                        con=connection,
+                        schema=db_schema,
+                        if_exists="append",
+                        index=False,
+                    )
+                connection.execute(
+                    text(f'DELETE FROM "{db_table}" WHERE client_idcode = :pat_id'),
+                    {"pat_id": current_pat_client_id_code},
+                )
                 batch_to_save.to_sql(
                     name=db_table,
                     con=connection,
