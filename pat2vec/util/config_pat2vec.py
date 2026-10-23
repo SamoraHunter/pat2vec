@@ -125,7 +125,10 @@ class config_class:
         sample_treatment_docs: int = 0,
         test_data_path: str | None = None,
         test_schema_path: str | None = None,
-        credentials_path: str = "../../../credentials.py",
+        credentials_path: str | None = os.environ.get(
+            "PAT2VECCREDENTIALS_PATH",
+            "pat2vec/util/credentials.py",
+        ),
         storage_backend: str = "database",
         db_connection_string: str | None = None,
         check_patient_existence: bool = True,
@@ -401,8 +404,14 @@ class config_class:
         self.test_schema_path = test_schema_path
 
         #: Path to the credentials file.
-        self.credentials_path = credentials_path
-        logger.info(f"credentials_path: {credentials_path}")
+        if credentials_path is None:
+            self.credentials_path = "pat2vec/util/credentials.py"
+        else:
+            self.credentials_path = credentials_path
+        if credentials_path:
+            logger.info(f"credentials_path: {credentials_path}")
+        else:
+            logger.info("credentials_path not configured (using default from module)")
 
         #: A suffix to append to output folder names.
         self.suffix = suffix
