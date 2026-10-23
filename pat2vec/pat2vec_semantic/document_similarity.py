@@ -28,7 +28,7 @@ class DocumentSimilarity:
 
         Args:
             model_name: Sentence-transformers model name.
-            cache_dir: Directory to cache embeddings. If None, uses /tmp/kilo/pat2vec_similarity.
+            cache_dir: Directory to cache embeddings. If None, uses ./notebooks/tmp/pat2vec_similarity.
             force_cpu: Force CPU inference even if GPU available.
 
         """
@@ -36,10 +36,11 @@ class DocumentSimilarity:
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
         self.model_name = model_name
-        # Use relative path from the module location (works from any CWD)
+        # Use relative path from the project root (works from any CWD)
         from pathlib import Path
 
-        base_dir = Path(__file__).resolve().parent.parent
+        # Navigate up from pat2vec/pat2vec_semantic/ to project root (3 levels up)
+        base_dir = Path(__file__).resolve().parent.parent.parent
         default_cache = str(base_dir / "notebooks" / "tmp" / "pat2vec_similarity")
 
         self.cache_dir = cache_dir or default_cache
