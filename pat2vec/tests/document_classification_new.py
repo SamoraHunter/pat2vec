@@ -29,7 +29,7 @@ class DocumentClassifier:
 
         Args:
             model_name: Sentence-transformers model name for embeddings.
-            cache_dir: Directory to cache embeddings. If None, uses /tmp/kilo/classifier.
+            cache_dir: Directory to cache embeddings. If None, uses ./notebooks/tmp/pat2vec_classifier.
             force_cpu: Force CPU inference even if GPU available.
 
         """
@@ -39,7 +39,12 @@ class DocumentClassifier:
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
         self.model_name = model_name
-        self.cache_dir = cache_dir or "/tmp/kilo/pat2vec_classifier"
+        from pathlib import Path
+
+        # Navigate up from pat2vec/tests/ to project root (3 levels up due to duplicated pat2vec/)
+        base_dir = Path(__file__).resolve().parent.parent.parent
+        default_cache = str(base_dir / "notebooks" / "tmp" / "pat2vec_classifier")
+        self.cache_dir = cache_dir or default_cache
         self._model: Any | None = None
         self._classifier: Any | None = None
         self.classes_: list[str] | None = None
