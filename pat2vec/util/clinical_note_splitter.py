@@ -279,25 +279,42 @@ def split_clinical_notes_mct(
     new_docs = []
     counter_1 = 0
     for ex in extracted:
-        counter = 0
-        for ch in ex["chunks"]:
+        chunks = ex["chunks"]
+        if len(chunks) == 1 and not chunks[0]["date_found"]:
+            # No dates found - keep original document without modification
             nd = {
                 "client_idcode": ex["client_idcode"],
-                "observation_valuetext_analysed": ch["text"],
-                "observationdocument_recordeddtm": ch["date"],
-                "updatetime": ch["date"],
+                "observation_valuetext_analysed": chunks[0]["text"],
+                "observationdocument_recordeddtm": chunks[0]["date"],
+                "updatetime": chunks[0]["date"],
             }
-            nd["obscatalogmasteritem_displayname"] = (
-                f"{document_description_list[counter_1]}_clinical note chunk_{counter}"
-            )
+            # Keep original display name
+            nd["obscatalogmasteritem_displayname"] = document_description_list[
+                counter_1
+            ]
             nd["_id"] = id_list[counter_1]
             nd["observation_guid"] = document_guid_list[counter_1]
             nd["clientvisit_visitidcode"] = clientvisit_visitidcode_list[counter_1]
             nd["_index"] = index_list[counter_1]
-
             nd["source_file"] = ex["id"]
             new_docs.append(nd)
-            counter += 1
+        else:
+            for counter, ch in enumerate(chunks):
+                nd = {
+                    "client_idcode": ex["client_idcode"],
+                    "observation_valuetext_analysed": ch["text"],
+                    "observationdocument_recordeddtm": ch["date"],
+                    "updatetime": ch["date"],
+                }
+                nd["obscatalogmasteritem_displayname"] = (
+                    f"{document_description_list[counter_1]}_clinical note chunk_{counter}"
+                )
+                nd["_id"] = id_list[counter_1]
+                nd["observation_guid"] = document_guid_list[counter_1]
+                nd["clientvisit_visitidcode"] = clientvisit_visitidcode_list[counter_1]
+                nd["_index"] = index_list[counter_1]
+                nd["source_file"] = ex["id"]
+                new_docs.append(nd)
         counter_1 += 1
     if new_docs:
         processed = pd.DataFrame(new_docs).assign(
