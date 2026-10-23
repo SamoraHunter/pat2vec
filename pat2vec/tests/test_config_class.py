@@ -115,13 +115,15 @@ class TestConfigClass(unittest.TestCase):
         self.assertEqual(config.date_list, [(2020, 1, 1), (2020, 1, 2)])
         self.assertEqual(config.n_pat_lines, 2)
         self.assertFalse(
-            hasattr(config, "patient_dict") and config.patient_dict is not None
+            hasattr(config, "patient_dict") and config.patient_dict is not None,
         )
 
     @patch("pat2vec.util.config_pat2vec.build_patient_dict")
     @patch("pat2vec.util.config_pat2vec.add_offset_column")
     def test_patient_dict_generation_for_individual_window(
-        self, mock_add_offset, mock_build_dict
+        self,
+        mock_add_offset,
+        mock_build_dict,
     ):
         """Test that patient_dict is generated when individual_patient_window is True."""
         mock_df = pd.DataFrame({"patient_id": ["P001"], "start_date": ["2020-01-01"]})
@@ -131,7 +133,7 @@ class TestConfigClass(unittest.TestCase):
         mock_df_with_offset["start_date_offset"] = pd.to_datetime(["2021-01-01"])
         mock_add_offset.return_value = mock_df_with_offset
         mock_build_dict.return_value = {
-            "P001": (datetime(2020, 1, 1), datetime(2021, 1, 1))
+            "P001": (datetime(2020, 1, 1), datetime(2021, 1, 1)),
         }
 
         with patch("builtins.print"):
@@ -149,7 +151,8 @@ class TestConfigClass(unittest.TestCase):
         self.assertTrue(mock_build_dict.called)
         self.assertIsNotNone(config.patient_dict)
         self.assertEqual(
-            config.patient_dict["P001"], (datetime(2020, 1, 1), datetime(2021, 1, 1))
+            config.patient_dict["P001"],
+            (datetime(2020, 1, 1), datetime(2021, 1, 1)),
         )
         self.assertIsNone(config.date_list)
         self.assertIsNone(config.n_pat_lines)
@@ -179,17 +182,20 @@ class TestConfigClass(unittest.TestCase):
         mock_instance.open_sftp.return_value = MagicMock()
 
         with patch("builtins.print"):
+            # Test credentials - only used for unit tests, not production
             config = config_class(
                 remote_dump=True,
                 hostname="remote.server",
                 username="test_user",
-                password="test_password_123",
+                password="test_password_123",  # Test only
                 testing=False,
             )
 
         mock_ssh_client.SSHClient.assert_called_once()
         mock_instance.connect.assert_called_once_with(
-            hostname="remote.server", username="test_user", password="test_password_123"
+            hostname="remote.server",
+            username="test_user",
+            password="test_password_123",
         )
         mock_instance.open_sftp.assert_called_once()
         self.assertIsNotNone(config.sftp_obj)
@@ -220,7 +226,7 @@ class TestConfigClass(unittest.TestCase):
                 remote_dump=True,
                 hostname=None,
                 username="test_user",
-                password="test_password_123",
+                password="test_password_123",  # Test only
                 testing=False,
             )
 
@@ -246,15 +252,18 @@ class TestConfigClass(unittest.TestCase):
 
     def test_invalid_main_options_multiple_errors(self):
         """Test validation reports multiple invalid keys."""
-        with self.assertRaisesRegex(
-            ValueError, "Invalid main_options key.*demo1, demo2"
+        with (
+            self.assertRaisesRegex(
+                ValueError,
+                "Invalid main_options key.*demo1, demo2",
+            ),
+            patch("builtins.print"),
         ):
-            with patch("builtins.print"):
-                config_class(
-                    proj_name="test",
-                    main_options={"demo1": True, "demo2": False},
-                    testing=True,
-                )
+            config_class(
+                proj_name="test",
+                main_options={"demo1": True, "demo2": False},
+                testing=True,
+            )
 
     def test_valid_main_options_accepted(self):
         """Test that valid main_options are accepted."""
