@@ -79,8 +79,15 @@ def _generic_merged_builder(
         for i in range(0, len(all_pat_list), chunk_size):
             chunk_pats = all_pat_list[i : i + chunk_size]
 
-            if config_obj.storage_backend == "database" and db_sources:
-                # KEY FIX: one query per (table, chunk) instead of per (table, patient)
+            # Always use file_retriever for documents when available to prevent duplicates
+            # from same document appearing in multiple tables. The db_sources path iterates over
+            # each table, causing the same document_guid to be written if it exists in multiple sources.
+            if (
+                config_obj.storage_backend == "database"
+                and db_sources
+                and not file_retriever
+            ):
+                # Key optimization: one query per (table, chunk) for single-table cases like bloods
                 for schema, table, source_name in db_sources:
                     df = get_df_from_db(
                         config_obj,
