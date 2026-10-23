@@ -90,6 +90,609 @@ class Pat2VecProject:
 
         return get_all_features_simple(self.db_path, self.proj_name)
 
+    def get_epr_docs(self) -> "pd.DataFrame":
+        """Load epr_documents table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with EPR document records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_epr = p2v.get_epr_docs()
+            >>> print(f"Loaded {len(df_epr)} EPR documents")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_epr_docs"'),
+                connection,
+            )
+
+    def get_mct_docs(self) -> "pd.DataFrame":
+        """Load raw_mct_docs table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with MCT document records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_mct = p2v.get_mct_docs()
+            >>> print(f"Loaded {len(df_mct)} MCT documents")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_mct_docs"'),
+                connection,
+            )
+
+    def get_textual_obs(self) -> "pd.DataFrame":
+        """Load raw_textual_obs table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with textual observation records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_text = p2v.get_textual_obs()
+            >>> print(f"Loaded {len(df_text)} textual observations")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_textual_obs"'),
+                connection,
+            )
+
+    def get_bloods(self) -> "pd.DataFrame":
+        """Load raw_bloods table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with blood observations records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_bloods = p2v.get_bloods()
+            >>> print(f"Loaded {len(df_bloods)} blood observations")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_bloods"'),
+                connection,
+            )
+
+    def get_drugs(self) -> "pd.DataFrame":
+        """Load raw_drugs table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with drug records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_drugs = p2v.get_drugs()
+            >>> print(f"Loaded {len(df_drugs)} drug records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_drugs"'),
+                connection,
+            )
+
+    def get_diagnostics(self) -> "pd.DataFrame":
+        """Load raw_diagnostics table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with diagnostic records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_diag = p2v.get_diagnostics()
+            >>> print(f"Loaded {len(df_diag)} diagnostic records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_diagnostics"'),
+                connection,
+            )
+
+    def get_news(self) -> "pd.DataFrame":
+        """Load raw_news table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with NEWS (National Early Warning Score) records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_news = p2v.get_news()
+            >>> print(f"Loaded {len(df_news)} NEWS records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_news"'),
+                connection,
+            )
+
+    def get_bmi(self) -> "pd.DataFrame":
+        """Load raw_bmi table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with BMI records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_bmi = p2v.get_bmi()
+            >>> print(f"Loaded {len(df_bmi)} BMI records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_bmi"'),
+                connection,
+            )
+
+    def get_height(self) -> "pd.DataFrame":
+        """Load raw_height table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with height records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_height = p2v.get_height()
+            >>> print(f"Loaded {len(df_height)} height records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_height"'),
+                connection,
+            )
+
+    def get_weight(self) -> "pd.DataFrame":
+        """Load raw_weight table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with weight records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_weight = p2v.get_weight()
+            >>> print(f"Loaded {len(df_weight)} weight records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_weight"'),
+                connection,
+            )
+
+    def get_demographics(self) -> "pd.DataFrame":
+        """Load raw_demographics table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with demographic records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_demo = p2v.get_demographics()
+            >>> print(f"Loaded {len(df_demo)} demographic records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_demographics"'),
+                connection,
+            )
+
+    def get_obs(self) -> "pd.DataFrame":
+        """Load raw_obs table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with observation records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_obs = p2v.get_obs()
+            >>> print(f"Loaded {len(df_obs)} observation records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_obs"'),
+                connection,
+            )
+
+    def get_smoking(self) -> "pd.DataFrame":
+        """Load raw_smoking table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with smoking status records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_smoking = p2v.get_smoking()
+            >>> print(f"Loaded {len(df_smoking)} smoking records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_smoking"'),
+                connection,
+            )
+
+    def get_vte_status(self) -> "pd.DataFrame":
+        """Load raw_vte table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with VTE status records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_vte = p2v.get_vte_status()
+            >>> print(f"Loaded {len(df_vte)} VTE status records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_vte"'),
+                connection,
+            )
+
+    def get_hosp_site(self) -> "pd.DataFrame":
+        """Load raw_hospsite table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with hospital site records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_hosp = p2v.get_hosp_site()
+            >>> print(f"Loaded {len(df_hosp)} hospital site records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_hospsite"'),
+                connection,
+            )
+
+    def get_core_resus(self) -> "pd.DataFrame":
+        """Load raw_resus table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with core resuscitation records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_resus = p2v.get_core_resus()
+            >>> print(f"Loaded {len(df_resus)} core resuscitation records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_resus"'),
+                connection,
+            )
+
+    def get_covid(self) -> "pd.DataFrame":
+        """Load raw_covid table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with COVID records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_covid = p2v.get_covid()
+            >>> print(f"Loaded {len(df_covid)} COVID records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_covid"'),
+                connection,
+            )
+
+    def get_reports(self) -> "pd.DataFrame":
+        """Load raw_reports table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with report records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_reports = p2v.get_reports()
+            >>> print(f"Loaded {len(df_reports)} report records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_reports"'),
+                connection,
+            )
+
+    def get_appointments(self) -> "pd.DataFrame":
+        """Load raw_appointments table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with appointment records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_appts = p2v.get_appointments()
+            >>> print(f"Loaded {len(df_appts)} appointment records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_appointments"'),
+                connection,
+            )
+
+    def get_ascribe_translog(self) -> "pd.DataFrame":
+        """Load raw_ascribe_translog table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with ascribe translog records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_translog = p2v.get_ascribe_translog()
+            >>> print(f"Loaded {len(df_translog)} ascribe translog records")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "raw_data_raw_ascribe_translog"'),
+                connection,
+            )
+
+    def get_epr_annotations(self) -> "pd.DataFrame":
+        """Load annotations_ann_epr_docs table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with EPR annotation records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_ann = p2v.get_epr_annotations()
+            >>> print(f"Loaded {len(df_ann)} EPR annotations")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "annotations_ann_epr_docs"'),
+                connection,
+            )
+
+    def get_mct_annotations(self) -> "pd.DataFrame":
+        """Load annotations_ann_mct_docs table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with MCT annotation records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_ann = p2v.get_mct_annotations()
+            >>> print(f"Loaded {len(df_ann)} MCT annotations")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "annotations_ann_mct_docs"'),
+                connection,
+            )
+
+    def get_textual_obs_annotations(self) -> "pd.DataFrame":
+        """Load annotations_ann_textual_obs table into a DataFrame.
+
+        Returns:
+            pandas DataFrame with textual observation annotation records
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> df_ann = p2v.get_textual_obs_annotations()
+            >>> print(f"Loaded {len(df_ann)} textual observation annotations")
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            return pd.read_sql(
+                text('SELECT * FROM "annotations_ann_textual_obs"'),
+                connection,
+            )
+
+    def list_tables(self) -> list[str]:
+        """List all tables in the database.
+
+        Returns:
+            List of table names
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> tables = p2v.list_tables()
+            >>> print(tables)
+
+        """
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        config_obj = get_config_for_db(self.db_path, self.proj_name)
+
+        with config_obj.db_engine.connect() as connection:
+            result = pd.read_sql(
+                text(
+                    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;",
+                ),
+                connection,
+            )
+            return result["name"].tolist()
+
     def build_documents(self, overwrite: bool = False, chunk_size: int = 1) -> str:
         """Build merged document dataframe.
 
