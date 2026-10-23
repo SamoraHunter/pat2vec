@@ -1,4 +1,6 @@
 import logging
+import os
+import tempfile
 import unittest
 from datetime import datetime
 from unittest.mock import MagicMock, patch
@@ -84,8 +86,7 @@ class TestPatMakerFullFlow(unittest.TestCase):
     @patch("pat2vec.main_pat2vec.get_cat")
     @patch("pat2vec.main_pat2vec.main_batch")
     def test_pat_maker_db_flow(self, mock_main_batch, mock_get_cat, mock_init_cogstack):
-        """
-        Test full flow of pat_maker:
+        """Test full flow of pat_maker:
         1. Fetch data (mocked/dummy)
         2. Save raw data to DB
         3. Process vectors
@@ -102,7 +103,7 @@ class TestPatMakerFullFlow(unittest.TestCase):
 
         # Ensure main_batch returns a real DataFrame so to_sql actually runs
         mock_features_df = pd.DataFrame(
-            {"client_idcode": ["P_TEST_001"], "age": [25], "dummy_feature": [1.0]}
+            {"client_idcode": ["P_TEST_001"], "age": [25], "dummy_feature": [1.0]},
         )
         mock_main_batch.return_value = mock_features_df
 
@@ -138,14 +139,16 @@ class TestPatMakerFullFlow(unittest.TestCase):
                     try:
                         result = connection.execute(
                             text(
-                                f'SELECT count(*) FROM "{table_raw}" WHERE "client_idcode" = :pid'
+                                f'SELECT count(*) FROM "{table_raw}" WHERE "client_idcode" = :pid',
                             ),
                             {"pid": test_patient_id},
                         ).scalar()
                         # Most dummy generators return data; verify > 0 for key tables
                         if result != 0:
                             self.assertGreater(
-                                result, 0, f"Should have saved data to {table_raw}"
+                                result,
+                                0,
+                                f"Should have saved data to {table_raw}",
                             )
                     except Exception as e:
                         self.fail(f"Failed to query {table_raw}: {e}")
@@ -157,7 +160,7 @@ class TestPatMakerFullFlow(unittest.TestCase):
             if inspector.has_table(table_features):
                 result = connection.execute(
                     text(
-                        f'SELECT count(*) FROM "{table_features}" WHERE "client_idcode" = :pid'
+                        f'SELECT count(*) FROM "{table_features}" WHERE "client_idcode" = :pid',
                     ),
                     {"pid": test_patient_id},
                 ).scalar()
@@ -178,7 +181,8 @@ class TestPatMakerFullFlow(unittest.TestCase):
                 )
                 # Check for bloods features (column name depends on dummy data, but usually present)
                 self.assertTrue(
-                    "dummy_feature" in feature_df.columns, "Mocked feature missing"
+                    "dummy_feature" in feature_df.columns,
+                    "Mocked feature missing",
                 )
 
             else:
@@ -195,8 +199,7 @@ class TestPatMakerFullFlow(unittest.TestCase):
 
 
 class TestBatchRetrievalDB(unittest.TestCase):
-    """
-    Test suite to exhaustively verify:
+    """Test suite to exhaustively verify:
     1. Data is extracted from 'Elasticsearch' (mocked) and stored in DB.
     2. Data is correctly retrieved from DB (cached) on subsequent calls.
     """
@@ -232,13 +235,16 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "basicobs_entered": ["2020-01-01", "2020-01-01"],
                 "clientvisit_serviceguid": ["S1", "S2"],
                 "updatetime": ["2020-01-01", "2020-01-01"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         # 1. First call: Should fetch from searcher and save to DB
         df1 = get_merged_pat_batch_bloods(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
 
         self.assertFalse(df1.empty)
@@ -248,14 +254,17 @@ class TestBatchRetrievalDB(unittest.TestCase):
         # Check DB
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_bloods"')
+                text('SELECT count(*) FROM "raw_data_raw_bloods"'),
             ).scalar()
             self.assertEqual(count, 2)
 
         # 2. Second call: Should load from DB, NOT searcher
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_bloods(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
 
         self.assertFalse(df2.empty)
@@ -276,13 +285,16 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "basicobs_guid": ["G1", "G2"],
                 "basicobs_value_analysed": ["V1", "V2"],
                 "basicobs_itemname_analysed": ["Report", "Report"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         # 1. Fetch
         df1 = get_merged_pat_batch_reports(
-            self.pat_list, "Report", self.config, mock_searcher
+            self.pat_list,
+            "Report",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df1), 2)
         mock_searcher.assert_called_once()
@@ -290,14 +302,17 @@ class TestBatchRetrievalDB(unittest.TestCase):
         # Check DB
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_reports"')
+                text('SELECT count(*) FROM "raw_data_raw_reports"'),
             ).scalar()
             self.assertEqual(count, 2)
 
         # 2. Cache hit
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_reports(
-            self.pat_list, "Report", self.config, mock_searcher
+            self.pat_list,
+            "Report",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df2), 2)
         mock_searcher.assert_not_called()
@@ -311,25 +326,31 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "body_analysed": ["Body"],
                 "updatetime": ["2020-01-01"],
                 "clientvisit_visitidcode": ["V1"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         df1 = get_merged_pat_batch_epr_docs(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df1), 1)
         mock_searcher.assert_called_once()
 
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_epr_docs"')
+                text('SELECT count(*) FROM "raw_data_raw_epr_docs"'),
             ).scalar()
             self.assertEqual(count, 1)
 
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_epr_docs(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df2), 1)
         mock_searcher.assert_not_called()
@@ -341,7 +362,7 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "order_guid": ["O1"],
                 "order_name": ["DrugA"],
                 "order_createdwhen": ["2020-01-01"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
@@ -351,7 +372,7 @@ class TestBatchRetrievalDB(unittest.TestCase):
 
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_drugs"')
+                text('SELECT count(*) FROM "raw_data_raw_drugs"'),
             ).scalar()
             self.assertEqual(count, 1)
 
@@ -367,25 +388,29 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "order_guid": ["O2"],
                 "order_name": ["TestA"],
                 "order_createdwhen": ["2020-01-01"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         df1 = get_merged_pat_batch_diagnostics(
-            self.pat_list, self.config, mock_searcher
+            self.pat_list,
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df1), 1)
         mock_searcher.assert_called_once()
 
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_diagnostics"')
+                text('SELECT count(*) FROM "raw_data_raw_diagnostics"'),
             ).scalar()
             self.assertEqual(count, 1)
 
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_diagnostics(
-            self.pat_list, self.config, mock_searcher
+            self.pat_list,
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df2), 1)
         mock_searcher.assert_not_called()
@@ -398,25 +423,31 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "observation_valuetext_analysed": ["MCT Note"],
                 "observationdocument_recordeddtm": ["2020-01-01"],
                 "obscatalogmasteritem_displayname": ["AoMRC_ClinicalSummary_FT"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         df1 = get_merged_pat_batch_mct_docs(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df1), 1)
         mock_searcher.assert_called_once()
 
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_mct_docs"')
+                text('SELECT count(*) FROM "raw_data_raw_mct_docs"'),
             ).scalar()
             self.assertEqual(count, 1)
 
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_mct_docs(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df2), 1)
         mock_searcher.assert_not_called()
@@ -429,25 +460,31 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "textualObs": ["Observation text"],
                 "updatetime": ["2020-01-01"],
                 "basicobs_itemname_analysed": ["Item"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         df1 = get_merged_pat_batch_textual_obs_docs(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df1), 1)
         mock_searcher.assert_called_once()
 
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_textual_obs"')
+                text('SELECT count(*) FROM "raw_data_raw_textual_obs"'),
             ).scalar()
             self.assertEqual(count, 1)
 
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_textual_obs_docs(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df2), 1)
         mock_searcher.assert_not_called()
@@ -459,25 +496,31 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "client_firstname": ["John"],
                 "client_lastname": ["Doe"],
                 "updatetime": ["2020-01-01"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         df1 = get_merged_pat_batch_demo(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df1), 1)
         mock_searcher.assert_called_once()
 
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_demographics"')
+                text('SELECT count(*) FROM "raw_data_raw_demographics"'),
             ).scalar()
             self.assertEqual(count, 1)
 
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_demo(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df2), 1)
         mock_searcher.assert_not_called()
@@ -489,25 +532,31 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "observation_guid": ["B1"],
                 "obscatalogmasteritem_displayname": ["OBS BMI"],
                 "observationdocument_recordeddtm": ["2020-01-01"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         df1 = get_merged_pat_batch_bmi(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df1), 1)
         mock_searcher.assert_called_once()
 
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_bmi"')
+                text('SELECT count(*) FROM "raw_data_raw_bmi"'),
             ).scalar()
             self.assertEqual(count, 1)
 
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_bmi(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df2), 1)
         mock_searcher.assert_not_called()
@@ -519,25 +568,31 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "observation_guid": ["N1"],
                 "obscatalogmasteritem_displayname": ["NEWS"],
                 "observationdocument_recordeddtm": ["2020-01-01"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         df1 = get_merged_pat_batch_news(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df1), 1)
         mock_searcher.assert_called_once()
 
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_news"')
+                text('SELECT count(*) FROM "raw_data_raw_news"'),
             ).scalar()
             self.assertEqual(count, 1)
 
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_news(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df2), 1)
         mock_searcher.assert_not_called()
@@ -552,12 +607,15 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "observation_guid": ["S1"],
                 "obscatalogmasteritem_displayname": ["Smoking"],
                 "observationdocument_recordeddtm": ["2020-01-01"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         df1 = get_merged_pat_batch_obs(
-            self.pat_list, search_term, self.config, mock_searcher
+            self.pat_list,
+            search_term,
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df1), 1)
         mock_searcher.assert_called_once()
@@ -566,13 +624,16 @@ class TestBatchRetrievalDB(unittest.TestCase):
             # Note: generic obs tables include the search term in table name
             # The get_merged_pat_batch_obs sanitizes the term
             count = conn.execute(
-                text(f'SELECT count(*) FROM "raw_data_raw_obs_{safe_term}"')
+                text(f'SELECT count(*) FROM "raw_data_raw_obs_{safe_term}"'),
             ).scalar()
             self.assertEqual(count, 1)
 
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_obs(
-            self.pat_list, search_term, self.config, mock_searcher
+            self.pat_list,
+            search_term,
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df2), 1)
         mock_searcher.assert_not_called()
@@ -583,7 +644,10 @@ class TestBatchRetrievalDB(unittest.TestCase):
 
         # Should return empty DataFrame gracefully
         df = get_merged_pat_batch_bloods(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertTrue(df.empty)
 
@@ -594,35 +658,39 @@ class TestBatchRetrievalDB(unittest.TestCase):
                 "HospitalID": ["P1"],  # Required for DB filtering logic in appointments
                 "AppointmentDateTime": ["2020-01-01"],
                 "ClinicCode": ["C1"],
-            }
+            },
         )
         mock_searcher = MagicMock(return_value=mock_df)
 
         # The function arguments for appointments batch are list, search_term, config, searcher
         df1 = get_merged_pat_batch_appointments(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df1), 1)
         mock_searcher.assert_called_once()
 
         with self.engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count(*) FROM "raw_data_raw_appointments"')
+                text('SELECT count(*) FROM "raw_data_raw_appointments"'),
             ).scalar()
             self.assertEqual(count, 1)
 
         mock_searcher.reset_mock()
         df2 = get_merged_pat_batch_appointments(
-            self.pat_list, "term", self.config, mock_searcher
+            self.pat_list,
+            "term",
+            self.config,
+            mock_searcher,
         )
         self.assertEqual(len(df2), 1)
         mock_searcher.assert_not_called()
 
 
 class TestPatMakerLogic(unittest.TestCase):
-    """
-    Tests specific logic paths in pat_maker: isolation, skipping, and idempotency.
-    """
+    """Tests specific logic paths in pat_maker: isolation, skipping, and idempotency."""
 
     def setUp(self):
         logging.getLogger().setLevel(logging.CRITICAL)
@@ -645,8 +713,7 @@ class TestPatMakerLogic(unittest.TestCase):
     @patch("pat2vec.main_pat2vec.get_cat")
     @patch("pat2vec.main_pat2vec.main_batch")
     def test_all_sources_isolation(self, mock_main_batch, mock_get_cat, mock_init_cs):
-        """
-        Exhaustively test that enabling each individual data source results in
+        """Exhaustively test that enabling each individual data source results in
         the correct database table being populated, and that disabling it prevents creation.
         """
         # Map option name to expected SQLite table name (schema 'raw_data' becomes prefix)
@@ -706,10 +773,12 @@ class TestPatMakerLogic(unittest.TestCase):
 
                 with self.engine.connect() as conn:
                     count = conn.execute(
-                        text(f'SELECT count(*) FROM "{table_name}"')
+                        text(f'SELECT count(*) FROM "{table_name}"'),
                     ).scalar()
                 self.assertGreater(
-                    count, 0, f"Table '{table_name}' should contain data."
+                    count,
+                    0,
+                    f"Table '{table_name}' should contain data.",
                 )
 
                 # 5. Verify NO other source tables were created
@@ -741,11 +810,11 @@ class TestPatMakerLogic(unittest.TestCase):
     def test_idempotency(self, mock_main_batch, mock_get_cat, mock_init_cs):
         """Test that running pat_maker twice for the same patient doesn't duplicate raw data."""
         # Use demographics as the test case
-        self.config.main_options = {k: False for k in self.config.main_options}
+        self.config.main_options = dict.fromkeys(self.config.main_options, False)
         self.config.main_options["demo"] = True
 
         mock_main_batch.return_value = pd.DataFrame(
-            {"client_idcode": ["P_REPEAT"], "f1": [1]}
+            {"client_idcode": ["P_REPEAT"], "f1": [1]},
         )
         mock_get_cat.return_value = MagicMock()
 
@@ -758,8 +827,8 @@ class TestPatMakerLogic(unittest.TestCase):
         with self.engine.connect() as conn:
             count_1 = conn.execute(
                 text(
-                    'SELECT count(*) FROM "raw_data_raw_demographics" WHERE "client_idcode" = \'P_REPEAT\''
-                )
+                    'SELECT count(*) FROM "raw_data_raw_demographics" WHERE "client_idcode" = \'P_REPEAT\'',
+                ),
             ).scalar()
 
         self.assertGreater(count_1, 0, "First run should populate data")
@@ -775,8 +844,8 @@ class TestPatMakerLogic(unittest.TestCase):
         with self.engine.connect() as conn:
             count_2 = conn.execute(
                 text(
-                    'SELECT count(*) FROM "raw_data_raw_demographics" WHERE "client_idcode" = \'P_REPEAT\''
-                )
+                    'SELECT count(*) FROM "raw_data_raw_demographics" WHERE "client_idcode" = \'P_REPEAT\'',
+                ),
             ).scalar()
 
         # The dummy data generator likely generates the same number of rows.
@@ -801,3 +870,78 @@ class TestPatMakerLogic(unittest.TestCase):
             pat2vec_obj = main(cogstack=True, config_obj=self.config)
             batches = pat2vec_obj._get_patient_data_batches("P1")
             self.assertTrue(batches["batch_epr_docs_annotations"].empty)
+
+    def test_epic_annotation_dont_duplicate(self):
+        """Test that epic annotation fetchers don't cause duplicate raw data."""
+        from datetime import datetime
+
+        test_dir = tempfile.mkdtemp()
+        db_path = os.path.join(test_dir, "epic_annot_test.sqlite")
+        db_connection_string = f"sqlite:///{db_path}"
+
+        config = config_class(
+            storage_backend="database",
+            db_connection_string=db_connection_string,
+            testing=True,
+            dummy_medcat_model=True,
+            verbosity=0,
+            proj_name="epic_annotation_duplicate_test",
+            root_path=test_dir,
+            global_start_year=2023,
+            global_start_month=1,
+            global_start_day=1,
+            global_end_year=2024,
+            global_end_month=1,
+            global_end_day=1,
+            all_patient_list=["P_EPIC_ANNOT"],
+            batch_mode=True,
+            calculate_vectors=False,
+            start_date=datetime(2023, 6, 15),
+            days=1,
+            lookback=False,
+            main_options={
+                "epic_clinical_notes_annotations": True,
+                "epic_medical_history_annotations": True,
+            },
+        )
+
+        with patch("pat2vec.main_pat2vec.initialize_cogstack_client"):
+            pat2vec_obj = main(cogstack=True, config_obj=config)
+            pat2vec_obj.pat_maker(0)
+
+            # Get row counts after first run
+            with config.db_engine.connect() as connection:
+                epr_count_1 = connection.execute(
+                    text('SELECT count(*) FROM "raw_data_raw_epic_clinical_notes"'),
+                ).scalar()
+                mct_count_1 = connection.execute(
+                    text('SELECT count(*) FROM "raw_data_raw_epic_medical_history"'),
+                ).scalar()
+
+        # Second run - should not duplicate
+        with patch("pat2vec.main_pat2vec.initialize_cogstack_client"):
+            pat2vec_obj2 = main(cogstack=True, config_obj=config)
+            pat2vec_obj2.pat_maker(0)
+
+            # Get row counts after second run
+            with config.db_engine.connect() as connection:
+                epr_count_2 = connection.execute(
+                    text('SELECT count(*) FROM "raw_data_raw_epic_clinical_notes"'),
+                ).scalar()
+                mct_count_2 = connection.execute(
+                    text('SELECT count(*) FROM "raw_data_raw_epic_medical_history"'),
+                ).scalar()
+
+        # Check no duplication
+        self.assertEqual(
+            epr_count_1,
+            epr_count_2,
+            f"EPR clinical notes duplicated: {epr_count_1} -> {epr_count_2}",
+        )
+        self.assertEqual(
+            mct_count_1,
+            mct_count_2,
+            f"Medical history duplicated: {mct_count_1} -> {mct_count_2}",
+        )
+
+        config.db_engine.dispose()
