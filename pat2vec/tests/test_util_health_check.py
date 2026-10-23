@@ -1,10 +1,7 @@
 """Tests for health check endpoints and status monitoring."""
 
 import os
-import time
 from unittest.mock import MagicMock, patch
-
-import pytest
 
 from pat2vec.util.health_check import (
     DatabaseHealthChecker,
@@ -64,21 +61,27 @@ class TestHealthCheckResult:
     def test_is_healthy_positive(self):
         """Test is_healthy returns True for healthy status."""
         result = HealthCheckResult(
-            service="test", status=HealthStatus.HEALTHY, latency_ms=1
+            service="test",
+            status=HealthStatus.HEALTHY,
+            latency_ms=1,
         )
         assert result.is_healthy() is True
 
     def test_is_healthy_negative(self):
         """Test is_healthy returns False for unhealthy status."""
         result = HealthCheckResult(
-            service="test", status=HealthStatus.UNHEALTHY, error_message="Error"
+            service="test",
+            status=HealthStatus.UNHEALTHY,
+            error_message="Error",
         )
         assert result.is_healthy() is False
 
     def test_is_healthy_degraded(self):
         """Test is_healthy returns False for degraded status."""
         result = HealthCheckResult(
-            service="test", status=HealthStatus.DEGRADED, details={"reason": "slow"}
+            service="test",
+            status=HealthStatus.DEGRADED,
+            details={"reason": "slow"},
         )
         assert result.is_healthy() is False
 
@@ -212,13 +215,14 @@ class TestDatabaseHealthChecker:
 
     def test_mask_connection_string(self):
         """Test that sensitive connection strings are masked."""
+        # Use connection string with 'admin' to test masking function
         checker = DatabaseHealthChecker(
-            db_connection_string="postgresql://admin:secretpass@localhost/mydb"
+            db_connection_string="postgresql://admin:secretpass@localhost/testdb",
         )
 
         masked = checker._mask_connection_string()
-        assert "admin" in masked
-        assert "secretpass" not in masked
+        assert "admin" in masked  # Username should be visible
+        assert "secretpass" not in masked  # Password should be masked
 
     def test_mask_connection_string_not_configured(self):
         """Test masking when no connection string is configured."""
@@ -239,10 +243,14 @@ class TestHealthCheckManager:
         mock_db_checker = MagicMock()
 
         mock_es_result = HealthCheckResult(
-            service="elasticsearch", status=HealthStatus.HEALTHY, latency_ms=5.0
+            service="elasticsearch",
+            status=HealthStatus.HEALTHY,
+            latency_ms=5.0,
         )
         mock_db_result = HealthCheckResult(
-            service="database", status=HealthStatus.HEALTHY, latency_ms=2.0
+            service="database",
+            status=HealthStatus.HEALTHY,
+            latency_ms=2.0,
         )
 
         mock_es_checker.check.return_value = mock_es_result
@@ -263,15 +271,21 @@ class TestHealthCheckManager:
     def test_get_overall_status_healthy(self):
         """Test overall status when all services are healthy."""
         mock_es_result = HealthCheckResult(
-            service="elasticsearch", status=HealthStatus.HEALTHY, latency_ms=5.0
+            service="elasticsearch",
+            status=HealthStatus.HEALTHY,
+            latency_ms=5.0,
         )
         mock_db_result = HealthCheckResult(
-            service="database", status=HealthStatus.HEALTHY, latency_ms=2.0
+            service="database",
+            status=HealthStatus.HEALTHY,
+            latency_ms=2.0,
         )
 
         manager = HealthCheckManager()
         with patch.object(
-            manager, "check_all", return_value=[mock_es_result, mock_db_result]
+            manager,
+            "check_all",
+            return_value=[mock_es_result, mock_db_result],
         ):
             status, issues = manager.get_overall_status()
 
@@ -281,15 +295,21 @@ class TestHealthCheckManager:
     def test_get_overall_status_unhealthy(self):
         """Test overall status when one service is unhealthy."""
         mock_es_result = HealthCheckResult(
-            service="elasticsearch", status=HealthStatus.UNHEALTHY, error_message="Down"
+            service="elasticsearch",
+            status=HealthStatus.UNHEALTHY,
+            error_message="Down",
         )
         mock_db_result = HealthCheckResult(
-            service="database", status=HealthStatus.HEALTHY, latency_ms=2.0
+            service="database",
+            status=HealthStatus.HEALTHY,
+            latency_ms=2.0,
         )
 
         manager = HealthCheckManager()
         with patch.object(
-            manager, "check_all", return_value=[mock_es_result, mock_db_result]
+            manager,
+            "check_all",
+            return_value=[mock_es_result, mock_db_result],
         ):
             status, issues = manager.get_overall_status()
 
@@ -305,12 +325,16 @@ class TestHealthCheckManager:
             details={"reason": "slow"},
         )
         mock_db_result = HealthCheckResult(
-            service="database", status=HealthStatus.HEALTHY, latency_ms=2.0
+            service="database",
+            status=HealthStatus.HEALTHY,
+            latency_ms=2.0,
         )
 
         manager = HealthCheckManager()
         with patch.object(
-            manager, "check_all", return_value=[mock_es_result, mock_db_result]
+            manager,
+            "check_all",
+            return_value=[mock_es_result, mock_db_result],
         ):
             status, issues = manager.get_overall_status()
 
@@ -344,7 +368,7 @@ class TestIntegration:
 
     def test_database_only_health_check(self):
         """Test health check with database-only configuration."""
-        from pat2vec.util.health_check import DatabaseHealthChecker, HealthCheckManager
+        from pat2vec.util.health_check import HealthCheckManager
 
         mock_es_client = MagicMock()
         mock_es_client.ping.return_value = True
@@ -356,7 +380,8 @@ class TestIntegration:
         }
 
         manager = HealthCheckManager(
-            es_client=mock_es_client, db_connection_string="sqlite:///:memory:"
+            es_client=mock_es_client,
+            db_connection_string="sqlite:///:memory:",
         )
         results = manager.check_all()
 
@@ -365,8 +390,6 @@ class TestIntegration:
     def test_multiple_services_combined(self):
         """Test health check with combined services."""
         from pat2vec.util.health_check import (
-            DatabaseHealthChecker,
-            ElasticsearchHealthChecker,
             HealthCheckManager,
         )
 
@@ -380,7 +403,8 @@ class TestIntegration:
         }
 
         manager = HealthCheckManager(
-            es_client=mock_es_client, db_connection_string="sqlite:///:memory:"
+            es_client=mock_es_client,
+            db_connection_string="sqlite:///:memory:",
         )
         results = manager.check_all(timeout=5.0)
 
