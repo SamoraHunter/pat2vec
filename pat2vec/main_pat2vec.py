@@ -1833,6 +1833,31 @@ class main:
             # Simplifying: if empty and not enabled → skip, otherwise save
             if batches[batch_key].empty and not is_enabled:
                 continue  # Skip disabled sources with empty data
+
+            # Batch types that already save inline in their fetch functions should be skipped here to avoid duplicates
+            batch_types_with_inline_save = {
+                "batch_epr",
+                "batch_mct",
+                "batch_textual_obs_docs",
+                "batch_bloods",
+                "batch_drugs",
+                "batch_diagnostics",
+                "batch_news",
+                "batch_bmi",
+                "batch_height",
+                "batch_weight",
+                "batch_demo",
+                "batch_appointments",
+                "batch_ascribe_translog",
+                "batch_epic_clinical_notes_annotations",
+                "batch_epic_clinical_notes_appointments_annotations",
+                "batch_epic_imaging_reports_annotations",
+                "batch_epic_medical_history_annotations",
+                "batch_epic_orders_annotations",
+            }
+            if batch_key in batch_types_with_inline_save:
+                continue  # Already saved inline by get_pat_batch_*_docs
+
             save_raw_patient_batch(
                 batches[batch_key],
                 patient_id,

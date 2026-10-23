@@ -749,6 +749,7 @@ def retrieve_pat_annots_mct_epr(
     columns_epic_orders: list[str] | None = None,
     columns_epic_clinical_notes: list[str] | None = None,
     columns_epic_clinical_notes_appointments: list[str] | None = None,
+    columns_epic_lab_results: list[str] | None = None,
     merge_columns: bool = True,
 ) -> pd.DataFrame:
     """Retrieves and merges annotation data for a single patient from multiple sources (files or database).
@@ -772,6 +773,7 @@ def retrieve_pat_annots_mct_epr(
         columns_epic_medical_history: A list of columns to load from the Epic medical history annotations CSV.
         columns_epic_clinical_notes: A list of columns to load from the Epic clinical notes annotations CSV.
         columns_epic_clinical_notes_appointments: A list of columns to load from the Epic clinical notes appointments annotations CSV.
+        columns_epic_lab_results: A list of columns to load from the Epic lab results annotations CSV.
         merge_columns (bool, optional): If True, attempts to merge corresponding
             columns (e.g., timestamps, content) from the different sources into a unified set of
             columns. Defaults to True.
@@ -811,6 +813,10 @@ def retrieve_pat_annots_mct_epr(
                 "epic_orders",
                 columns_epic_orders or columns_epr,
             ),
+            "ann_epic_lab_results": (
+                "epic_lab_results",
+                (columns_epic_lab_results or columns_epr),
+            ),
         }
         for table, (source_name, cols) in source_map.items():
             df = get_df_from_db(
@@ -833,6 +839,7 @@ def retrieve_pat_annots_mct_epr(
                     "epic_imaging_reports": config_obj.pre_epic_imaging_reports_annotation_batch_path,
                     "epic_medical_history": config_obj.pre_epic_medical_history_annotation_batch_path,
                     "epic_orders": config_obj.pre_epic_orders_annotation_batch_path,
+                    "epic_lab_results": config_obj.pre_epic_lab_results_annotation_batch_path,
                     "report": config_obj.pre_document_annotation_batch_path_reports,
                 }
 
@@ -846,6 +853,7 @@ def retrieve_pat_annots_mct_epr(
                     "ann_epic_imaging_reports": "epic_imaging_reports",
                     "ann_epic_medical_history": "epic_medical_history",
                     "ann_epic_orders": "epic_orders",
+                    "ann_epic_lab_results": "epic_lab_results",
                     "ann_reports": "report",
                 }
 
@@ -893,6 +901,10 @@ def retrieve_pat_annots_mct_epr(
             "epic_orders": (
                 config_obj.pre_epic_orders_annotation_batch_path,
                 columns_epic_orders or columns_epr,
+            ),
+            "epic_lab_results": (
+                config_obj.pre_epic_lab_results_annotation_batch_path,
+                (columns_epic_lab_results or columns_epr),
             ),
             "report": (
                 config_obj.pre_document_annotation_batch_path_reports,

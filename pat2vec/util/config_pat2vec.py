@@ -438,6 +438,9 @@ class config_class:
         self.pre_epic_orders_annotation_batch_path = (
             f"current_pat_epic_orders_annotations_batches{self.suffix}/"
         )
+        self.pre_epic_lab_results_annotation_batch_path = (
+            f"current_pat_epic_lab_results_annotations_batches{self.suffix}/"
+        )
 
         #: Path to the document batches directory.
         self.pre_document_batch_path = f"current_pat_document_batches{self.suffix}/"
@@ -812,6 +815,10 @@ class config_class:
             self.pre_epic_orders_annotation_batch_path = os.path.join(
                 self.root_path,
                 f"current_pat_epic_orders_annotations_batches{self.suffix}/",
+            )
+            self.pre_epic_lab_results_annotation_batch_path = os.path.join(
+                self.root_path,
+                f"current_pat_epic_lab_results_annotations_batches{self.suffix}/",
             )
             self.pre_epic_medical_history_annotation_batch_path = os.path.join(
                 self.root_path,
