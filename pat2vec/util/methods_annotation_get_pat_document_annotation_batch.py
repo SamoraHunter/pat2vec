@@ -17,7 +17,7 @@ from pat2vec.util.methods_annotation_multi_annots_to_df import multi_annots_to_d
 
 
 def get_pat_document_annotation_batch_epic_orders(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     cat: Any,
     config_obj: Any,
@@ -32,7 +32,7 @@ def get_pat_document_annotation_batch_epic_orders(
 
     Args:
     ----
-        current_pat_client_idcode: The client ID for the current patient.
+        current_pat_client_id_code: The client ID for the current patient.
         pat_batch: A DataFrame containing the batch of Epic orders documents.
         cat: The loaded MedCAT `CAT` object for entity recognition.
         config_obj: The configuration object containing settings and paths.
@@ -77,7 +77,7 @@ def get_pat_document_annotation_batch_epic_orders(
 
     # get the annotations for the pat documents
     multi_annots = annot_pat_batch_docs(
-        current_pat_client_idcode=current_pat_client_idcode,
+        current_pat_client_id_code=current_pat_client_id_code,
         pat_batch=pat_batch,
         cat=cat,
         config_obj=config_obj,
@@ -88,7 +88,7 @@ def get_pat_document_annotation_batch_epic_orders(
     # create the file in its dir
     testing = getattr(config_obj, "testing", False)
     return multi_annots_to_df_epic_orders(
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         pat_batch,
         multi_annots,
         config_obj=config_obj,
@@ -103,7 +103,7 @@ def get_pat_document_annotation_batch_epic_orders(
 
 
 def get_pat_document_annotation_batch(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     cat: Any,
     config_obj: Any,
@@ -117,7 +117,7 @@ def get_pat_document_annotation_batch(
 
     Args:
     ----
-        current_pat_client_idcode: The client ID for the current patient.
+        current_pat_client_id_code: The client ID for the current patient.
         pat_batch: A DataFrame containing the batch of documents for the patient.
         cat: The loaded MedCAT `CAT` object for entity recognition.
         config_obj: The configuration object containing settings and paths.
@@ -231,7 +231,7 @@ def get_pat_document_annotation_batch(
         multi_annots_to_df_func = multi_annots_to_df_epic_medical_history
 
     multi_annots = annot_pat_batch_docs(
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         pat_batch,
         cat=cat,
         config_obj=config_obj,
@@ -240,7 +240,7 @@ def get_pat_document_annotation_batch(
     )
     # create the file in its dir
     return multi_annots_to_df_func(
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         pat_batch,
         multi_annots,
         config_obj=config_obj,
@@ -254,7 +254,7 @@ def get_pat_document_annotation_batch(
 
 
 def get_pat_document_annotation_batch_epic_imaging_reports(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     cat: Any,
     config_obj: Any,
@@ -297,7 +297,7 @@ def get_pat_document_annotation_batch_epic_imaging_reports(
 
     # get the annotations for the pat documents
     multi_annots = annot_pat_batch_docs(
-        current_pat_client_idcode=current_pat_client_idcode,
+        current_pat_client_id_code=current_pat_client_id_code,
         pat_batch=pat_batch,
         cat=cat,
         config_obj=config_obj,
@@ -308,7 +308,7 @@ def get_pat_document_annotation_batch_epic_imaging_reports(
     # create the file in its dir
     testing = getattr(config_obj, "testing", False)
     return multi_annots_to_df_epic_imaging_reports(
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         pat_batch,
         multi_annots,
         config_obj=config_obj,
@@ -323,7 +323,7 @@ def get_pat_document_annotation_batch_epic_imaging_reports(
 
 
 def get_pat_document_annotation_batch_epic_clinical_notes(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     cat: Any,
     config_obj: Any,
@@ -333,7 +333,7 @@ def get_pat_document_annotation_batch_epic_clinical_notes(
 
     Args:
     ----
-        current_pat_client_idcode: The client ID for the current patient.
+        current_pat_client_id_code: The client ID for the current patient.
         pat_batch: A DataFrame containing the batch of Epic clinical notes.
         cat: The loaded MedCAT `CAT` object.
         config_obj: The configuration object.
@@ -378,7 +378,7 @@ def get_pat_document_annotation_batch_epic_clinical_notes(
 
     # get the annotations for the pat documents
     multi_annots = annot_pat_batch_docs(
-        current_pat_client_idcode=current_pat_client_idcode,
+        current_pat_client_id_code=current_pat_client_id_code,
         pat_batch=pat_batch,
         cat=cat,
         config_obj=config_obj,
@@ -389,7 +389,7 @@ def get_pat_document_annotation_batch_epic_clinical_notes(
     # create the file in its dir
     testing = getattr(config_obj, "testing", False)
     return multi_annots_to_df_epic_clinical_notes(
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         pat_batch,
         multi_annots,
         config_obj=config_obj,
@@ -404,7 +404,7 @@ def get_pat_document_annotation_batch_epic_clinical_notes(
 
 
 def get_pat_document_annotation_batch_epic_clinical_notes_appointments(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     cat: Any,
     config_obj: Any,
@@ -445,7 +445,7 @@ def get_pat_document_annotation_batch_epic_clinical_notes_appointments(
 
     # get the annotations for the pat documents
     multi_annots = annot_pat_batch_docs(
-        current_pat_client_idcode=current_pat_client_idcode,
+        current_pat_client_id_code=current_pat_client_id_code,
         pat_batch=pat_batch,
         cat=cat,
         config_obj=config_obj,
@@ -456,7 +456,7 @@ def get_pat_document_annotation_batch_epic_clinical_notes_appointments(
     # create the file in its dir
     testing = getattr(config_obj, "testing", False)
     return multi_annots_to_df_epic_clinical_notes_appointments(
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         pat_batch,
         multi_annots,
         config_obj=config_obj,
@@ -471,7 +471,7 @@ def get_pat_document_annotation_batch_epic_clinical_notes_appointments(
 
 
 def get_pat_document_annotation_batch_epic_medical_history(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     cat: Any,
     config_obj: Any,
@@ -512,7 +512,7 @@ def get_pat_document_annotation_batch_epic_medical_history(
 
     # get the annotations for the pat documents
     multi_annots = annot_pat_batch_docs(
-        current_pat_client_idcode=current_pat_client_idcode,
+        current_pat_client_id_code=current_pat_client_id_code,
         pat_batch=pat_batch,
         cat=cat,
         config_obj=config_obj,
@@ -523,7 +523,7 @@ def get_pat_document_annotation_batch_epic_medical_history(
     # create the file in its dir
     testing = getattr(config_obj, "testing", False)
     return multi_annots_to_df_epic_medical_history(
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         pat_batch,
         multi_annots,
         config_obj=config_obj,
@@ -538,7 +538,7 @@ def get_pat_document_annotation_batch_epic_medical_history(
 
 
 def get_pat_document_annotation_batch_mct(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     cat: Any,
     config_obj: Any,
@@ -552,7 +552,7 @@ def get_pat_document_annotation_batch_mct(
 
     Args:
     ----
-        current_pat_client_idcode: The client ID for the current patient.
+        current_pat_client_id_code: The client ID for the current patient.
         pat_batch: A DataFrame containing the batch of MCT documents.
         cat: The loaded MedCAT `CAT` object.
         config_obj: The configuration object.
@@ -568,7 +568,7 @@ def get_pat_document_annotation_batch_mct(
 
     # get the annotations for the pat documents
     multi_annots = annot_pat_batch_docs(
-        current_pat_client_idcode=current_pat_client_idcode,
+        current_pat_client_id_code=current_pat_client_id_code,
         pat_batch=pat_batch,
         cat=cat,
         config_obj=config_obj,
@@ -582,7 +582,7 @@ def get_pat_document_annotation_batch_mct(
 
     # create the file in its dir
     return multi_annots_to_df_mct(
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         pat_batch,
         multi_annots,
         config_obj=config_obj,
@@ -593,7 +593,7 @@ def get_pat_document_annotation_batch_mct(
 
 
 def get_pat_batch_textual_obs_annotation_batch(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     cat: Any,
     config_obj: Any,
@@ -607,7 +607,7 @@ def get_pat_batch_textual_obs_annotation_batch(
 
     Args:
     ----
-        current_pat_client_idcode: The client ID for the current patient.
+        current_pat_client_id_code: The client ID for the current patient.
         pat_batch: A DataFrame containing the batch of textual observations.
         cat: The loaded MedCAT `CAT` object.
         config_obj: The configuration object.
@@ -621,7 +621,7 @@ def get_pat_batch_textual_obs_annotation_batch(
     """
     # get the annotations for the pat documents
     multi_annots = annot_pat_batch_docs(
-        current_pat_client_idcode=current_pat_client_idcode,
+        current_pat_client_id_code=current_pat_client_id_code,
         pat_batch=pat_batch,
         cat=cat,
         config_obj=config_obj,
@@ -631,7 +631,7 @@ def get_pat_batch_textual_obs_annotation_batch(
 
     # create the file in its dir
     return multi_annots_to_df_textual_obs(
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         pat_batch,
         multi_annots,
         config_obj=config_obj,
@@ -642,7 +642,7 @@ def get_pat_batch_textual_obs_annotation_batch(
 
 
 def get_pat_document_annotation_batch_reports(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     cat: Any,
     config_obj: Any,
@@ -656,7 +656,7 @@ def get_pat_document_annotation_batch_reports(
 
     Args:
     ----
-        current_pat_client_idcode: The client ID for the current patient.
+        current_pat_client_id_code: The client ID for the current patient.
         pat_batch: A DataFrame containing the batch of reports.
         cat: The loaded MedCAT `CAT` object.
         config_obj: The configuration object.
@@ -670,7 +670,7 @@ def get_pat_document_annotation_batch_reports(
     """
     # get the annotations for the pat documents
     multi_annots = annot_pat_batch_docs(
-        current_pat_client_idcode=current_pat_client_idcode,
+        current_pat_client_id_code=current_pat_client_id_code,
         pat_batch=pat_batch,
         cat=cat,
         config_obj=config_obj,
@@ -680,7 +680,7 @@ def get_pat_document_annotation_batch_reports(
 
     # creaet the file in its dir
     return multi_annots_to_df_reports(
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         pat_batch,
         multi_annots,
         config_obj=config_obj,
