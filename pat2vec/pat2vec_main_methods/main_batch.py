@@ -84,6 +84,7 @@ from pat2vec.pat2vec_get_methods.get_method_textual_obs_annotations import (
 from pat2vec.pat2vec_get_methods.get_method_vte_status import get_vte_status
 from pat2vec.pat2vec_get_methods.get_method_weight import get_weight_features
 from pat2vec.util.methods_get import (
+    ProgressBarPhase,
     enum_exact_target_date_vector,
     enum_target_date_vector,
     exist_check,
@@ -228,7 +229,6 @@ def main_batch(
         if current_pat_client_id_code not in stripped_list and not already_done:
             try:
                 patient_vector = []
-                p_bar_entry = current_pat_client_id_code + "_" + str(target_date_range)
 
                 # Define which functions require special or optional arguments.
                 # This makes the calling mechanism more robust and easier to extend.
@@ -520,12 +520,12 @@ def main_batch(
                     opt_val = main_options.get(option)
                     if opt_val:
                         update_pbar(
-                            p_bar_entry,
-                            start_time,
-                            i,
-                            config["pbar"],
-                            t,
-                            config_obj,
+                            current_pat_client_id_code=current_pat_client_id_code,
+                            start_time=start_time,
+                            phase=ProgressBarPhase.FEATURE_EXTRACTION,
+                            description=config["pbar"],
+                            t=t,
+                            config_obj=config_obj,
                         )
                         args = {
                             "current_pat_client_id_code": current_pat_client_id_code,
@@ -565,7 +565,13 @@ def main_batch(
 
                         patient_vector.append(feature_df)
 
-                update_pbar(p_bar_entry, start_time, 2, "concatenating", t, config_obj)
+                update_pbar(
+                    current_pat_client_id_code=current_pat_client_id_code,
+                    start_time=start_time,
+                    phase=ProgressBarPhase.CONCATENATING,
+                    t=t,
+                    config_obj=config_obj,
+                )
 
                 if config_obj.individual_patient_window:
                     target_date_vector = enum_exact_target_date_vector(
@@ -595,7 +601,13 @@ def main_batch(
 
                 pat_concatted.insert(0, "client_idcode", current_pat_client_id_code)
 
-                update_pbar(p_bar_entry, start_time, 2, "saving...", t, config_obj)
+                update_pbar(
+                    current_pat_client_id_code=current_pat_client_id_code,
+                    start_time=start_time,
+                    phase=ProgressBarPhase.SAVING,
+                    t=t,
+                    config_obj=config_obj,
+                )
 
                 if config_obj.storage_backend == "file":
                     output_path = (
@@ -627,22 +639,28 @@ def main_batch(
                             pat_concatted.to_csv(file)
 
                 try:
+                    elapsed = int(time.time() - start_time)
+                    rate = (
+                        int((len(pat_concatted.columns) + 1) / elapsed)
+                        if elapsed > 0
+                        else 0
+                    )
                     update_pbar(
-                        p_bar_entry,
-                        start_time,
-                        2,
-                        f"Done {len(pat_concatted.columns)} cols in {int(time.time() - start_time)}s, {int((len(pat_concatted.columns) + 1) / int(time.time() - start_time) + 1)} p/s",
-                        t,
-                        config_obj,
+                        current_pat_client_id_code=current_pat_client_id_code,
+                        start_time=start_time,
+                        phase=ProgressBarPhase.SAVING,
+                        description=f"Done {len(pat_concatted.columns)} cols in {elapsed}s, {rate} p/s",
+                        t=t,
+                        config_obj=config_obj,
                     )
                 except Exception:
                     update_pbar(
-                        p_bar_entry,
-                        start_time,
-                        2,
-                        f"Columns n={len(pat_concatted.columns)}",
-                        t,
-                        config_obj,
+                        current_pat_client_id_code=current_pat_client_id_code,
+                        start_time=start_time,
+                        phase=ProgressBarPhase.SAVING,
+                        description=f"Columns n={len(pat_concatted.columns)}",
+                        t=t,
+                        config_obj=config_obj,
                     )
 
                 if config_obj.verbosity >= 9:
