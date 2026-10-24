@@ -10,7 +10,7 @@ from IPython.display import display
 from pat2vec.util.elasticsearch_index_config import EPIC_MEDICAL_HISTORY_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
-from pat2vec.util.methods_get import update_pbar
+from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
 from pat2vec.util.parse_date import validate_input_dates
 
 logger = logging.getLogger(__name__)
@@ -96,8 +96,8 @@ def search_epic_medical_history(
     update_pbar(
         current_pat_client_id_code="",
         start_time=start_time,
-        stage_int=0,
-        stage_str="epic_medical_history",
+        phase=ProgressBarPhase.BATCH_FETCH,
+        description="Fetching Epic medical history data",
         t=t,
         config_obj=config_obj,
     )
