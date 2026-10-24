@@ -100,7 +100,7 @@ from pat2vec.patvec_get_batch_methods.main_get_pat_batch_textual_obs_docs import
 from pat2vec.patvec_get_batch_methods.main_get_pat_batch_weight import (
     get_pat_batch_weight,
 )
-from pat2vec.util import config_pat2vec, helper_functions
+from pat2vec.util import batch_factory, config_pat2vec, helper_functions
 from pat2vec.util.generate_date_list import generate_date_list
 from pat2vec.util.get_best_gpu import set_best_gpu
 from pat2vec.util.get_dummy_data_cohort_searcher import (
@@ -112,6 +112,7 @@ from pat2vec.util.helper_functions import (
     save_raw_patient_batch,
 )
 from pat2vec.util.methods_get import (
+    ProgressBarPhase,
     create_folders_for_pat,
     list_dir_wrapper,
     update_pbar,
@@ -1366,20 +1367,11 @@ class main:
         row counts, columns, and MedCAT feature presence.
 
         """
-        empty_return = pd.DataFrame()
-        empty_return_epr = pd.DataFrame(columns=["updatetime", "body_analysed"])
-        empty_return_mct = pd.DataFrame(
-            columns=[
-                "observationdocument_recordeddtm",
-                "observation_valuetext_analysed",
-            ],
-        )
-        empty_return_textual_obs = pd.DataFrame(
-            columns=["basicobs_entered", "textualObs"],
-        )
-        empty_return_reports = pd.DataFrame(
-            columns=["updatetime", "observation_valuetext_analysed"],
-        )
+        empty_return = batch_factory.create_empty_batch()
+        empty_return_epr = batch_factory.create_empty_epr_batch()
+        empty_return_mct = batch_factory.create_empty_mct_batch()
+        empty_return_textual_obs = batch_factory.create_empty_textual_obs_batch()
+        empty_return_reports = batch_factory.create_empty_reports_batch()
 
         # Configuration for standard data batches
         batch_configs = [
@@ -1889,14 +1881,23 @@ class main:
                 "batch_demo",
                 "batch_appointments",
                 "batch_ascribe_translog",
-                "batch_epic_clinical_notes_annotations",
-                "batch_epic_clinical_notes_appointments_annotations",
-                "batch_epic_imaging_reports_annotations",
-                "batch_epic_medical_history_annotations",
-                "batch_epic_orders_annotations",
             }
             if batch_key in batch_types_with_inline_save:
                 continue  # Already saved inline by get_pat_batch_*_docs
+
+            # Skip annotation batches - they are handled separately by _save_annotation_batches_to_db
+            if batch_key in {
+                "batch_epr_docs_annotations",
+                "batch_epr_docs_annotations_mct",
+                "batch_textual_obs_annotations",
+                "batch_reports_docs_annotations",
+                "batch_epic_clinical_notes_annotations",
+                "batch_epic_medical_history_annotations",
+                "batch_epic_imaging_reports_annotations",
+                "batch_epic_orders_annotations",
+                "batch_epic_clinical_notes_appointments_annotations",
+            }:
+                continue
 
             save_raw_patient_batch(
                 batches[batch_key],
@@ -2419,13 +2420,12 @@ class main:
 
         # 2. Update progress and fetch data batches
         update_pbar(
-            current_pat_client_id_code,
-            start_time,
-            0,
-            f"Pat_maker called on {i}...",
-            self.t,
-            self.config_obj,
-            self.config_obj.skipped_counter,
+            current_pat_client_id_code=current_pat_client_id_code,
+            start_time=start_time,
+            phase=ProgressBarPhase.BATCH_FETCH,
+            t=self.t,
+            config_obj=self.config_obj,
+            skipped_counter=self.config_obj.skipped_counter,
         )
 
         _logger.info(
@@ -2473,13 +2473,13 @@ class main:
             self._save_annotation_batches_to_db(current_pat_client_id_code, batches)
 
         update_pbar(
-            current_pat_client_id_code,
-            start_time,
-            0,
-            f"Done batches in {time.time() - start_time}",
-            self.t,
-            self.config_obj,
-            self.config_obj.skipped_counter,
+            current_pat_client_id_code=current_pat_client_id_code,
+            start_time=start_time,
+            phase=ProgressBarPhase.BATCH_FETCH,
+            description=f"Done batches in {time.time() - start_time:.1f}s",
+            t=self.t,
+            config_obj=self.config_obj,
+            skipped_counter=self.config_obj.skipped_counter,
         )
 
         # 3. Clean document batches if required
