@@ -62,7 +62,7 @@ class TestAnnotationBatchOrchestration(unittest.TestCase):
             self.pat_id, self.batch, self.cat, self.config, self.t
         )
         mock_annot.assert_called_once_with(
-            current_pat_client_idcode=self.pat_id,
+            current_pat_client_id_code=self.pat_id,
             pat_batch=self.batch,
             cat=self.cat,
             config_obj=self.config,
