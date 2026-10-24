@@ -7,7 +7,7 @@ from IPython.display import display
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.methods_annotation import calculate_pretty_name_count_features
-from pat2vec.util.methods_get import update_pbar
+from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
 
 logger = logging.getLogger(__name__)
 
@@ -62,19 +62,15 @@ def get_current_pat_report_annotations(
 
     start_time = config_obj.start_time
 
-    p_bar_entry = "annotations_report"
-    try:
-        update_pbar(
-            current_pat_client_id_code,
-            start_time,
-            0,
-            p_bar_entry,
-            t,
-            config_obj,
-            config_obj.skipped_counter,
-        )
-    except Exception as e:
-        logger.debug(e)
+    update_pbar(
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="annotations_report",
+        t=t,
+        config_obj=config_obj,
+        n_docs_to_annotate=None,
+    )
 
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)

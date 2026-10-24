@@ -7,7 +7,7 @@ from IPython.display import display
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.methods_annotation import calculate_pretty_name_count_features
-from pat2vec.util.methods_get import update_pbar
+from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
 
 logger = logging.getLogger(__name__)
 
@@ -15,11 +15,12 @@ logger = logging.getLogger(__name__)
 def get_current_pat_textual_obs_annotations(
     current_pat_client_id_code: str,
     target_date_range: tuple,
-    textual_obs_annotations: pd.DataFrame | None,
+    textual_obs_annotations: pd.DataFrame | None = None,
     config_obj: object | None = None,
     t: object | None = None,
     cohort_searcher_with_terms_and_search: Callable | None = None,
     cat: object | None = None,
+    pat_batch: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Retrieves and processes textual observation annotations for a patient.
 
@@ -64,7 +65,9 @@ def get_current_pat_textual_obs_annotations(
         raise ValueError(
             msg,
         )
-    if textual_obs_annotations is None:
+    if textual_obs_annotations is None and pat_batch is not None:
+        textual_obs_annotations = pat_batch
+    elif textual_obs_annotations is None:
         msg = (
             "textual_obs_annotations cannot be None. Please provide a valid DataFrame."
         )
@@ -84,19 +87,15 @@ def get_current_pat_textual_obs_annotations(
 
     start_time = config_obj.start_time
 
-    p_bar_entry = "annotations_textual_obs"
-    try:
-        update_pbar(
-            current_pat_client_id_code,
-            start_time,
-            0,
-            p_bar_entry,
-            t,
-            config_obj,
-            config_obj.skipped_counter,
-        )
-    except Exception as e:
-        logger.debug(e)
+    update_pbar(
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="annotations_textual_obs",
+        t=t,
+        config_obj=config_obj,
+        n_docs_to_annotate=None,
+    )
 
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)
@@ -176,4 +175,9 @@ def get_current_pat_textual_obs_annotations(
     if config_obj.verbosity >= 6:
         display(processed_annotations)
 
-    return processed_annotations  # Return the processed annotation vector
+    return processed_annotations
+
+
+get_textual_obs_annotations = (
+    get_current_pat_textual_obs_annotations  # Return the processed annotation vector
+)
