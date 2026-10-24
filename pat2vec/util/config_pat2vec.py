@@ -114,7 +114,6 @@ class config_class:
         lookback: bool = True,
         add_icd10: bool = False,
         add_opc4s: bool = False,
-        all_epr_patient_list_path: str = "../../all_client_idcodes_epr_unique.csv",
         override_medcat_model_path: str | None = None,
         data_type_filter_dict: dict[str, Any] | None = None,
         filter_split_notes: bool = True,
@@ -138,6 +137,7 @@ class config_class:
         all_patient_list: list[str] | None = None,
         _skip_empty_ipw_validation: bool = False,
         _skip_ipw_date_validation: bool = False,
+        all_epr_patient_list_path: str | None = None,
     ) -> None:
         """Initializes the configuration object for the pat2vec pipeline.
         This class holds all configuration parameters for a pat2vec run, including

@@ -9,6 +9,7 @@ from rich.panel import Panel
 from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
+from pat2vec.__init__ import __version__
 from pat2vec.util.config_schema import ConfigSchema, validate_config
 from pat2vec.util.error_handling import ConfigValidationError
 
@@ -18,7 +19,6 @@ console = Console()
 def print_version(ctx, param, value):
     if not value or ctx.resilient_parsing:
         return
-    from pat2vec.__init__ import __version__
 
     click.echo(f"pat2vec version {__version__}")
     ctx.exit()
@@ -66,7 +66,7 @@ def run(config: str, output: str | None, quiet: bool):
 
         start_time = time.time()
 
-        from pat2vec.main_pat2vec import main_pat2vec
+        from pat2vec.main_pat2vec import main as main_pat2vec
 
         with Progress(
             SpinnerColumn(),
@@ -84,8 +84,8 @@ def run(config: str, output: str | None, quiet: bool):
             console.print(
                 Panel(
                     f"[green]✓ Workflow completed successfully in {elapsed:.1f}s[/green]\n"
-                    f"Patients processed: {result.get('patient_count', 'N/A')}\n"
-                    f"Features extracted: {result.get('feature_count', 'N/A')}",
+                    f"Patients processed: {result.get('processed_count', result.get('total_processed', 'N/A'))}\n"
+                    f"Features extracted: {result.get('feature_count', result.get('stats', {}).get('patients_processed', 'N/A'))}",
                     title="Complete",
                     border_style="green",
                 ),
@@ -261,7 +261,7 @@ def status():
 
     console.print("[bold]System Information:[/bold]")
     table = Table(show_header=False)
-    table.add_row("Version", "0.3.4")
+    table.add_row("Version", __version__)
     table.add_row(
         "Python Version",
         f"{sys.version_info.major}.{sys.version_info.minor}",
@@ -344,10 +344,15 @@ def dry_run(config: str):
         table.add_row("Configuration Validation", "✓", "Valid")
 
         feature_list = [k for k, v in vars(validated_config.main_options).items() if v]
+        feature_list = [k for k, v in vars(validated_config.main_options).items() if v]
+        features_str = ", ".join(feature_list)
+        truncated_features = (
+            features_str[:47] + "..." if len(features_str) > 50 else features_str
+        )
         table.add_row(
             "Features to Extract",
             f"✓ ({len(feature_list)})",
-            ", ".join(feature_list)[:50],
+            truncated_features,
         )
 
         table.add_row(

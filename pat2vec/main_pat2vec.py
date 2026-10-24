@@ -304,12 +304,32 @@ class main:
             self.json_filter_path = json_filter_path
             import json
 
-            with open(self.json_filter_path) as f:
-                json_data = json.load(f)
+            try:
+                with open(self.json_filter_path) as f:
+                    json_data = json.load(f)
+            except FileNotFoundError:
+                _logger.error(
+                    f"Filter file not found: {self.json_filter_path}. Skipping CUI filtering.",
+                )
+                return
+            except json.JSONDecodeError as e:
+                _logger.error(
+                    f"Invalid JSON in filter file {self.json_filter_path}: {e}. Skipping CUI filtering.",
+                )
+                return
 
-            len(json_data["projects"][0])
-            json_cuis = json_data["projects"][0]["cuis"].split(",")
-            self.cat.cdb.filter_by_cui(json_cuis)
+            projects = json_data.get("projects", [])
+            if not projects:
+                _logger.warning(
+                    "No projects defined in filter file. Skipping CUI filtering.",
+                )
+            elif not projects[0].get("cuis"):
+                _logger.warning(
+                    "No CUIs found in projects[0] of filter file. Skipping CUI filtering.",
+                )
+            else:
+                json_cuis = projects[0]["cuis"].split(",")
+                self.cat.cdb.filter_by_cui(json_cuis)
 
         set_best_gpu(config_obj.gpu_mem_threshold)
 
@@ -366,10 +386,21 @@ class main:
                                 else '"features"."features"'
                             )
                             id_col = config_obj.patient_id_column_name
-                            result = connection.execute(
-                                text(f'SELECT DISTINCT "{id_col}" FROM {full_t}'),
-                            )
-                            self.stripped_list_start = [str(row[0]) for row in result]
+                            # Validate column name to prevent SQL injection
+                            import re
+
+                            if not re.match(r"^[a-zA-Z_][a-zA-Z0-9_]*$", id_col):
+                                _logger.error(
+                                    f"Invalid patient_id_column_name: '{id_col}'. Only alphanumeric characters and underscores allowed.",
+                                )
+                                self.stripped_list_start = []
+                            else:
+                                result = connection.execute(
+                                    text(f'SELECT DISTINCT "{id_col}" FROM {full_t}'),
+                                )
+                                self.stripped_list_start = [
+                                    str(row[0]) for row in result
+                                ]
                             _logger.info(
                                 f"Found {len(self.stripped_list_start)} existing patients in database.",
                             )
@@ -393,6 +424,10 @@ class main:
                 f"Filtering {original_count - len(self.all_patient_list)} already-processed patients from progress bar",
             )
 
+        if not self.all_patient_list:
+            _logger.warning("No patients remaining for processing after filtering.")
+            return
+
         self.t = trange(
             len(self.all_patient_list),
             desc="Bar desc",
@@ -403,6 +438,11 @@ class main:
         )
 
         self.cat = get_cat(config_obj)
+
+        if self.cat is None:
+            _logger.warning(
+                "MedCAT model not loaded. NLP annotation features will not be available.",
+            )
 
         # Only check/remove filters if we actually have a MedCAT model
         if self.cat is not None and not self.use_filter:
@@ -2387,10 +2427,6 @@ class main:
             self.config_obj,
             self.config_obj.skipped_counter,
         )
-
-        # 2. Save annotation tables to DB if applicable
-        if self.config_obj.storage_backend == "database":
-            self._save_annotation_batches_to_db(current_pat_client_id_code, {})
 
         _logger.info(
             f"About to call _get_patient_data_batches for {current_pat_client_id_code}",

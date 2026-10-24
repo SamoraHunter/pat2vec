@@ -47,13 +47,12 @@ def run_pat2vec(
 
         runner = main_orchestrator(config_obj=config_obj)
 
+        # Calculate patients actually processed (all_patient_list after filtering)
+        actual_processed = len(getattr(runner, "all_patient_list", []) or [])
+
         stats = {
-            "total_patients": len(runner.all_patient_list),
-            "patients_processed": (
-                len(runner.stripped_list_start)
-                if hasattr(runner, "stripped_list_start")
-                else 0
-            ),
+            "total_patients": actual_processed,
+            "patients_processed": actual_processed,
         }
 
         output_path = None

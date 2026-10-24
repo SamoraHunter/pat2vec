@@ -6,7 +6,6 @@ from nbconvert.preprocessors import ExecutePreprocessor
 
 def test_notebook():
     notebook_filename = "notebooks/example_usage.ipynb"
-    os.path.dirname(notebook_filename)
 
     # Get absolute path to ensure proper directory resolution
     notebook_abs_path = os.path.abspath(notebook_filename)
