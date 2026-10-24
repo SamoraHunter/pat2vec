@@ -97,7 +97,7 @@ def get_pat_batch_mct_docs_annotations(
         )
 
         batch_target = get_pat_document_annotation_batch_mct(
-            current_pat_client_idcode=current_pat_client_id_code,
+            current_pat_client_id_code=current_pat_client_id_code,
             pat_batch=pat_batch,
             cat=cat,
             config_obj=config_obj,

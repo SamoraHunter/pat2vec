@@ -121,7 +121,7 @@ def get_pat_batch_epr_docs_annotations(
         pat_batch = pat_batch.dropna(subset=["body_analysed"], axis=0)
 
         batch_target = get_pat_document_annotation_batch(
-            current_pat_client_idcode=current_pat_client_id_code,
+            current_pat_client_id_code=current_pat_client_id_code,
             pat_batch=pat_batch,
             cat=cat,
             config_obj=config_obj,

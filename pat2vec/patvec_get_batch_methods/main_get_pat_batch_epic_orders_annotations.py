@@ -17,7 +17,7 @@ from pat2vec.util.helper_functions import (
 from pat2vec.util.methods_annotation_get_pat_document_annotation_batch import (
     get_pat_document_annotation_batch_epic_orders,
 )
-from pat2vec.util.methods_get import exist_check, update_pbar
+from pat2vec.util.methods_get import ProgressBarPhase, exist_check, update_pbar
 
 
 def _fetch_epic_orders_from_elasticsearch(
@@ -47,8 +47,8 @@ def _fetch_epic_orders_from_elasticsearch(
         update_pbar(
             current_pat_client_id_code="",
             start_time=start_time,
-            stage_int=0,
-            stage_str="epic_orders_batch_fetch",
+            phase=ProgressBarPhase.BATCH_FETCH,
+            description="Fetching Epic orders batch",
             t=t,
             config_obj=config_obj,
         )
@@ -338,7 +338,7 @@ def get_pat_batch_epic_orders_annotations(
 
         try:
             batch_target = get_pat_document_annotation_batch_epic_orders(
-                current_pat_client_idcode=current_pat_client_id_code,
+                current_pat_client_id_code=current_pat_client_id_code,
                 pat_batch=pat_batch,
                 cat=cat,
                 config_obj=config_obj,

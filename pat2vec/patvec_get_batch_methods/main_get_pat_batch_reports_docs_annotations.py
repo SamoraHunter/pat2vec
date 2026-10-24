@@ -110,7 +110,7 @@ def get_pat_batch_reports_docs_annotations(
         if valid_columns:
             pat_batch = pat_batch.dropna(subset=valid_columns, axis=0)
         batch_target = get_pat_document_annotation_batch_reports(
-            current_pat_client_idcode=current_pat_client_id_code,
+            current_pat_client_id_code=current_pat_client_id_code,
             pat_batch=pat_batch,
             cat=cat,
             config_obj=config_obj,

@@ -97,7 +97,7 @@ def get_pat_batch_textual_obs_annotations(
         pat_batch = pat_batch[pat_batch["textualObs"] != ""]
 
         batch_target = get_pat_batch_textual_obs_annotation_batch(
-            current_pat_client_idcode=current_pat_client_id_code,
+            current_pat_client_id_code=current_pat_client_id_code,
             pat_batch=pat_batch,
             cat=cat,
             config_obj=config_obj,
