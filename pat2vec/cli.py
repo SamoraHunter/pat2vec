@@ -2,6 +2,7 @@ import json
 import sys
 import time
 from datetime import datetime
+from typing import Any
 
 import click
 from rich.console import Console
@@ -16,10 +17,9 @@ from pat2vec.util.error_handling import ConfigValidationError
 console = Console()
 
 
-def print_version(ctx, param, value):
+def print_version(ctx: click.Context, param: click.Parameter, value: bool) -> None:
     if not value or ctx.resilient_parsing:
         return
-
     click.echo(f"pat2vec version {__version__}")
     ctx.exit()
 
@@ -32,7 +32,7 @@ def print_version(ctx, param, value):
     expose_value=False,
     help="Show the version and exit.",
 )
-def cli():
+def cli() -> None:
     """pat2vec - Clinical EHR Feature Extraction Tool"""
 
 
@@ -46,7 +46,7 @@ def cli():
 )
 @click.option("--output", "-o", type=str, default=None, help="Output path for results")
 @click.option("--quiet", "-q", is_flag=True, help="Suppress non-critical output")
-def run(config: str, output: str | None, quiet: bool):
+def run(config: str, output: str | None, quiet: bool) -> None:
     """Execute a feature extraction workflow from a configuration file."""
     if not quiet:
         console.print(
@@ -133,7 +133,7 @@ def run(config: str, output: str | None, quiet: bool):
     type=click.Path(exists=True),
     help="Path to configuration file (JSON/YAML)",
 )
-def validate(config: str):
+def validate(config: str) -> None:
     """Validate configuration without executing workflow."""
     console.print(
         Panel(
@@ -199,7 +199,7 @@ def validate(config: str):
     default=None,
     help="Database engine URL (default: from environment or config)",
 )
-def migrate(engine_url: str | None):
+def migrate(engine_url: str | None) -> None:
     """Apply pending database migrations."""
     console.print(
         Panel(
@@ -247,7 +247,7 @@ def migrate(engine_url: str | None):
 
 
 @cli.command(name="status")
-def status():
+def status() -> None:
     """Display current system status including database schema version."""
     console.print(
         Panel(
@@ -322,7 +322,7 @@ def status():
     type=click.Path(exists=True),
     help="Path to configuration file (JSON/YAML)",
 )
-def dry_run(config: str):
+def dry_run(config: str) -> None:
     """Preview execution plan without running extraction."""
     console.print(
         Panel(
@@ -393,7 +393,7 @@ def _load_config(config_path: str) -> dict:
         return json.load(f)
 
 
-def _display_config_summary(config: ConfigSchema):
+def _display_config_summary(config: ConfigSchema) -> None:
     """Display configuration summary in formatted table."""
     table = Table(title="Workflow Configuration")
     table.add_column("Section", style="cyan")
@@ -417,7 +417,7 @@ def _display_config_summary(config: ConfigSchema):
     console.print(table)
 
 
-def _save_output(result: dict, output_path: str | None):
+def _save_output(result: dict[str, Any], output_path: str | None) -> None:
     """Save results to file if path specified."""
     if output_path:
         with open(output_path, "w") as f:
@@ -440,7 +440,7 @@ def _save_output(result: dict, output_path: str | None):
     default=None,
     help="Output path for changelog (default: stdout)",
 )
-def changelog(output: str | None):
+def changelog(output: str | None) -> None:
     """Generate changelog from git commits since last tag."""
     console.print(
         Panel(
