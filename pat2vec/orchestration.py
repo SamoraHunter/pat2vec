@@ -38,7 +38,7 @@ def run_pat2vec(
         ...     print(f"Errors: {result['error_count']}")
 
     """
-    original_patient_list = None
+    original_patient_list: str | None = None
 
     try:
         if patient_subset is not None:
