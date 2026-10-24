@@ -1,3 +1,10 @@
+from pat2vec.util.batch_factory import (
+    create_empty_batch,
+    create_empty_epr_batch,
+    create_empty_mct_batch,
+    create_empty_reports_batch,
+    create_empty_textual_obs_batch,
+)
 from pat2vec.util.database_migrations import MigrationManager, run_migrations
 from pat2vec.util.health_check import (
     DatabaseHealthChecker,
@@ -23,6 +30,11 @@ __all__ = [
     "StructuredLogger",
     "TimeSeriesFeatureResult",
     "TimeSeriesFeatures",
+    "create_empty_batch",
+    "create_empty_epr_batch",
+    "create_empty_mct_batch",
+    "create_empty_reports_batch",
+    "create_empty_textual_obs_batch",
     "get_logger",
     "health_endpoint",
     "run_migrations",
