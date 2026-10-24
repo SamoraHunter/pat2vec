@@ -636,7 +636,7 @@ def _log_duplicates(
     if duplicate_body_samples:
         for i, sample in enumerate(duplicate_body_samples[:3]):
             logger.info(
-                f"DUPLICATE SAMPLE {i+1}: '{sample['body_analysed']}' appears {sample['count']} time(s) from source(s): {sample['sources']}",
+                f"DUPLICATE SAMPLE {i + 1}: '{sample['body_analysed']}' appears {sample['count']} time(s) from source(s): {sample['sources']}",
             )
 
     return {
