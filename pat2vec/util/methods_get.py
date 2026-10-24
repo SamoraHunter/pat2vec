@@ -359,7 +359,9 @@ def update_pbar(
                 else 0
             )
             eta_str = (
-                f"ETA: {eta_sec:.1f}s" if eta_sec < 3600 else f"ETA: {eta_sec/60:.1f}m"
+                f"ETA: {eta_sec:.1f}s"
+                if eta_sec < 3600
+                else f"ETA: {eta_sec / 60:.1f}m"
             )
         else:
             rate_str = ""
