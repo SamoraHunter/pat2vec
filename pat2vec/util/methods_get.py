@@ -4,6 +4,7 @@ import os
 import pickle
 import subprocess
 from datetime import datetime, timedelta
+from enum import Enum
 from io import StringIO
 from os.path import exists
 from pathlib import Path
@@ -210,84 +211,224 @@ def dump_results(file_data: Any, path: str, config_obj: Any = None) -> None:
             pickle.dump(file_data, f)
 
 
+class ProgressBarPhase(Enum):
+    """Progress bar phase definitions that provide clear state tracking."""
+
+    INITIAL = ("initial", "Initial setup", "cyan")
+    BATCH_FETCH = ("batch_fetch", "Fetching data batches", "blue")
+    DATA_CLEANING = ("data_cleaning", "Cleaning data", "blue")
+    PROCESSING_PATIENT = ("processing_patient", "Processing patient", "green")
+    FEATURE_EXTRACTION = ("feature_extraction", "Extracting features", "green")
+    CONCATENATING = ("concatenating", "Concatenating features", "yellow")
+    SAVING = ("saving", "Saving results", "yellow")
+    ANNOTATING_DOCS = ("annotating_docs", "Annotating documents", "magenta")
+    SAVE_ANNOTATIONS = ("save_annotations", "Saving annotations", "magenta")
+    COMPLETED = ("completed", "Completed", "green")
+
+
 def update_pbar(
     current_pat_client_id_code: str,
     start_time: datetime,
-    stage_int: int,
-    stage_str: str,
-    t: tqdm,
-    config_obj: Any,
+    phase: str | ProgressBarPhase,
+    description: str | None = None,
+    t: tqdm | None = None,
+    config_obj: Any | None = None,
     skipped_counter: int | Any | None = None,
-    **n_docs_to_annotate: Any,
+    n_docs_to_annotate: int | None = None,
+    **kwargs: Any,
 ) -> None:
-    """Updates a tqdm progress bar with formatted information about the current processing state.
+    """Updates a tqdm progress bar with clear phase tracking and detailed status info.
 
-    This function dynamically sets the description and color of a tqdm progress bar
-    to reflect the current patient, processing stage, and execution time. The color
-    changes to indicate slow performance if the elapsed time exceeds predefined
-    thresholds.
+    This function provides improved progress bar updates with the following features:
+
+    1. **Phase-based updates**: Uses predefined phases instead of arbitrary strings
+       to provide consistent, meaningful state information
+
+    2. **Consolidated updates**: Reduces flicker by formatting all status info in a single call
+
+    3. **Elapsed time display**: Shows elapsed time and inferred rate when possible
+
+    4. **Color-coded stages**: Visual feedback based on processing stage and performance
+
+    5. **Detailed task info**: More descriptive status messages showing what's actually happening
 
     Args:
     ----
         current_pat_client_id_code: The identifier of the patient currently being processed.
-        start_time: The start time of the current operation.
-            Note: This parameter is currently overwritten by `config_obj.start_time`.
-        stage_int: An integer representing the processing stage. Note: This parameter is currently unused.
-        stage_str: A string describing the current processing stage (e.g., "demo", "annotating").
-        t: The tqdm progress bar instance to update.
-        config_obj: A configuration object containing settings like `start_time`,
-            `multi_process`, and various `slow_execution_threshold` values.
-        skipped_counter: A counter for the number of
-            skipped items. Can be a standard integer or a multiprocessing-safe value. Defaults to None.
-        **n_docs_to_annotate: Arbitrary keyword arguments that are displayed at the end of the
-            progress bar description. Useful for showing counts like the number of documents
-            to annotate.
+        start_time: The start time of the current operation (from config_obj.start_time).
+        phase: Either a ProgressBarPhase enum value or string describing the current phase.
+               Use ProgressBarPhase enum for best results (INITIAL, BATCH_FETCH, PROCESSING_PATIENT, etc.)
+        description: Optional custom description override. If None, uses phase default.
+        t: The tqdm progress bar instance to update. If None, returns immediately.
+        config_obj: Configuration object with timing thresholds and settings. Required if t is not None.
+        skipped_counter: Counter for skipped items (int or multiprocessing-safe value). Defaults to None.
+        n_docs_to_annotate: Number of documents being annotated. Used in annotating phase.
+        **kwargs: Additional keyword arguments passed through to the progress bar description.
+
+    Example:
+    -------
+        # Basic usage with enum
+        update_pbar(
+            current_pat_client_id_code="PAT001",
+            start_time=start_time,
+            phase=ProgressBarPhase.BATCH_FETCH,
+            t=progress_bar,
+            config_obj=config,
+        )
+
+        # With multiple patients to process
+        update_pbar(
+            current_pat_client_id_code="PAT001",
+            start_time=start_time,
+            phase=ProgressBarPhase.FEATURE_EXTRACTION,
+            t=progress_bar,
+            config_obj=config,
+            n_docs_to_annotate=len(batches),
+        )
+
+        # Custom description
+        update_pbar(
+            current_pat_client_id_code="PAT001",
+            start_time=start_time,
+            phase=ProgressBarPhase.SAVING,
+            description=f"Saved {n_cols} columns in {elapsed}s",
+            t=progress_bar,
+            config_obj=config,
+        )
 
     """
-    # Early return if progress bar is None
     if t is None:
         return
 
-    start_time = config_obj.start_time
+    if config_obj is None:
+        logger.warning(
+            "config_obj is None, progress bar may not display timing info correctly",
+        )
 
-    multi_process = config_obj.multi_process
-    slow_execution_threshold_low = config_obj.slow_execution_threshold_low
-    slow_execution_threshold_high = config_obj.slow_execution_threshold_high
-    slow_execution_threshold_extreme = config_obj.slow_execution_threshold_extreme
+    # Handle phase parameter (enum or string)
+    if isinstance(phase, ProgressBarPhase):
+        phase_name = phase.value[0]
+        default_description = phase.value[1]
+        phase_color = phase.value[2]
+    else:
+        phase_name = str(phase)
+        default_description = phase
+        phase_color = "green"
 
-    # Determine counter display value based on process type
+    title = description if description is not None else default_description
+
+    # Get config values for timing thresholds (if available)
+    multi_process = getattr(config_obj, "multi_process", False) if config_obj else False
+    slow_execution_threshold_low = (
+        getattr(config_obj, "slow_execution_threshold_low", timedelta(seconds=30))
+        if config_obj
+        else timedelta(seconds=30)
+    )
+    slow_execution_threshold_high = (
+        getattr(config_obj, "slow_execution_threshold_high", timedelta(minutes=1))
+        if config_obj
+        else timedelta(minutes=1)
+    )
+    slow_execution_threshold_extreme = (
+        getattr(config_obj, "slow_execution_threshold_extreme", timedelta(minutes=2))
+        if config_obj
+        else timedelta(minutes=2)
+    )
+
+    # Determine counter display
     if multi_process:
         counter_disp = skipped_counter.value if skipped_counter is not None else 0
     else:
         counter_disp = skipped_counter if skipped_counter is not None else 0
 
-    # Calculate elapsed time once
-    elapsed_time = datetime.now() - start_time
+    # Format elapsed time info
+    start_time_val = (
+        getattr(config_obj, "start_time", start_time) if config_obj else start_time
+    )
+    elapsed_time = datetime.now() - start_time_val
 
-    # Determine color and style based on elapsed time thresholds (checked in descending order)
+    if "total" in kwargs and "n" in kwargs:
+        total_items = kwargs["total"]
+        completed_items = kwargs["n"]
+        if elapsed_time.total_seconds() > 0 and total_items > 0:
+            items_per_sec = completed_items / elapsed_time.total_seconds()
+            rate_str = f"{items_per_sec:.2f} items/sec"
+            eta_sec = (
+                (total_items - completed_items) / items_per_sec
+                if items_per_sec > 0
+                else 0
+            )
+            eta_str = (
+                f"ETA: {eta_sec:.1f}s" if eta_sec < 3600 else f"ETA: {eta_sec/60:.1f}m"
+            )
+        else:
+            rate_str = ""
+            eta_str = ""
+    else:
+        rate_str = ""
+        eta_str = ""
+
+    # Build elapsed time string
+    elapsed_str = f"{elapsed_time.total_seconds():.1f}s"
+
+    # Determine color based on performance thresholds (descending order for priority)
     if elapsed_time > slow_execution_threshold_extreme:
         color_code = "red"
-        colour_val = Fore.RED + Style.DIM + stage_str
+        title_colored = Fore.RED + Style.BRIGHT + title
     elif elapsed_time > slow_execution_threshold_high:
         color_code = "red"
-        colour_val = Fore.RED + Style.BRIGHT + stage_str
+        title_colored = Fore.RED + title
     elif elapsed_time > slow_execution_threshold_low:
         color_code = "yellow"
-        colour_val = Fore.YELLOW + stage_str
+        title_colored = Fore.YELLOW + title
     else:
-        color_code = "green"
-        colour_val = Fore.GREEN + Style.DIM + stage_str
+        color_code = phase_color
+        title_colored = (
+            globals().get(f"Fore_{phase_color.upper()}", Fore.GREEN) + Style.DIM + title
+        )
 
-    # Set tqdm color using the correct attribute
+    # Set tqdm color (different attribute names for different tqdm versions)
     if hasattr(t, "colour"):
         t.colour = color_code
     elif hasattr(t, "color"):
         t.color = color_code
 
-    # Update progress bar description with the determined color formatting
-    t.set_description(
-        f"s: {counter_disp} | {current_pat_client_id_code} | task: {colour_val} | {n_docs_to_annotate}",
-    )
+    # Build comprehensive status line with consolidated information
+    status_parts = [f"[{phase_name}]"]
+
+    # Add counter if available
+    if counter_disp > 0:
+        status_parts.append(f"skip:{counter_disp}")
+
+    # Add patient ID if provided
+    if current_pat_client_id_code:
+        status_parts.append(current_pat_client_id_code)
+
+    # Add title with timing info
+    timing_info = f"{elapsed_str}"
+    if rate_str:
+        timing_info += f" ({rate_str})"
+    if eta_str:
+        timing_info += f", {eta_str}"
+
+    status_parts.append(f"{title_colored} [{timing_info}]")
+
+    # Add document count if available
+    if n_docs_to_annotate is not None and n_docs_to_annotate > 0:
+        status_parts.append(f"docs:{n_docs_to_annotate}")
+
+    # Add any additional kwargs as key:value pairs
+    for key, value in kwargs.items():
+        if key not in ["total", "n"] and value is not None:
+            if isinstance(value, (int, float)) or (
+                isinstance(value, str) and len(value) < 50
+            ):
+                status_parts.append(f"{key}:{value}")
+
+    # Final description string
+    final_desc = " | ".join(status_parts)
+
+    t.set_description(final_desc)
     t.refresh()
 
 
