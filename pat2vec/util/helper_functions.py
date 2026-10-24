@@ -26,6 +26,7 @@ except ImportError:
     EMPTY_ANNOT_COLS = []
 
 _warned_missing_tables: set[str] = set()
+_table_column_cache: dict[tuple[str, str | None], list[str]] = {}
 
 
 def get_ram_usage():
@@ -1079,21 +1080,28 @@ def get_df_from_db(
                 target_schema = schema
 
             inspector = inspect(connection)
-            if not inspector.has_table(target_table, schema=target_schema):
-                error_msg = f"Table '{target_table}' not found in database."
-                warn_key = f"{schema}.{table}"
-                if warn_on_missing:
-                    if warn_key not in _warned_missing_tables:
-                        logger.warning(f"{error_msg} Returning empty DataFrame.")
-                        _warned_missing_tables.add(warn_key)
-                else:
-                    logger.debug(f"{error_msg} Returning empty DataFrame.")
-                return pd.DataFrame()
 
-            table_columns = [
-                c["name"]
-                for c in inspector.get_columns(target_table, schema=target_schema)
-            ]
+            # Cache table column info to avoid repeated inspections
+            cache_key = (target_table, target_schema)
+            if cache_key not in _table_column_cache:
+                if not inspector.has_table(target_table, schema=target_schema):
+                    error_msg = f"Table '{target_table}' not found in database."
+                    warn_key = f"{schema}.{table}"
+                    if warn_on_missing:
+                        if warn_key not in _warned_missing_tables:
+                            logger.warning(f"{error_msg} Returning empty DataFrame.")
+                            _warned_missing_tables.add(warn_key)
+                    else:
+                        logger.debug(f"{error_msg} Returning empty DataFrame.")
+                    return pd.DataFrame()
+
+                table_columns = [
+                    c["name"]
+                    for c in inspector.get_columns(target_table, schema=target_schema)
+                ]
+                _table_column_cache[cache_key] = table_columns
+            else:
+                table_columns = _table_column_cache[cache_key]
 
             if columns is not None:
                 available_columns = [c for c in columns if c in table_columns]
@@ -1308,3 +1316,11 @@ def get_df_from_db_with_temporal_filter(
     except Exception as e:
         logger.error(f"Error with temporal database filter for {table}: {e}")
         return pd.DataFrame()
+
+
+def clear_table_column_cache() -> None:
+    """Clear the table column inspection cache to free memory.
+
+    Call this after completing batch operations to release cached metadata.
+    """
+    _table_column_cache.clear()

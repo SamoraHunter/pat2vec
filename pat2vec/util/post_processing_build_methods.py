@@ -8,7 +8,11 @@ from typing import Any
 import pandas as pd
 from tqdm import tqdm
 
-from pat2vec.util.helper_functions import get_df_from_db, get_ram_usage
+from pat2vec.util.helper_functions import (
+    clear_table_column_cache,
+    get_df_from_db,
+    get_ram_usage,
+)
 from pat2vec.util.post_processing_annotations import (
     EMPTY_ANNOT_COLS,
     retrieve_pat_annots_mct_epr,
@@ -469,6 +473,7 @@ def build_merged_epr_mct_annot_df(
             logger.warning(f"Could not perform deduplication on annotations: {e}")
 
     gc.collect()
+    clear_table_column_cache()
     return merged_path
 
 
