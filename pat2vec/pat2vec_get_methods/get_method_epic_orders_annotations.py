@@ -15,11 +15,12 @@ logger = logging.getLogger(__name__)
 def get_current_pat_epic_orders_annotations(
     current_pat_client_id_code: str,
     target_date_range: tuple,
-    epic_orders_annotations: pd.DataFrame | None,
+    epic_orders_annotations: pd.DataFrame | None = None,
     config_obj: object | None = None,
     t: object | None = None,
     cohort_searcher_with_terms_and_search: Callable | None = None,
     cat: object | None = None,
+    pat_batch: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Retrieves and processes Epic order annotations for a patient.
 
@@ -72,6 +73,8 @@ def get_current_pat_epic_orders_annotations(
         raise ValueError(
             msg,
         )
+    if epic_orders_annotations is None and pat_batch is not None:
+        epic_orders_annotations = pat_batch
 
     start_time = config_obj.start_time
     p_bar_entry = "annotations_epic_orders"
@@ -177,3 +180,6 @@ def get_current_pat_epic_orders_annotations(
         display(df_pat_target)
 
     return df_pat_target
+
+
+get_epic_orders_annotations = get_current_pat_epic_orders_annotations

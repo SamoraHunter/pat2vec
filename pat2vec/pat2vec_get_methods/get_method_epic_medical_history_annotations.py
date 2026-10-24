@@ -60,11 +60,12 @@ def _extract_problem_list_annotations(
 def get_current_pat_epic_medical_history_annotations(
     current_pat_client_id_code: str,
     target_date_range: tuple,
-    epic_medical_history_annotations: pd.DataFrame | None,
+    epic_medical_history_annotations: pd.DataFrame | None = None,
     config_obj: object | None = None,
     t: object | None = None,
     cohort_searcher_with_terms_and_search: Callable | None = None,
     cat: object | None = None,
+    pat_batch: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Retrieves and processes Epic medical history annotations for a patient.
 
@@ -140,7 +141,9 @@ def get_current_pat_epic_medical_history_annotations(
         raise ValueError(
             msg,
         )
-    if epic_medical_history_annotations is None:
+    if epic_medical_history_annotations is None and pat_batch is not None:
+        epic_medical_history_annotations = pat_batch
+    elif epic_medical_history_annotations is None:
         msg = "epic_medical_history_annotations cannot be None. Please provide a valid DataFrame."
         raise ValueError(
             msg,
@@ -284,3 +287,6 @@ def get_current_pat_epic_medical_history_annotations(
             )
 
     return processed_annotations
+
+
+get_epic_medical_history_annotations = get_current_pat_epic_medical_history_annotations

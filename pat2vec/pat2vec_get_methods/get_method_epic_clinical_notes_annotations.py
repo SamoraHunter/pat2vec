@@ -14,11 +14,12 @@ _logger = logging.getLogger(__name__)
 def get_current_pat_epic_clinical_notes_annotations(
     current_pat_client_id_code: str,
     target_date_range: tuple,
-    epic_clinical_notes_annotations: pd.DataFrame | None,
+    epic_clinical_notes_annotations: pd.DataFrame | None = None,
     config_obj: object | None = None,
     t: object | None = None,
     cohort_searcher_with_terms_and_search: Callable | None = None,
     cat: object | None = None,
+    pat_batch: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Retrieves and processes Epic clinical notes annotations for a patient.
 
@@ -68,7 +69,9 @@ def get_current_pat_epic_clinical_notes_annotations(
         raise ValueError(
             msg,
         )
-    if epic_clinical_notes_annotations is None:
+    if epic_clinical_notes_annotations is None and pat_batch is not None:
+        epic_clinical_notes_annotations = pat_batch
+    elif epic_clinical_notes_annotations is None:
         msg = "epic_clinical_notes_annotations cannot be None. Please provide a valid DataFrame."
         raise ValueError(
             msg,
@@ -196,3 +199,6 @@ def get_current_pat_epic_clinical_notes_annotations(
         )
 
     return processed_annotations
+
+
+get_epic_clinical_notes_annotations = get_current_pat_epic_clinical_notes_annotations

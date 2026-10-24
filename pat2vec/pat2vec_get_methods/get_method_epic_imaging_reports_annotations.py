@@ -14,11 +14,12 @@ _logger = logging.getLogger(__name__)
 def get_current_pat_epic_imaging_reports_annotations(
     current_pat_client_id_code: str,
     target_date_range: tuple,
-    epic_imaging_reports_annotations: pd.DataFrame | None,
+    epic_imaging_reports_annotations: pd.DataFrame | None = None,
     config_obj: object | None = None,
     t: object | None = None,
     cohort_searcher_with_terms_and_search: Callable | None = None,
     cat: object | None = None,
+    pat_batch: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Retrieves and processes Epic imaging reports annotations for a patient.
 
@@ -93,7 +94,9 @@ def get_current_pat_epic_imaging_reports_annotations(
         raise ValueError(
             msg,
         )
-    if epic_imaging_reports_annotations is None:
+    if epic_imaging_reports_annotations is None and pat_batch is not None:
+        epic_imaging_reports_annotations = pat_batch
+    elif epic_imaging_reports_annotations is None:
         msg = "epic_imaging_reports_annotations cannot be None. Please provide a valid DataFrame."
         raise ValueError(
             msg,
@@ -239,3 +242,6 @@ def get_current_pat_epic_imaging_reports_annotations(
         )
 
     return processed_annotations
+
+
+get_epic_imaging_reports_annotations = get_current_pat_epic_imaging_reports_annotations
