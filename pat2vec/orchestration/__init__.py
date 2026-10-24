@@ -27,13 +27,30 @@ import json
 from pathlib import Path
 from typing import Any
 
+try:
+    from typing import TypedDict
+except ImportError:
+    from typing_extensions import TypedDict
+
+
+class OrchestrationResult(TypedDict):
+    """Typing for orchestration result dictionary."""
+
+    success: bool
+    processed_count: int
+    error_count: int
+    stats: dict[str, Any]
+    output_path: str | None
+    patient_ids: list[str]
+
+
 from pat2vec.main_pat2vec import main as main_orchestrator
 
 
 def run_pat2vec(
     config_obj: Any,
     patient_subset: list[str] | None = None,
-) -> dict:
+) -> OrchestrationResult:
     """Run pat2vec feature extraction with structured output for orchestration integration.
 
     This function wraps the main orchestrator to provide structured results suitable
@@ -63,7 +80,7 @@ def run_pat2vec(
         ...     print(f"Errors: {result['error_count']}")
 
     """
-    original_patient_list = None
+    original_patient_list: str | None = None
 
     try:
         if patient_subset is not None:
@@ -115,7 +132,7 @@ def run_pat2vec(
 def run_batch(
     config_obj: Any,
     patient_batches: list[list[str]],
-) -> dict:
+) -> dict[str, Any]:
     """Process multiple patient batches sequentially with aggregated results.
 
     This function enables orchestrators to process cohorts in configurable batch sizes
