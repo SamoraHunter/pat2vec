@@ -12,7 +12,7 @@ from pat2vec.util.methods_annotation_json_to_dataframe import (
 )
 
 # Keep for now, might move later
-from pat2vec.util.methods_get import exist_check, update_pbar
+from pat2vec.util.methods_get import ProgressBarPhase, exist_check, update_pbar
 from pat2vec.util.post_processing_annotations import (
     EMPTY_ANNOT_COLS,
     join_icd10_codes_to_annot,
@@ -179,7 +179,7 @@ def check_pat_document_annotation_complete(
 
 
 def annot_pat_batch_docs(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     cat: Any,
     config_obj: Any,
@@ -190,7 +190,7 @@ def annot_pat_batch_docs(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame containing the documents to be annotated.
         cat: The loaded MedCAT `CAT` object.
         config_obj: The configuration object.
@@ -213,13 +213,13 @@ def annot_pat_batch_docs(
     n_docs_to_annotate = len(pat_batch)
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "annot_pat_batch_docs_get_entities_multi_texts",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="annotating docs",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     # Fill missing values with empty strings to ensure the output list of annotations
@@ -231,7 +231,7 @@ def annot_pat_batch_docs(
 
 
 def multi_annots_to_df_textual_obs(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     multi_annots: list[dict[str, Any]],
     config_obj: Any,
@@ -250,7 +250,7 @@ def multi_annots_to_df_textual_obs(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame of the original documents that were annotated.
         multi_annots: The list of annotation dictionaries from MedCAT.
         config_obj: The configuration object.
@@ -281,17 +281,17 @@ def multi_annots_to_df_textual_obs(
 
     current_pat_document_annotation_batch_path = os.path.join(
         pre_document_annotation_batch_path,
-        current_pat_client_idcode + ".csv",
+        current_pat_client_id_code + ".csv",
     )
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "multi_annots_to_df_textual_obs",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="converting doc annotations to DF",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     all_annot_dfs = []
@@ -300,7 +300,7 @@ def multi_annots_to_df_textual_obs(
         doc_to_annot_df = json_to_dataframe(
             json_data=multi_annots[i],
             doc=pat_batch.iloc[i],
-            current_pat_client_id_code=current_pat_client_idcode,
+            current_pat_client_id_code=current_pat_client_id_code,
             text_column=text_column,
             time_column=time_column,
             guid_column=guid_column,
@@ -314,7 +314,7 @@ def multi_annots_to_df_textual_obs(
         if doc_to_annot_df.empty and config_obj.testing:
             doc_to_annot_df = _ensure_synthetic_annotation_row(
                 doc=pat_batch.iloc[i],
-                current_pat_client_id_code=current_pat_client_idcode,
+                current_pat_client_id_code=current_pat_client_id_code,
                 time_column=time_column,
                 guid_column=guid_column,
                 text_column=text_column,
@@ -340,7 +340,7 @@ def multi_annots_to_df_textual_obs(
 
     save_annotations_to_db(
         final_df,
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         "ann_textual_obs",
         config_obj,
     )
@@ -349,7 +349,7 @@ def multi_annots_to_df_textual_obs(
 
 
 def multi_annots_to_df_epr_docs(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     multi_annots: list[dict[str, Any]],
     config_obj: Any,
@@ -364,7 +364,7 @@ def multi_annots_to_df_epr_docs(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame of the original documents that were annotated.
         multi_annots: The list of annotation dictionaries from MedCAT.
         config_obj: The configuration object.
@@ -393,17 +393,17 @@ def multi_annots_to_df_epr_docs(
 
     current_pat_document_annotation_batch_path = os.path.join(
         pre_document_annotation_batch_path,
-        current_pat_client_idcode + ".csv",
+        current_pat_client_id_code + ".csv",
     )
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "multi_annots_to_df_epr_docs",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="converting EPR doc annotations to DF",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     all_annot_dfs = []
@@ -412,7 +412,7 @@ def multi_annots_to_df_epr_docs(
         doc_to_annot_df = json_to_dataframe(
             json_data=multi_annots[i],
             doc=pat_batch.iloc[i],
-            current_pat_client_id_code=current_pat_client_idcode,
+            current_pat_client_id_code=current_pat_client_id_code,
             text_column=text_column,
             time_column=time_column,
             guid_column=guid_column,
@@ -426,7 +426,7 @@ def multi_annots_to_df_epr_docs(
         if doc_to_annot_df.empty and config_obj.testing:
             doc_to_annot_df = _ensure_synthetic_annotation_row(
                 doc=pat_batch.iloc[i],
-                current_pat_client_id_code=current_pat_client_idcode,
+                current_pat_client_id_code=current_pat_client_id_code,
                 time_column=time_column,
                 guid_column=guid_column,
                 text_column=text_column,
@@ -455,7 +455,7 @@ def multi_annots_to_df_epr_docs(
 
     save_annotations_to_db(
         final_df,
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         "ann_epr_docs",
         config_obj,
     )
@@ -464,7 +464,7 @@ def multi_annots_to_df_epr_docs(
 
 
 def multi_annots_to_df_reports(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     multi_annots: list[dict[str, Any]],
     config_obj: Any,
@@ -483,7 +483,7 @@ def multi_annots_to_df_reports(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame of the original report documents that were annotated.
         multi_annots: The list of annotation dictionaries from MedCAT.
         config_obj: The configuration object.
@@ -514,17 +514,17 @@ def multi_annots_to_df_reports(
 
     current_pat_document_annotation_batch_path = os.path.join(
         pre_document_annotation_batch_path,
-        current_pat_client_idcode + ".csv",
+        current_pat_client_id_code + ".csv",
     )
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "multi_annots_to_df_reports",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="converting report annotations to DF",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     all_annot_dfs = []
@@ -533,7 +533,7 @@ def multi_annots_to_df_reports(
         doc_to_annot_df = json_to_dataframe(
             json_data=multi_annots[i],
             doc=pat_batch.iloc[i],
-            current_pat_client_id_code=current_pat_client_idcode,
+            current_pat_client_id_code=current_pat_client_id_code,
             text_column=text_column,
             time_column=time_column,
             guid_column=guid_column,
@@ -547,7 +547,7 @@ def multi_annots_to_df_reports(
         if doc_to_annot_df.empty and config_obj.testing:
             doc_to_annot_df = _ensure_synthetic_annotation_row(
                 doc=pat_batch.iloc[i],
-                current_pat_client_id_code=current_pat_client_idcode,
+                current_pat_client_id_code=current_pat_client_id_code,
                 time_column=time_column,
                 guid_column=guid_column,
                 text_column=text_column,
@@ -572,7 +572,7 @@ def multi_annots_to_df_reports(
 
     save_annotations_to_db(
         final_df,
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         "ann_reports",
         config_obj,
     )
@@ -581,7 +581,7 @@ def multi_annots_to_df_reports(
 
 
 def multi_annots_to_df_epic_lab_results(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     multi_annots: list[dict[str, Any]],
     config_obj: Any,
@@ -597,7 +597,7 @@ def multi_annots_to_df_epic_lab_results(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame of the original documents that were annotated.
         multi_annots: The list of annotation dictionaries from MedCAT.
         config_obj: The configuration object.
@@ -622,13 +622,13 @@ def multi_annots_to_df_epic_lab_results(
     start_time = config_obj.start_time
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "multi_annots_to_df_epic_lab_results",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="converting Epic lab annotations to DF",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     all_annot_dfs = []
@@ -636,7 +636,7 @@ def multi_annots_to_df_epic_lab_results(
         doc_to_annot_df = json_to_dataframe(
             json_data=multi_annots[i],
             doc=pat_batch.iloc[i],
-            current_pat_client_id_code=current_pat_client_idcode,
+            current_pat_client_id_code=current_pat_client_id_code,
             text_column=text_column,
             time_column=time_column,
             guid_column=guid_column,
@@ -650,7 +650,7 @@ def multi_annots_to_df_epic_lab_results(
         if doc_to_annot_df.empty and config_obj.testing:
             doc_to_annot_df = _ensure_synthetic_annotation_row(
                 doc=pat_batch.iloc[i],
-                current_pat_client_id_code=current_pat_client_idcode,
+                current_pat_client_id_code=current_pat_client_id_code,
                 time_column=time_column,
                 guid_column=guid_column,
                 text_column=text_column,
@@ -666,7 +666,7 @@ def multi_annots_to_df_epic_lab_results(
     )
     save_annotations_to_db(
         final_df,
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         "ann_epic_lab_results",
         config_obj,
     )
@@ -674,7 +674,7 @@ def multi_annots_to_df_epic_lab_results(
 
 
 def multi_annots_to_df_epic_orders(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     multi_annots: list[dict[str, Any]],
     config_obj: Any,
@@ -690,7 +690,7 @@ def multi_annots_to_df_epic_orders(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame of the original documents that were annotated.
         multi_annots: The list of annotation dictionaries from MedCAT.
         config_obj: The configuration object.
@@ -720,17 +720,17 @@ def multi_annots_to_df_epic_orders(
 
     current_pat_document_annotation_batch_path = os.path.join(
         pre_document_annotation_batch_path,
-        current_pat_client_idcode + ".csv",
+        current_pat_client_id_code + ".csv",
     )
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "multi_annots_to_df_epic_orders",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="converting Epic orders annotations to DF",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     all_annot_dfs = []
@@ -739,7 +739,7 @@ def multi_annots_to_df_epic_orders(
         doc_to_annot_df = json_to_dataframe(
             json_data=multi_annots[i],
             doc=pat_batch.iloc[i],
-            current_pat_client_id_code=current_pat_client_idcode,
+            current_pat_client_id_code=current_pat_client_id_code,
             text_column=text_column,
             time_column=time_column,
             guid_column=guid_column,
@@ -753,7 +753,7 @@ def multi_annots_to_df_epic_orders(
         if doc_to_annot_df.empty and config_obj.testing:
             doc_to_annot_df = _ensure_synthetic_annotation_row(
                 doc=pat_batch.iloc[i],
-                current_pat_client_id_code=current_pat_client_idcode,
+                current_pat_client_id_code=current_pat_client_id_code,
                 time_column=time_column,
                 guid_column=guid_column,
                 text_column=text_column,
@@ -777,7 +777,7 @@ def multi_annots_to_df_epic_orders(
 
     save_annotations_to_db(
         final_df,
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         "ann_epic_orders",
         config_obj,
     )
@@ -785,7 +785,7 @@ def multi_annots_to_df_epic_orders(
 
 
 def multi_annots_to_df_epic_clinical_notes(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     multi_annots: list[dict[str, Any]],
     config_obj: Any,
@@ -801,7 +801,7 @@ def multi_annots_to_df_epic_clinical_notes(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame of the original documents that were annotated.
         multi_annots: The list of annotation dictionaries from MedCAT.
         config_obj: The configuration object.
@@ -831,17 +831,17 @@ def multi_annots_to_df_epic_clinical_notes(
 
     current_pat_document_annotation_batch_path = os.path.join(
         pre_document_annotation_batch_path,
-        current_pat_client_idcode + ".csv",
+        current_pat_client_id_code + ".csv",
     )
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "multi_annots_to_df_epic_clinical_notes",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="converting Epic clinical notes annotations to DF",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     all_annot_dfs = []
@@ -850,7 +850,7 @@ def multi_annots_to_df_epic_clinical_notes(
         doc_to_annot_df = json_to_dataframe(
             json_data=multi_annots[i],
             doc=pat_batch.iloc[i],
-            current_pat_client_id_code=current_pat_client_idcode,
+            current_pat_client_id_code=current_pat_client_id_code,
             text_column=text_column,
             time_column=time_column,
             guid_column=guid_column,
@@ -865,7 +865,7 @@ def multi_annots_to_df_epic_clinical_notes(
         if doc_to_annot_df.empty and config_obj.testing:
             doc_to_annot_df = _ensure_synthetic_annotation_row(
                 doc=pat_batch.iloc[i],
-                current_pat_client_id_code=current_pat_client_idcode,
+                current_pat_client_id_code=current_pat_client_id_code,
                 time_column=time_column,
                 guid_column=guid_column,
                 text_column=text_column,
@@ -894,7 +894,7 @@ def multi_annots_to_df_epic_clinical_notes(
 
     save_annotations_to_db(
         final_df,
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         "ann_epic_clinical_notes",
         config_obj,
     )
@@ -903,7 +903,7 @@ def multi_annots_to_df_epic_clinical_notes(
 
 
 def multi_annots_to_df_epic_clinical_notes_appointments(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     multi_annots: list[dict[str, Any]],
     config_obj: Any,
@@ -919,7 +919,7 @@ def multi_annots_to_df_epic_clinical_notes_appointments(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame of the original documents that were annotated.
         multi_annots: The list of annotation dictionaries from MedCAT.
         config_obj: The configuration object.
@@ -949,17 +949,17 @@ def multi_annots_to_df_epic_clinical_notes_appointments(
 
     current_pat_document_annotation_batch_path = os.path.join(
         pre_document_annotation_batch_path,
-        current_pat_client_idcode + ".csv",
+        current_pat_client_id_code + ".csv",
     )
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "multi_annots_to_df_epic_clinical_notes_appointments",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="converting Epic clinical notes appointments annotations to DF",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     all_annot_dfs = []
@@ -968,7 +968,7 @@ def multi_annots_to_df_epic_clinical_notes_appointments(
         doc_to_annot_df = json_to_dataframe(
             json_data=multi_annots[i],
             doc=pat_batch.iloc[i],
-            current_pat_client_id_code=current_pat_client_idcode,
+            current_pat_client_id_code=current_pat_client_id_code,
             text_column=text_column,
             time_column=time_column,
             guid_column=guid_column,
@@ -983,7 +983,7 @@ def multi_annots_to_df_epic_clinical_notes_appointments(
         if doc_to_annot_df.empty and config_obj.testing:
             doc_to_annot_df = _ensure_synthetic_annotation_row(
                 doc=pat_batch.iloc[i],
-                current_pat_client_id_code=current_pat_client_idcode,
+                current_pat_client_id_code=current_pat_client_id_code,
                 time_column=time_column,
                 guid_column=guid_column,
                 text_column=text_column,
@@ -1012,7 +1012,7 @@ def multi_annots_to_df_epic_clinical_notes_appointments(
 
     save_annotations_to_db(
         final_df,
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         "ann_epic_clinical_notes_appointments",
         config_obj,
     )
@@ -1021,7 +1021,7 @@ def multi_annots_to_df_epic_clinical_notes_appointments(
 
 
 def multi_annots_to_df_epic_imaging_reports(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     multi_annots: list[dict[str, Any]],
     config_obj: Any,
@@ -1037,7 +1037,7 @@ def multi_annots_to_df_epic_imaging_reports(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame of the original documents that were annotated.
         multi_annots: The list of annotation dictionaries from MedCAT.
         config_obj: The configuration object.
@@ -1067,17 +1067,17 @@ def multi_annots_to_df_epic_imaging_reports(
 
     current_pat_document_annotation_batch_path = os.path.join(
         pre_document_annotation_batch_path,
-        current_pat_client_idcode + ".csv",
+        current_pat_client_id_code + ".csv",
     )
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "multi_annots_to_df_epic_imaging_reports",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="converting Epic imaging reports annotations to DF",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     all_annot_dfs = []
@@ -1085,7 +1085,7 @@ def multi_annots_to_df_epic_imaging_reports(
         doc_to_annot_df = json_to_dataframe(
             json_data=multi_annots[i],
             doc=pat_batch.iloc[i],
-            current_pat_client_id_code=current_pat_client_idcode,
+            current_pat_client_id_code=current_pat_client_id_code,
             text_column=text_column,
             time_column=time_column,
             guid_column=guid_column,
@@ -1099,7 +1099,7 @@ def multi_annots_to_df_epic_imaging_reports(
         if doc_to_annot_df.empty and config_obj.testing:
             doc_to_annot_df = _ensure_synthetic_annotation_row(
                 doc=pat_batch.iloc[i],
-                current_pat_client_id_code=current_pat_client_idcode,
+                current_pat_client_id_code=current_pat_client_id_code,
                 time_column=time_column,
                 guid_column=guid_column,
                 text_column=text_column,
@@ -1123,7 +1123,7 @@ def multi_annots_to_df_epic_imaging_reports(
 
     save_annotations_to_db(
         final_df,
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         "ann_epic_imaging_reports",
         config_obj,
     )
@@ -1131,7 +1131,7 @@ def multi_annots_to_df_epic_imaging_reports(
 
 
 def multi_annots_to_df_epic_medical_history(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     multi_annots: list[dict[str, Any]],
     config_obj: Any,
@@ -1147,7 +1147,7 @@ def multi_annots_to_df_epic_medical_history(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame of the original documents that were annotated.
         multi_annots: The list of annotation dictionaries from MedCAT.
         config_obj: The configuration object.
@@ -1172,13 +1172,13 @@ def multi_annots_to_df_epic_medical_history(
     start_time = config_obj.start_time
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "multi_annots_to_df_epic_medical_history",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="converting Epic medical history annotations to DF",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     all_annot_dfs = []
@@ -1187,7 +1187,7 @@ def multi_annots_to_df_epic_medical_history(
         doc_to_annot_df = json_to_dataframe(
             json_data=multi_annots[i],
             doc=pat_batch.iloc[i],
-            current_pat_client_id_code=current_pat_client_idcode,
+            current_pat_client_id_code=current_pat_client_id_code,
             text_column=text_column,
             time_column=time_column,
             guid_column=guid_column,
@@ -1201,7 +1201,7 @@ def multi_annots_to_df_epic_medical_history(
         if doc_to_annot_df.empty and config_obj.testing:
             doc_to_annot_df = _ensure_synthetic_annotation_row(
                 doc=pat_batch.iloc[i],
-                current_pat_client_id_code=current_pat_client_idcode,
+                current_pat_client_id_code=current_pat_client_id_code,
                 time_column=time_column,
                 guid_column=guid_column,
                 text_column=text_column,
@@ -1218,7 +1218,7 @@ def multi_annots_to_df_epic_medical_history(
 
     save_annotations_to_db(
         final_df,
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         "ann_epic_medical_history",
         config_obj,
     )
@@ -1227,7 +1227,7 @@ def multi_annots_to_df_epic_medical_history(
 
 
 def multi_annots_to_df_mct(
-    current_pat_client_idcode: str,
+    current_pat_client_id_code: str,
     pat_batch: pd.DataFrame,
     multi_annots: list[dict[str, Any]],
     config_obj: Any,
@@ -1246,7 +1246,7 @@ def multi_annots_to_df_mct(
 
     Args:
     ----
-        current_pat_client_idcode: The patient identifier (ID code).
+        current_pat_client_id_code: The patient identifier (ID code).
         pat_batch: DataFrame of the original MCT documents that were annotated.
         multi_annots: The list of annotation dictionaries from MedCAT.
         config_obj: The configuration object.
@@ -1277,17 +1277,17 @@ def multi_annots_to_df_mct(
 
     current_pat_document_annotation_batch_path = os.path.join(
         pre_document_annotation_batch_path,
-        current_pat_client_idcode + ".csv",
+        current_pat_client_id_code + ".csv",
     )
 
     update_pbar(
-        current_pat_client_idcode,
-        start_time,
-        5,
-        "multi_annots_to_df_mct",
-        n_docs_to_annotate=n_docs_to_annotate,
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.ANNOTATING_DOCS,
+        description="converting MCT document annotations to DF",
         t=t,
         config_obj=config_obj,
+        n_docs_to_annotate=n_docs_to_annotate,
     )
 
     all_annot_dfs = []
@@ -1296,7 +1296,7 @@ def multi_annots_to_df_mct(
         doc_to_annot_df = json_to_dataframe(
             json_data=multi_annots[i],
             doc=pat_batch.iloc[i],
-            current_pat_client_id_code=current_pat_client_idcode,
+            current_pat_client_id_code=current_pat_client_id_code,
             text_column=text_column,
             time_column=time_column,
             guid_column=guid_column,
@@ -1310,7 +1310,7 @@ def multi_annots_to_df_mct(
         if doc_to_annot_df.empty and config_obj.testing:
             doc_to_annot_df = _ensure_synthetic_annotation_row(
                 doc=pat_batch.iloc[i],
-                current_pat_client_id_code=current_pat_client_idcode,
+                current_pat_client_id_code=current_pat_client_id_code,
                 time_column=time_column,
                 guid_column=guid_column,
                 text_column=text_column,
@@ -1335,7 +1335,7 @@ def multi_annots_to_df_mct(
 
     save_annotations_to_db(
         final_df,
-        current_pat_client_idcode,
+        current_pat_client_id_code,
         "ann_mct_docs",
         config_obj,
     )
