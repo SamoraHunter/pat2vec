@@ -4,14 +4,18 @@ import sys
 from pathlib import Path
 from typing import Any, Union
 
+logger = logging.getLogger(__name__)
+
 try:
     from medcat.cat import CAT
-except ImportError:
+
+    MEDCAT_AVAILABLE = True
+except ImportError as e:
+    MEDCAT_AVAILABLE = False
+    logger.error(f"MedCAT is NOT available: {e}")
     CAT = None
 
 from pat2vec.util.get_dummy_data_medcat_annotation import dummy_CAT
-
-logger = logging.getLogger(__name__)
 
 
 def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
@@ -43,9 +47,16 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
 
     Raises:
     ------
-        ValueError: If MedCAT is enabled but no valid model path can be found. # type: ignore
+        ValueError: If MedCAT is enabled but no valid model path can be found.
+        RuntimeError: If MedCAT is enabled but the library fails to load or the
+            model fails to load (hard failure with detailed debugging info).
 
     """
+    logger.debug(
+        f"Config - testing: {config_obj.testing}, medcat: {config_obj.medcat}, dummy_medcat_model: {config_obj.dummy_medcat_model}",
+    )
+    logger.debug(f"Override MedCAT model path: {config_obj.override_medcat_model_path}")
+
     if config_obj.verbosity >= 1:
         logger.info(
             f"Override MedCAT model path: {config_obj.override_medcat_model_path}",
@@ -54,12 +65,26 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
     if config_obj.testing:
         if config_obj.dummy_medcat_model:
             logger.info("Returning dummy_CAT for testing.")
-
             return dummy_CAT()
 
     model_path = None
 
     if config_obj.medcat:
+        logger.debug("MedCAT is enabled in configuration")
+
+        if not MEDCAT_AVAILABLE:
+            error_msg = (
+                "CRITICAL: MedCAT library is NOT available but 'medcat=True' in configuration.\n"
+                f"  - MedCAT import failed with error (see above)\n"
+                f"  - testing: {config_obj.testing}\n"
+                f"  - medcat: {config_obj.medcat}\n"
+                f"  - dummy_medcat_model: {config_obj.dummy_medcat_model}\n"
+                "  - Solution: Install MedCAT or set medcat=False / dummy_medcat_model=True for testing.\n"
+                "  - This is a hard failure - program cannot continue."
+            )
+            logger.critical(error_msg)
+            raise RuntimeError(error_msg)
+
         medcat_path = None
 
         # Check if the file exists
@@ -125,8 +150,32 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
             if config_obj.verbosity > 0:
                 logger.info(f"Loading MedCAT model from: {model_path}")
 
-            return CAT.load_model_pack(model_path)
+            try:
+                return CAT.load_model_pack(model_path)
+            except Exception as e:
+                error_msg = (
+                    f"CRITICAL: Failed to load MedCAT model from '{model_path}'.\n"
+                    f"  - Error type: {type(e).__name__}\n"
+                    f"  - Error message: {e}\n"
+                    f"  - Full path exists check: {os.path.exists(model_path)}\n"
+                    f"  - testing: {config_obj.testing}\n"
+                    f"  - medcat: {config_obj.medcat}\n"
+                    f"  - dummy_medcat_model: {config_obj.dummy_medcat_model}\n"
+                    "  - This is a hard failure - program cannot continue.\n"
+                    "  - Solution: Ensure MedCAT model pack exists and is valid, or use dummy_medcat_model=True for testing."
+                )
+                logger.critical(error_msg)
+                raise RuntimeError(error_msg) from e
         # Handle the case where none of the conditions matched
-        msg = "No valid model path found in the configuration."
-        raise ValueError(msg)
+        error_msg = (
+            f"No valid model path found in the configuration.\n"
+            f"  - testing: {config_obj.testing}\n"
+            f"  - medcat: {config_obj.medcat}\n"
+            f"  - dummy_medcat_model: {config_obj.dummy_medcat_model}\n"
+            f"  - override_medcat_model_path: {config_obj.override_medcat_model_path}\n"
+            "  - This is a hard failure - program cannot continue.\n"
+            "  - Solution: Provide a valid MedCAT model path or use dummy_medcat_model=True for testing."
+        )
+        logger.critical(error_msg)
+        raise ValueError(error_msg)
     return None
