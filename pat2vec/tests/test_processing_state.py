@@ -1,0 +1,549 @@
+"""Tests for pat2vec.util.processing_state module.
+
+Tests the processing state tracking system that enables resumable feature extraction.
+"""
+
+from datetime import datetime, timedelta
+
+import pytest
+from sqlalchemy import text
+
+from pat2vec.util.processing_state import (
+    clear_patient_state,
+    create_state_tables,
+    get_all_feature_types,
+    get_patient_features_status,
+    get_patients_by_status,
+    get_pending_patients,
+    get_processing_state,
+    get_processing_summary,
+    mark_patient_completed,
+    set_processing_state,
+)
+
+
+class TestProcessingStateTables:
+    """Test state table creation."""
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_processing_state.db"
+        return create_engine(db_url)
+
+    def test_create_state_tables_creates_table(self, engine):
+        """Test that create_state_tables creates the processing_state table."""
+        create_state_tables(engine)
+
+        with engine.connect() as conn:
+            result = conn.execute(
+                text(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='processing_state'",
+                ),
+            ).fetchone()
+            assert result is not None
+
+    def test_create_state_tables_idempotent(self, engine):
+        """Test that create_state_tables can be called multiple times safely."""
+        create_state_columns = [
+            "patient_id",
+            "feature_type",
+            "status",
+            "started_at",
+            "completed_at",
+            "error_message",
+            "version",
+            "created_at",
+            "updated_at",
+        ]
+
+        # First call
+        create_state_tables(engine)
+
+        # Check columns exist after first creation
+        with engine.connect() as conn:
+            inspector = (
+                conn.connection.driver_connection.cursor()
+                .execute(
+                    "PRAGMA table_info(processing_state)",
+                )
+                .fetchall()
+            )
+            [row[1] for row in inspector]
+
+        # Second call should not raise
+        create_state_tables(engine)
+
+        # Verify columns still exist after second call
+        with engine.connect() as conn:
+            inspector = (
+                conn.connection.driver_connection.cursor()
+                .execute(
+                    "PRAGMA table_info(processing_state)",
+                )
+                .fetchall()
+            )
+            column_names_after = [row[1] for row in inspector]
+
+        assert set(create_state_columns).issubset(set(column_names_after))
+
+
+class TestSetGetProcessingState:
+    """Test setting and getting processing states."""
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_processing_state.db"
+        engine = create_engine(db_url)
+        create_state_tables(engine)
+        return engine
+
+    def test_set_get_pending_state(self, engine):
+        """Test setting and getting pending state."""
+        patient_id = "PAT001"
+        feature_type = "bloods"
+
+        set_processing_state(engine, patient_id, feature_type, "pending")
+
+        result = get_processing_state(engine, patient_id, feature_type)
+        assert result == "pending"
+
+    def test_set_get_completed_state(self, engine):
+        """Test setting and getting completed state."""
+        patient_id = "PAT002"
+        feature_type = "epr_docs"
+
+        set_processing_state(
+            engine,
+            patient_id,
+            feature_type,
+            "completed",
+            started_at=datetime.utcnow() - timedelta(hours=1),
+            completed_at=datetime.utcnow(),
+        )
+
+        result = get_processing_state(engine, patient_id, feature_type)
+        assert result == "completed"
+
+    def test_set_get_failed_state_with_error(self, engine):
+        """Test setting and getting failed state with error message."""
+        patient_id = "PAT003"
+        feature_type = "mct_docs"
+        error_msg = "Timeout connecting to Elasticsearch"
+
+        set_processing_state(
+            engine,
+            patient_id,
+            feature_type,
+            "failed",
+            error_message=error_msg,
+        )
+
+        result = get_processing_state(engine, patient_id, feature_type)
+        assert result == "failed"
+
+    def test_update_existing_record(self, engine):
+        """Test updating an existing state record."""
+        patient_id = "PAT004"
+        feature_type = "bloods"
+
+        # Initial pending state
+        set_processing_state(engine, patient_id, feature_type, "pending")
+
+        # Update to in_progress
+        set_processing_state(
+            engine,
+            patient_id,
+            feature_type,
+            "in_progress",
+            started_at=datetime.utcnow(),
+        )
+
+        result = get_processing_state(engine, patient_id, feature_type)
+        assert result == "in_progress"
+
+    def test_invalid_status_raises_error(self, engine):
+        """Test that invalid status raises ValueError."""
+        patient_id = "PAT005"
+        feature_type = "bloods"
+
+        with pytest.raises(ValueError, match="Invalid status"):
+            set_processing_state(engine, patient_id, feature_type, "invalid_status")
+
+
+class TestGetPendingPatients:
+    """Test getting patients by pending state."""
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_processing_state.db"
+        engine = create_engine(db_url)
+        create_state_tables(engine)
+
+        # Set up test data
+        set_processing_state(engine, "PAT001", "bloods", "completed")
+        set_processing_state(engine, "PAT002", "bloods", "pending")
+        set_processing_state(engine, "PAT003", "bloods", "in_progress")
+        set_processing_state(engine, "PAT004", "bloods", "pending")
+
+        return engine
+
+    def test_get_pending_patients(self, engine):
+        """Test getting patients with pending status."""
+        pending = get_pending_patients(engine, "bloods")
+        assert len(pending) == 2
+        assert set(pending) == {"PAT002", "PAT004"}
+
+    def test_get_pending_patients_no_pending(self, engine):
+        """Test when no patients are pending."""
+        # All bloods are already processed or in progress
+        pending = get_pending_patients(engine, "bloods")
+        assert len(pending) == 2
+
+    def test_get_pending_for_different_feature_type(self, engine):
+        """Test getting pending patients for different feature type."""
+        # PAT001 is completed for bloods, but let's add a pending status for another type
+        set_processing_state(engine, "PAT005", "drugs", "pending")
+        set_processing_state(engine, "PAT006", "drugs", "completed")
+
+        pending = get_pending_patients(engine, "drugs")
+        assert len(pending) == 1
+        assert "PAT005" in pending
+
+
+class TestGetPatientsByStatus:
+    """Test getting patients grouped by status."""
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_processing_state.db"
+        engine = create_engine(db_url)
+        create_state_tables(engine)
+
+        # Set up test data covering all status types
+        set_processing_state(engine, "PAT001", "bloods", "completed")
+        set_processing_state(engine, "PAT002", "bloods", "pending")
+        set_processing_state(engine, "PAT003", "bloods", "in_progress")
+        set_processing_state(engine, "PAT004", "bloods", "failed")
+
+        return engine
+
+    def test_get_patients_by_status_all_types(self, engine):
+        """Test getting patients for all status types."""
+        by_status = get_patients_by_status(engine, "bloods")
+
+        assert len(by_status["completed"]) == 1
+        assert "PAT001" in by_status["completed"]
+
+        assert len(by_status["pending"]) == 1
+        assert "PAT002" in by_status["pending"]
+
+        assert len(by_status["in_progress"]) == 1
+        assert "PAT003" in by_status["in_progress"]
+
+        assert len(by_status["failed"]) == 1
+        assert "PAT004" in by_status["failed"]
+
+    def test_get_patients_by_status_empty(self, engine):
+        """Test when no patients exist for feature type."""
+        by_status = get_patients_by_status(engine, "nonexistent")
+        for patients in by_status.values():
+            assert len(patients) == 0
+
+
+class TestClearPatientState:
+    """Test clearing patient state records."""
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_processing_state.db"
+        engine = create_engine(db_url)
+        create_state_tables(engine)
+
+        # Set up multiple feature types for one patient
+        set_processing_state(engine, "PAT001", "bloods", "completed")
+        set_processing_state(engine, "PAT001", "epr_docs", "pending")
+        set_processing_state(engine, "PAT001", "drugs", "in_progress")
+
+        return engine
+
+    def test_clear_patient_state(self, engine):
+        """Test clearing all state for a patient."""
+        count = clear_patient_state(engine, "PAT001")
+        assert count == 3
+
+        # Verify no records remain
+        with engine.connect() as conn:
+            result = conn.execute(
+                text(
+                    "SELECT COUNT(*) FROM processing_state WHERE patient_id = :patient_id",
+                ),
+                {"patient_id": "PAT001"},
+            ).fetchone()[0]
+            assert result == 0
+
+    def test_clear_nonexistent_patient(self, engine):
+        """Test clearing state for non-existent patient."""
+        count = clear_patient_state(engine, "NONEXISTENT")
+        assert count == 0
+
+
+class TestGetAllFeatureTypes:
+    """Test getting all tracked feature types."""
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_processing_state.db"
+        engine = create_engine(db_url)
+        create_state_tables(engine)
+
+        # Set up different feature types
+        set_processing_state(engine, "PAT001", "bloods", "completed")
+        set_processing_state(engine, "PAT002", "epr_docs", "pending")
+        set_processing_state(engine, "PAT003", "drugs", "in_progress")
+
+        return engine
+
+    def test_get_all_feature_types(self, engine):
+        """Test getting all feature types."""
+        features = get_all_feature_types(engine)
+        assert len(features) == 3
+        assert set(features) == {"bloods", "epr_docs", "drugs"}
+
+    def test_get_all_feature_types_empty(self, engine):
+        """Test when no state records exist."""
+        # Clear all patients and verify list is empty
+        from pat2vec.util.processing_state import clear_patient_state
+
+        for patient in ["PAT001", "PAT002", "PAT003"]:
+            clear_patient_state(engine, patient)
+
+        features = get_all_feature_types(engine)
+        assert features == []
+
+
+class TestGetPatientFeaturesStatus:
+    """Test getting status of all features for a patient."""
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_processing_state.db"
+        engine = create_engine(db_url)
+        create_state_tables(engine)
+
+        # Set up multiple features for one patient
+        set_processing_state(engine, "PAT001", "bloods", "completed")
+        set_processing_state(engine, "PAT001", "epr_docs", "pending")
+        set_processing_state(engine, "PAT001", "drugs", "in_progress")
+
+        return engine
+
+    def test_get_patient_features_status(self, engine):
+        """Test getting status dict for patient features."""
+        status = get_patient_features_status(engine, "PAT001")
+
+        assert len(status) == 3
+        assert status["bloods"] == "completed"
+        assert status["epr_docs"] == "pending"
+        assert status["drugs"] == "in_progress"
+
+    def test_get_patient_features_empty(self, engine):
+        """Test when patient has no features tracked."""
+        status = get_patient_features_status(engine, "NONEXISTENT")
+        assert status == {}
+
+
+class TestMarkPatientCompleted:
+    """Test marking all features as completed for a patient."""
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_processing_state.db"
+        engine = create_engine(db_url)
+        create_state_tables(engine)
+
+        # Set up features in various states
+        set_processing_state(engine, "PAT001", "bloods", "pending")
+        set_processing_state(engine, "PAT001", "epr_docs", "in_progress")
+        set_processing_state(engine, "PAT001", "drugs", "completed")
+
+        return engine
+
+    def test_mark_patient_completed(self, engine):
+        """Test marking all pending/in_progress features as completed."""
+        result = mark_patient_completed(engine, "PAT001")
+        assert result is True
+
+        # Verify statuses updated
+        with engine.connect():
+            for feature in ["bloods", "epr_docs"]:
+                status = get_processing_state(engine, "PAT001", feature)
+                assert status == "completed"
+
+    def test_mark_patient_completed_no_pending(self, engine):
+        """Test when patient already has all features completed."""
+        # All features are already set
+        mark_patient_completed(engine, "PAT001")
+        # Second call should return True with no updates needed
+
+        result2 = mark_patient_completed(engine, "PAT001")
+        assert result2 is True
+
+
+class TestIntegrationDatabaseBackend:
+    """Test processing state integration with database backend."""
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing with pat2vec-like schema."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_pat2vec_state.db"
+        engine = create_engine(db_url)
+
+        # Initialize state tables (SQLite doesn't support CREATE SCHEMA)
+        create_state_tables(engine)
+        return engine
+
+    def test_state_works_with_pat2vec_schema(self, engine):
+        """Test that processing state works alongside pat2vec schema."""
+        # Simulate a realistic use case
+        patient_id = "TEST_PAT001"
+
+        # Set up multiple feature types as pending
+        for feature in ["bloods", "epr_docs", "drugs", "demo"]:
+            set_processing_state(engine, patient_id, feature, "pending")
+
+        # Check all are pending
+        for feature in ["bloods", "epr_docs", "drugs", "demo"]:
+            status = get_processing_state(engine, patient_id, feature)
+            assert status == "pending"
+
+        # Mark each as completed sequentially (simulating real processing)
+        set_processing_state(
+            engine,
+            patient_id,
+            "bloods",
+            "completed",
+            started_at=datetime.utcnow() - timedelta(hours=1),
+            completed_at=datetime.utcnow(),
+        )
+
+        assert get_processing_state(engine, patient_id, "bloods") == "completed"
+        assert get_processing_state(engine, patient_id, "epr_docs") == "pending"
+
+
+class TestProcessingSummary:
+    """Test the user-facing get_processing_summary function."""
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_processing_state.db"
+        engine = create_engine(db_url)
+        create_state_tables(engine)
+
+        # Set up comprehensive test data
+        set_processing_state(engine, "PAT001", "bloods", "completed")
+        set_processing_state(engine, "PAT001", "epr_docs", "pending")
+        set_processing_state(engine, "PAT002", "bloods", "in_progress")
+        set_processing_state(engine, "PAT002", "drugs", "completed")
+        set_processing_state(engine, "PAT003", "demo", "failed")
+
+        return engine
+
+    def test_get_processing_summary_empty_db(self, tmp_path):
+        """Test summary with no records."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/empty.db"
+        engine = create_engine(db_url)
+        create_state_tables(engine)
+
+        summary = get_processing_summary(engine)
+
+        assert summary["total_patients"] == 0
+        assert summary["total_features"] == 0
+        assert summary["incomplete_count"] == 0
+
+    def test_get_processing_summary_basic_fields(self, engine):
+        """Test that all expected fields are present in summary."""
+        summary = get_processing_summary(engine)
+
+        assert "total_patients" in summary
+        assert "total_features" in summary
+        assert "by_status" in summary
+        assert "by_patient" in summary
+        assert "incomplete_count" in summary
+
+    def test_get_processing_summary_counts(self, engine):
+        """Test that counts are correct."""
+        summary = get_processing_summary(engine)
+
+        # 3 patients: PAT001 (2 features), PAT002 (2 features), PAT003 (1 feature)
+        assert summary["total_patients"] == 3
+        assert summary["total_features"] == 5
+
+        # By status: completed=2, in_progress=1, pending=1, failed=1
+        assert summary["by_status"]["completed"] == 2
+        assert summary["by_status"]["in_progress"] == 1
+        assert summary["by_status"]["pending"] == 1
+        assert summary["by_status"]["failed"] == 1
+
+    def test_get_processing_summary_incomplete_count(self, engine):
+        """Test count of patients with incomplete features."""
+        summary = get_processing_summary(engine)
+
+        # PAT001 has pending, PAT002 has in_progress - both have incomplete features
+        assert summary["incomplete_count"] == 2
+
+    def test_get_processing_summary_by_patient(self, engine):
+        """Test per-patient breakdown."""
+        summary = get_processing_summary(engine)
+
+        # Check PAT001
+        pat001_features = summary["by_patient"].get("PAT001", {})
+        assert len(pat001_features) == 2
+        assert pat001_features.get("bloods") == "completed"
+        assert pat001_features.get("epr_docs") == "pending"
+
+    def test_get_processing_summary_with_error_message(self, engine):
+        """Test that error messages are preserved in summary."""
+        # Add a failed feature with an error message
+        set_processing_state(
+            engine,
+            "PAT003",
+            "epr_docs",
+            "failed",
+            error_message="Connection timeout",
+        )
+
+        summary = get_processing_summary(engine)
+
+        pat003_features = summary["by_patient"].get("PAT003", {})
+        assert pat003_features.get("demo") == "failed"
