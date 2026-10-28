@@ -749,9 +749,9 @@ def cohort_profile(df: pd.DataFrame, output_format: str = "csv") -> dict[str, An
     report = profiler.generate_report()
 
     if output_format == "csv":
-        profiler.export_to_csv("cohort_profile_report.csv")
+        profiler.export_to_csv("/tmp/cohort_profile_report.csv")
     elif output_format == "html":
-        profiler.export_to_html("cohort_profile_report.html")
+        profiler.export_to_html("/tmp/cohort_profile_report.html")
 
     return report
 
