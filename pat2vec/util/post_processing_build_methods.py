@@ -141,7 +141,9 @@ def _generic_merged_builder(
                         # Ensure consistency for append mode
                         df = df.reindex(columns=standard_cols)
 
-                    yield df
+                    # Only count as yielding data if the DataFrame has rows AFTER filtering
+                    if len(df) > 0:
+                        yield df
                     del df
                     # Aggressive cleanup after each table in the chunk to mitigate RAM doubling
                     gc.collect()
@@ -154,6 +156,7 @@ def _generic_merged_builder(
                 chunk_dfs = []
                 for pat_id in chunk_pats:
                     df = file_retriever(pat_id, config_obj)
+
                     if df.empty:
                         continue
 
@@ -228,6 +231,14 @@ def _generic_merged_builder(
     if not any_data_found:
         logger.warning(
             f"No data found for {output_filename}. Creating empty file with headers.",
+        )
+        pd.DataFrame(columns=standard_cols).to_csv(output_file_path, index=False)
+
+    # Ensure file exists even when post_chunk_processor filtered all rows
+    # This can happen when filtering (e.g., CUI filter) removes all matches
+    if not os.path.exists(output_file_path):
+        logger.warning(
+            f"No data output for {output_filename} but creating empty file with headers.",
         )
         pd.DataFrame(columns=standard_cols).to_csv(output_file_path, index=False)
 

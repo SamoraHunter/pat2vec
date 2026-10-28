@@ -1170,6 +1170,7 @@ def get_annotations_by_cui(
     config_obj: Any,
     cui_list: list[str] | list[int],
     overwrite: bool = False,
+    debug: bool = False,
 ) -> str:
     """Retrieves annotations filtered by CUI codes without loading full merged data into RAM.
 
@@ -1182,6 +1183,7 @@ def get_annotations_by_cui(
         config_obj: Configuration object with storage backend settings
         cui_list: List of CUI codes (strings or integers) to filter by
         overwrite: Whether to overwrite existing output file
+        debug: If True, enables verbose logging during execution
 
     Returns:
         Path to the filtered merged annotations CSV file
@@ -1201,6 +1203,13 @@ def get_annotations_by_cui(
         optimize_dtypes,
     )
 
+    if debug:
+        logger.setLevel(logging.DEBUG)
+        logger.info("Debug mode enabled for get_annotations_by_cui")
+        logger.debug(f"CUI list: {cui_list}")
+    else:
+        logger.setLevel(logging.INFO)
+
     # Convert CUIs to strings for comparison (most common storage format is string)
     cui_list_str = [str(cui) for cui in cui_list]
     cuis_set = set(cui_list_str)
@@ -1211,6 +1220,8 @@ def get_annotations_by_cui(
         # Convert CUI column to string for comparison (handles both int and str columns)
         df["cui"] = df["cui"].astype(str)
         filtered = df[df["cui"].isin(cuis_set)]
+        if debug:
+            logger.debug(f"Filtered {len(df)} rows to {len(filtered)} rows")
         return optimize_dtypes(filtered)
 
     return _generic_merged_builder(
