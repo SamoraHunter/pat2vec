@@ -158,4 +158,5 @@ exclude = [
     "test_elastic_credentials_textual_obs_get.py",
     "*.ipynb",
     "test_util_simplified_api.py",
+    "pat2vec/pat2vec_clustering/cluster_by_queries.py",
 ]

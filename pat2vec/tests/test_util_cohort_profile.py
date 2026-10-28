@@ -330,10 +330,10 @@ class TestCohortProfile(unittest.TestCase):
             }
         )
 
-        output_path = "/tmp/test_cohort_profile_func.html"
+        output_path = "/tmp/cohort_profile_report.html"
         report = cohort_profile(df, output_format="html")
 
-        self.assertTrue(Path("cohort_profile_report.html").exists())
+        self.assertTrue(Path(output_path).exists())
 
     def test_complete_workflow_end_to_end(self):
         """Test complete cohort profile workflow end-to-end."""
