@@ -1,11 +1,20 @@
 """Unit tests for document discovery and clustering module."""
 
+import sys
 import unittest
 
 import numpy as np
 import pandas as pd
 
+try:
+    import hdbscan
 
+    HAS_HDBSCAN = True
+except ImportError:
+    HAS_HDBSCAN = False
+
+
+@unittest.skipUnless(HAS_HDBSCAN, "hdbscan not installed")
 class TestDocumentClustererHelperFunctions(unittest.TestCase):
     """Test helper functions without requiring sentence-transformers."""
 
@@ -42,7 +51,7 @@ class TestDocumentClustererHelperFunctions(unittest.TestCase):
             {
                 "body_analysed": ["doc1", "doc2"],
                 "label": [0, 1],
-            }
+            },
         )
 
         summary = clusterer.get_cluster_summary(df, cluster_labels=[-1, -1])
@@ -88,7 +97,7 @@ class TestDocumentClustererWithMockEmbeddings(unittest.TestCase):
                     "financial invoice",
                     "financial billing",
                 ],
-            }
+            },
         )
 
         result = self.clusterer.kmeans(df, n_clusters=2)
@@ -105,6 +114,10 @@ class TestDocumentClustererWithMockEmbeddings(unittest.TestCase):
         self.assertIn("cluster_labels", result)
         self.assertEqual(result["n_clusters"], 2)
 
+    @unittest.skipIf(
+        HAS_HDBSCAN,
+        "_SKIP because hdbscan is installed (test requires missing library)",
+    )
     def test_hdbscan_clustering_without_library(self):
         """Test that HDBSCAN raises ImportError without library."""
         df = pd.DataFrame({"body_analysed": ["doc1", "doc2"]})
@@ -119,7 +132,7 @@ class TestDocumentClustererWithMockEmbeddings(unittest.TestCase):
         df = pd.DataFrame(
             {
                 "body_analysed": ["doc1", "doc2", "doc3"],
-            }
+            },
         )
 
         labels = [0, 0, 1]
@@ -170,7 +183,7 @@ class TestDocumentClustererEdgeCases(unittest.TestCase):
                     "financial invoice",
                     "administrative form",
                 ],
-            }
+            },
         )
 
         methods = ["kmeans", "hierarchical"]
@@ -185,8 +198,6 @@ class TestMockHDBSCAN(unittest.TestCase):
 
     def setUp(self):
         """Set up test with mock hdbscan and mocked embeddings."""
-        import sys
-
         from pat2vec.pat2vec_semantic.document_discovery import DocumentClusterer
 
         class MockModel:
@@ -219,8 +230,6 @@ class TestMockHDBSCAN(unittest.TestCase):
 
     def tearDown(self):
         """Clean up mock module."""
-        import sys
-
         if "hdbscan" in sys.modules:
             del sys.modules["hdbscan"]
 
@@ -229,7 +238,7 @@ class TestMockHDBSCAN(unittest.TestCase):
         df = pd.DataFrame(
             {
                 "body_analysed": ["doc1", "doc2", "doc3"],
-            }
+            },
         )
 
         result = self.clusterer.hdbscan(df, min_cluster_size=2)
@@ -243,8 +252,6 @@ class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
 
     def test_default_hdbscan_method(self):
         """Test default method selection with mock hdbscan to avoid ImportError."""
-        import sys
-
         from pat2vec.pat2vec_semantic.document_discovery import (
             discover_document_families,
         )
@@ -294,7 +301,7 @@ class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
                     "financial invoice",
                     "administrative form",
                 ],
-            }
+            },
         )
 
         result = discover_document_families(df, method="kmeans", n_clusters=2)
