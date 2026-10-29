@@ -30,8 +30,7 @@ def _normalize_ollama_base_url(base_url: str) -> str:
 
     """
     normalized = base_url.rstrip("/")
-    normalized = normalized.removesuffix("/v1")
-    return normalized
+    return normalized.removesuffix("/v1")
 
 
 def _check_ollama_connection(ollama_base_url: str, timeout: int = 5) -> bool:
@@ -337,10 +336,11 @@ def _build_classification_prompt(doc_text: str, queries: list[str]) -> str:
         "- Document:\n"
         f"{doc_text[:2000]}...\n\n"
         "- Available categories (index: description):\n"
-        f"{queries_str}\n\n"
+        f"{queries_str}\n"
+        f"- {len(queries)}: Unknown/None - for documents that do not match any of the above categories\n\n"
         'Return a JSON object with format: {"category_index": N, "confidence": X.XX}\n'
         "- category_index: The index number of the most appropriate category (0-based), "
-        "or -1 if none match.\n"
+        f"or {len(queries)} if none match.\n"
         "- confidence: A float between 0.0 and 1.0 representing your confidence.\n\n"
         "IMPORTANT: Return ONLY valid JSON. Do not include any other text, "
         "explanations, or formatting."
@@ -376,8 +376,8 @@ def _parse_llm_response(llm_output: str, n_queries: int) -> tuple[int | None, fl
                         f"Could not parse category_index '{query_index}' as integer",
                     )
                 else:
-                    # -1 means no match found (valid in this context)
-                    if query_index == -1:
+                    # -1 or n_queries means no match found (valid in this context)
+                    if query_index in (-1, n_queries):
                         return None, 0.0
 
                     if 0 <= query_index < n_queries:
@@ -413,8 +413,8 @@ def _parse_llm_response(llm_output: str, n_queries: int) -> tuple[int | None, fl
         logger.warning(f"Could not parse '{numbers[0]}' as integer")
         return None, 0.0
 
-    # -1 means no match found (valid in this context)
-    if query_index == -1:
+    # -1 or n_queries means no match found (valid in this context)
+    if query_index in (-1, n_queries):
         return None, 0.0
 
     # Validate index is within bounds
@@ -902,6 +902,7 @@ def cluster_docs_all(
         queries: List of query descriptions for clustering/classification
         text_column: Column containing document text
         method: Clustering method ("kmeans", "hdbscan", "hierarchical", or "all")
+            Note: Use "batched_kmeans" only with cluster_docs_batched(), not this function.
         model_name: Sentence-transformers model name
         model_path: Path to local embedding model
         ollama_base_url: Base URL for Ollama API
@@ -911,17 +912,25 @@ def cluster_docs_all(
         enable_kmeans: Enable k-means clustering
         enable_hdbscan: Enable HDBSCAN clustering
         enable_hierarchical: Enable hierarchical clustering
-        enable_semantic_clustering: Enable semantic similarity based clustering
+        enable_semantic_clustering: Enable semantic similarity based clustering (adds semantic columns)
         enable_llm_classification: Enable LLM-based document classification
         use_approximate: Use approximate nearest neighbor search for large datasets
-        batch_size: Batch size for batched processing
+        batch_size: Batch size for batched processing (not used by this function)
         show_progress: Show progress bar
         verbose: Enable detailed logging (default=False)
 
     Returns:
         DataFrame with all cluster columns and LLM classification results
 
+    Raises:
+        ValueError: If invalid method is specified
+
     """
+    valid_methods = ("kmeans", "hdbscan", "hierarchical", "all")
+    if method not in valid_methods:
+        msg = f"Invalid method '{method}' for cluster_docs_all(). Valid methods: {valid_methods}"
+        raise ValueError(msg)
+
     # Warm-up check for Ollama - but don't fail since other methods still work
     _check_ollama_connection(ollama_base_url, timeout=5)
 
@@ -976,13 +985,26 @@ def cluster_docs_all(
 
     from sklearn.cluster import AgglomerativeClustering, KMeans
 
-    if method in ("kmeans", "all") and enable_kmeans:
+    valid_methods = ("kmeans", "hdbscan", "hierarchical", "all")
+    run_kmeans = (
+        method in valid_methods and enable_kmeans and (method in {"kmeans", "all"})
+    )
+    run_hdbscan = (
+        method in valid_methods and enable_hdbscan and (method in {"hdbscan", "all"})
+    )
+    run_hierarchical = (
+        method in valid_methods
+        and enable_hierarchical
+        and (method in {"hierarchical", "all"})
+    )
+
+    if run_kmeans:
         n_clusters = min(10, len(df))
         clusterer = KMeans(n_clusters=n_clusters, random_state=42)
         labels = clusterer.fit_predict(embeddings)
         result_df["kmeans_cluster"] = labels
 
-    if method in ("hdbscan", "all") and enable_hdbscan:
+    if run_hdbscan:
         try:
             import hdbscan
         except ImportError as e:
@@ -993,13 +1015,32 @@ def cluster_docs_all(
         labels = clusterer.fit_predict(embeddings)
         result_df["hdbscan_cluster"] = labels
 
-    if method in ("hierarchical", "all") and enable_hierarchical:
+    if run_hierarchical:
         n_clusters = min(10, len(df))
         clusterer = AgglomerativeClustering(n_clusters=n_clusters)
         labels = clusterer.fit_predict(embeddings)
         result_df["hierarchical_cluster"] = labels
 
+    # Add query-based semantic similarity columns for interpretability
+    if queries and enable_semantic_clustering:
+        from sklearn.metrics.pairwise import cosine_similarity
+
+        query_similarities = cosine_similarity(embeddings, query_embeddings)
+
+        for pos in range(len(result_df)):
+            best_query_idx = int(np.argmax(query_similarities[pos]))
+            max_similarity = float(query_similarities[pos][best_query_idx])
+
+            result_df.at[result_df.index[pos], "semantic_best_match"] = queries[
+                best_query_idx
+            ]
+            result_df.at[result_df.index[pos], "semantic_similarity_score"] = (
+                max_similarity
+            )
+
     if enable_llm_classification:
+        result_df["llm_document_type"] = pd.NA
+        result_df["llm_score"] = pd.NA
         normalized_url = _normalize_ollama_base_url(ollama_base_url)
         doc_iterator = (
             tqdm(
@@ -1024,16 +1065,20 @@ def cluster_docs_all(
                 verbose=verbose,
             )
 
-            if llm_category is not None and llm_category >= len(queries):
+            unknown_index = len(queries)
+            if llm_category is not None and llm_category > unknown_index:
                 logger.warning(
-                    f"LLM returned out-of-range index {llm_category} (max={len(queries)-1})",
+                    f"LLM returned out-of-range index {llm_category} (max={unknown_index})",
                 )
                 llm_category = None
 
             if llm_category is not None:
-                result_df.at[result_df.index[pos], "llm_document_type"] = queries[
-                    llm_category
-                ]
+                if llm_category == unknown_index:
+                    result_df.at[result_df.index[pos], "llm_document_type"] = "Unknown"
+                else:
+                    result_df.at[result_df.index[pos], "llm_document_type"] = queries[
+                        llm_category
+                    ]
                 result_df.at[result_df.index[pos], "llm_score"] = score
             else:
                 semantic_category, semantic_score = _semantic_classification(
@@ -1301,5 +1346,250 @@ def plot_query_similarity_distribution(
     ax.set_title(title or "Document Similarity to Queries")
 
     plt.colorbar(im, ax=ax, label="Similarity Score")
+    plt.tight_layout()
+    return fig
+
+
+def get_cluster_descriptions(
+    df: pd.DataFrame,
+    queries: list[str],
+    text_column: str = "body_analysed",
+) -> dict[str, str]:
+    """Generate descriptive names for clusters based on query matching.
+
+    Args:
+        df: Clustered DataFrame with semantic similarity columns
+        queries: List of query descriptions used for classification
+        text_column: Column containing document text
+
+    Returns:
+        Dict mapping cluster_id to human-readable description
+
+    """
+    if "semantic_best_match" not in df.columns:
+        msg = "semantic_best_match column not found. Run clustering with enable_semantic_clustering=True"
+        raise ValueError(msg)
+
+    descriptions = {}
+
+    unique_clusters = set()
+    for col in df.columns:
+        if "cluster" in col.lower():
+            unique_clusters.update(df[col].dropna().unique())
+
+    if len(unique_clusters) == 0:
+        return descriptions
+
+    for cluster_id in sorted(unique_clusters, key=lambda x: (x is None, x)):
+        mask = pd.Series([False] * len(df), index=df.index)
+
+        for col in df.columns:
+            if "cluster" in col.lower():
+                mask |= df[col].astype(str) == str(cluster_id)
+
+        cluster_df = df[mask]
+
+        if cluster_df.empty:
+            continue
+
+        query_counts = cluster_df["semantic_best_match"].value_counts()
+        top_query = query_counts.index[0] if len(query_counts) > 0 else "General"
+
+        sample_texts = cluster_df[text_column].dropna().head(3).tolist()
+        sample_sentences = [t[:100].replace("\n", " ") for t in sample_texts]
+
+        descriptions[str(cluster_id)] = f"Cluster {cluster_id}: {top_query}" + (
+            f"\nSample: {sample_sentences[0]}..." if sample_sentences else ""
+        )
+
+    return descriptions
+
+
+def plot_method_comparison(
+    df: pd.DataFrame,
+    cluster_cols: list[str] | None = None,
+    title: str | None = None,
+) -> Any:
+    """Compare clustering results across different methods.
+
+    Args:
+        df: Clustered DataFrame
+        cluster_cols: List of cluster columns to compare (defaults to all *_cluster cols)
+        title: Plot title
+
+    Returns:
+        Matplotlib figure object showing agreement between methods
+
+    """
+    import matplotlib.pyplot as plt
+
+    if cluster_cols is None:
+        cluster_cols = [
+            col
+            for col in df.columns
+            if "cluster" in col.lower() and col != "semantic_best_match"
+        ]
+
+    cluster_cols = [c for c in cluster_cols if df[c].dtype.kind in "iufc"]
+
+    if len(cluster_cols) < 2:
+        msg = f"Need at least 2 cluster columns to compare, got {len(cluster_cols)}"
+        raise ValueError(msg)
+
+    from sklearn.metrics import adjusted_rand_score
+
+    n_methods = len(cluster_cols)
+    agreement_matrix = pd.DataFrame(
+        index=cluster_cols,
+        columns=cluster_cols,
+        dtype=float,
+    )
+
+    for col1 in cluster_cols:
+        for col2 in cluster_cols:
+            if col1 == col2:
+                agreement_matrix.loc[col1, col2] = 1.0
+            else:
+                clean_df = df[[col1, col2]].dropna()
+                if len(clean_df) > 1:
+                    score = adjusted_rand_score(
+                        clean_df[col1].astype(int),
+                        clean_df[col2].astype(int),
+                    )
+                    agreement_matrix.loc[col1, col2] = max(0, score)
+                else:
+                    agreement_matrix.loc[col1, col2] = 0.0
+
+    fig, ax = plt.subplots(figsize=(max(8, n_methods * 1.5), max(6, n_methods * 1.2)))
+    im = ax.imshow(agreement_matrix.values, cmap="RdYlBu", vmin=0, vmax=1)
+
+    ax.set_xticks(range(n_methods))
+    ax.set_yticks(range(n_methods))
+    ax.set_xticklabels(cluster_cols, rotation=45, ha="right")
+    ax.set_yticklabels(cluster_cols)
+
+    plt.colorbar(im, ax=ax, label="Agreement (ARI)")
+
+    for i in range(n_methods):
+        for j in range(n_methods):
+            color = "white" if agreement_matrix.values[i, j] > 0.7 else "black"
+            ax.text(
+                j,
+                i,
+                f"{agreement_matrix.values[i, j]:.2f}",
+                ha="center",
+                va="center",
+                color=color,
+            )
+
+    ax.set_title(title or "Clustering Method Agreement (Adjusted Rand Index)")
+    plt.tight_layout()
+    return fig
+
+
+def plot_cluster_vs_document_type(
+    df: pd.DataFrame,
+    method: str = "kmeans",
+    title: str | None = None,
+) -> Any:
+    """Plot cluster distribution broken down by document type/description.
+
+    Args:
+        df: Clustered DataFrame
+        method: Clustering method (e.g., "kmeans", "hierarchical")
+        title: Plot title
+
+    Returns:
+        Matplotlib figure object showing document types per cluster
+
+    """
+    import matplotlib.pyplot as plt
+
+    cluster_col = f"{method}_cluster"
+    if cluster_col not in df.columns:
+        msg = f"Cluster column '{cluster_col}' not found"
+        raise ValueError(msg)
+
+    if (
+        "document_description" not in df.columns
+        and "obscatalogmasteritem_displayname" not in df.columns
+    ):
+        msg = "Need 'document_description' or 'obscatalogmasteritem_displayname' column"
+        return None
+
+    doc_type_col = (
+        "document_description"
+        if "document_description" in df.columns
+        else "obscatalogmasteritem_displayname"
+    )
+
+    cluster_df = df[[cluster_col, doc_type_col]].dropna()
+    if len(cluster_df) == 0:
+        return None
+
+    cross_tab = pd.crosstab(
+        cluster_df[cluster_col],
+        cluster_df[doc_type_col].apply(lambda x: str(x)[:50]),
+    )
+
+    fig, ax = plt.subplots(figsize=(12, max(6, len(cross_tab) * 0.4)))
+    cross_tab.plot(kind="bar", stacked=True, ax=ax, colormap="Set3")
+
+    ax.set_xlabel(method.replace("_cluster", "").replace("_", " ").title())
+    ax.set_ylabel("Document Count")
+    ax.set_title(title or f"Cluster Distribution by Document Type ({method})")
+    ax.legend(
+        title=doc_type_col.replace("_", " ").title(),
+        bbox_to_anchor=(1.02, 1),
+        loc="upper left",
+    )
+
+    plt.tight_layout()
+    return fig
+
+
+def plot_semantic_query_breakdown(
+    df: pd.DataFrame,
+    queries: list[str],
+    title: str | None = None,
+) -> Any:
+    """Plot how documents are distributed across semantic query matches.
+
+    Args:
+        df: Clustered DataFrame with semantic_best_match column
+        queries: Original query descriptions
+        title: Plot title
+
+    Returns:
+        Matplotlib figure object
+
+    """
+    import matplotlib.pyplot as plt
+
+    if "semantic_best_match" not in df.columns:
+        msg = "semantic_best_match column not found"
+        raise ValueError(msg)
+
+    match_counts = df["semantic_best_match"].value_counts()
+
+    fig, ax = plt.subplots(figsize=(10, max(6, len(match_counts) * 0.4)))
+
+    bars = ax.barh(range(len(match_counts)), match_counts.values)
+    ax.set_yticks(range(len(match_counts)))
+    ax.set_yticklabels([str(m)[:80] for m in match_counts.index])
+
+    ax.set_xlabel("Number of Documents")
+    ax.set_title(
+        title or "Documents Matched to Query Descriptions (Semantic Similarity)"
+    )
+
+    for bar, count in zip(bars, match_counts.values, strict=False):
+        ax.text(
+            bar.get_width() + 0.1,
+            bar.get_y() + bar.get_height() / 2,
+            str(count),
+            va="center",
+        )
+
     plt.tight_layout()
     return fig
