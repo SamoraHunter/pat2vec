@@ -89,6 +89,14 @@ dev = [
     "pytest-xdist"
 ]
 
+# Document type classification optional dependencies
+doctype = [
+    "sentence-transformers>=2.2.0",
+    "scikit-learn>=1.6.1",
+    "hdbscan",  # For type discovery clustering
+    "umap-learn",  # For dimensionality reduction in discovery
+]
+
 [tool.pytest.ini_options]
 testpaths = ["pat2vec/tests"]
 

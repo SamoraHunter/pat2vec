@@ -269,3 +269,6 @@ ELASTICSEARCH_INDEX_CONFIG.json
 models/*
 notebooks/tmp/*
 tmp/*
+
+# PyPI mirror configuration
+.pypi_mirror

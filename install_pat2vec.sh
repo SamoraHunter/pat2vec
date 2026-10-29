@@ -7,10 +7,15 @@ CLONE_REPOS=true
 FORCE_CLEAN=false
 INSTALL_MODE="lite"  # Default to lite installation
 DEV_MODE=false
+PYTHON_OVERRIDE=""  # May be set via --python option or PYTHON_ENV variable
 # Store the absolute path to global_files directory (one level up from pat2vec)
 SCRIPT_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 GLOBAL_FILES_DIR="$(dirname "$SCRIPT_DIR")"
 CUSTOM_GLOBAL_FILES_DIR=""  # May be overridden by --global-files-dir
+
+# PyPI mirror configuration (private internal mirror)
+# Set PYPI_MIRROR_URL to use internal mirror, otherwise defaults to official PyPI
+PYPI_MIRROR_URL="${PYPI_MIRROR_URL:-}"
 
 show_help() {
     echo "Usage: ./install_pat2vec.sh [OPTIONS]"
@@ -19,10 +24,16 @@ show_help() {
     echo "  -p, --proxy                   Install with proxy support"
     echo "  --no-clone                    Skip git clone operations"
     echo "  -f, --force                   Remove existing files and perform fresh install"
+    echo "  --rebuild                     Rebuild virtual environment even if it exists (requires different Python version)"
     echo "  -a, --all                     Install all components (overrides default lite installation)"
     echo "  --dev                         Install development dependencies"
     echo "  --name <name>                 Name for the virtual environment (default: pat2vec_env)"
     echo "  --global-files-dir <path>     Override the global files directory (default: parent of pat2vec)"
+    echo "  --python <path>               Explicit path to Python interpreter to use"
+    echo ""
+    echo "Environment variables:"
+    echo "  PYTHON_ENV                    Explicit path to Python interpreter (takes precedence over --name, overridden by --python)"
+    echo "  PYPI_MIRROR_URL               Override PyPI mirror URL (default: official PyPI)"
     echo ""
     echo "Dev container example:"
     echo "  bash install_pat2vec.sh --dev --name pat2vec_devcontainer --global-files-dir \"\$HOME/.pat2vec_global\""
@@ -190,6 +201,10 @@ main() {
 
 (
     # Run in a subshell with -e to exit immediately on error without killing the parent shell.
+    # Source .env file if it exists (for environment variables like INTERNAL_PYPI_MIRROR)
+    if [ -f ".env" ]; then
+        source ./.env 2>/dev/null || true
+    fi
     set -e
 
 # Parse command line arguments
@@ -198,6 +213,7 @@ while [[ $# -gt 0 ]]; do
         -p|--proxy) PROXY_MODE=true; shift;;
         --no-clone) CLONE_REPOS=false; shift;;
         -f|--force) FORCE_CLEAN=true; shift;;
+        --rebuild) FORCE_CLEAN=true; shift;;
         -a|--all) INSTALL_MODE="all"; shift;;
         --dev) DEV_MODE=true; shift;;
         --name)
@@ -215,10 +231,22 @@ while [[ $# -gt 0 ]]; do
             fi
             CUSTOM_GLOBAL_FILES_DIR="$2"
             shift 2;;
+        --python)
+            if [ -z "$2" ] || [[ "$2" == -* ]]; then
+                echo "ERROR: --python requires a path argument." >&2
+                exit 1
+            fi
+            PYTHON_OVERRIDE="$2"
+            shift 2;;
         -h|--help) show_help; return 0;;
         *) echo "Unknown option: $1"; show_help; exit 1;;
     esac
 done
+
+# Check for PYTHON_ENV environment variable if --python not specified
+if [ -z "$PYTHON_OVERRIDE" ] && [ -n "$PYTHON_ENV" ]; then
+    PYTHON_OVERRIDE="$PYTHON_ENV"
+fi
 
 # Apply custom global files dir if provided, otherwise use the default
 if [ -n "$CUSTOM_GLOBAL_FILES_DIR" ]; then
@@ -228,13 +256,26 @@ if [ -n "$CUSTOM_GLOBAL_FILES_DIR" ]; then
     mkdir -p "$GLOBAL_FILES_DIR" || { echo "ERROR: Could not create directory: $GLOBAL_FILES_DIR" >&2; exit 1; }
 fi
 
-# Validate proxy variables if proxy mode is enabled
+
+# Handle PyPI mirror configuration (backward compatible with --proxy mode)
+PIP_INDEX_ARGS=()
+
+# Check for old proxy mode variables (INTERNAL_PROXY_HOST, INTERNAL_PYPI_MIRROR)
 if [ "$PROXY_MODE" = true ]; then
     if [ -z "$INTERNAL_PROXY_HOST" ] || [ -z "$INTERNAL_PYPI_MIRROR" ]; then
         echo "ERROR: Proxy mode (-p/--proxy) requires INTERNAL_PROXY_HOST and INTERNAL_PYPI_MIRROR environment variables to be set." >&2
         exit 1
     fi
+    echo "Using proxy/mirror mode with INTERNAL_PYPI_MIRROR"
+    PIP_INDEX_ARGS=("--trusted-host" "$INTERNAL_PROXY_HOST" "-i" "$INTERNAL_PYPI_MIRROR")
+else
+    # Check for new PYPI_MIRROR_URL environment variable (non-proxy mode)
+    if [ -n "$PYPI_MIRROR_URL" ]; then
+        echo "Using PyPI mirror: $PYPI_MIRROR_URL"
+        PIP_INDEX_ARGS=("-i" "$PYPI_MIRROR_URL" "--trusted-host" "$(echo "$PYPI_MIRROR_URL" | sed -E 's|^https?://||' | cut -d'/' -f1)")
+    fi
 fi
+
 
 # Verify we're in the pat2vec directory
 if [[ ! "$(basename "$(pwd)")" == "pat2vec" ]]; then
@@ -269,24 +310,186 @@ if [ "$FORCE_CLEAN" = true ] && [ -d "$VENV_DIR" ]; then
     rm -rf "$VENV_DIR"
 fi
 
-echo "Detecting Python interpreter..."
-if command -v python3.10 >/dev/null; then
-    PYTHON_CMD="python3.10"
-elif command -v python3.11 >/dev/null; then
-    PYTHON_CMD="python3.11"
-elif command -v python3 >/dev/null; then
-    PYTHON_CMD="python3"
-elif command -v python >/dev/null; then
-    PYTHON_CMD="python"
+PYTHON_CMD=""
+
+validate_python_version() {
+    local python_path="$1"
+    if ! "$python_path" --version >/dev/null 2>&1; then
+        echo "ERROR: Cannot execute Python interpreter: $python_path" >&2
+        return 1
+    fi
+
+    local version_str=$("$python_path" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+    IFS='.' read -r major minor <<< "$version_str"
+
+    if [ "$major" -lt 3 ] || ([ "$major" -eq 3 ] && [ "$minor" -lt 10 ]); then
+        echo "ERROR: Python $version_str is not supported. Minimum required version is Python 3.10." >&2
+        return 1
+    fi
+
+    if [ "$major" -gt 3 ] || ([ "$major" -eq 3 ] && [ "$minor" -ge 15 ]); then
+        echo "WARNING: Python $version_str may not be fully tested. Supported versions: Python 3.10 - 3.14." >&2
+    fi
+
+    return 0
+}
+
+check_existing_venv() {
+    local venv_path="$1"
+    if [ ! -d "$venv_path" ]; then
+        return 1
+    fi
+
+    local existing_python=""
+    if [ -x "$venv_path/bin/python" ]; then
+        existing_python="$venv_path/bin/python"
+    elif [ -x "$venv_path/bin/python3" ]; then
+        existing_python="$venv_path/bin/python3"
+    else
+        return 1
+    fi
+
+    local current_version=$("$existing_python" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+    echo "$current_version"
+    return 0
+}
+
+if [ -n "$PYTHON_OVERRIDE" ]; then
+    local_found=false
+
+    if [ -f "$PYTHON_OVERRIDE" ] && [ -x "$PYTHON_OVERRIDE" ]; then
+        PYTHON_CMD="$PYTHON_OVERRIDE"
+        local_found=true
+    elif command -v "$PYTHON_OVERRIDE" >/dev/null; then
+        PYTHON_CMD=$(command -v "$PYTHON_OVERRIDE")
+        local_found=true
+    fi
+
+    if [ "$local_found" = false ]; then
+        echo "ERROR: Python interpreter not found or not executable: $PYTHON_OVERRIDE" >&2
+        exit 1
+    fi
+
+    if ! validate_python_version "$PYTHON_CMD"; then
+        exit 1
+    fi
+    echo "Using explicit Python interpreter from override: $PYTHON_OVERRIDE ($("$PYTHON_OVERRIDE" --version 2>&1))"
+elif [ -n "$PYTHON_ENV" ]; then
+    local_found=false
+
+    if [ -f "$PYTHON_ENV" ] && [ -x "$PYTHON_ENV" ]; then
+        PYTHON_CMD="$PYTHON_ENV"
+        local_found=true
+    elif command -v "$PYTHON_ENV" >/dev/null; then
+        PYTHON_CMD=$(command -v "$PYTHON_ENV")
+        local_found=true
+    fi
+
+    if [ "$local_found" = false ]; then
+        echo "ERROR: Python interpreter from PYTHON_ENV not found or not executable: $PYTHON_ENV" >&2
+        exit 1
+    fi
+
+    if ! validate_python_version "$PYTHON_CMD"; then
+        exit 1
+    fi
+    echo "Using explicit Python interpreter from PYTHON_ENV: $PYTHON_ENV ($("$PYTHON_CMD" --version 2>&1))"
 else
-    echo "ERROR: Python is not installed." >&2
-    exit 1
+    echo "Detecting Python interpreter..."
+
+    detected=false
+
+    # Check for supported Python versions in order of preference (3.10 first)
+    if command -v python3.10 >/dev/null; then
+        PYTHON_CMD="python3.10"
+        echo "Found Python 3.10, using interpreter: python3.10"
+        detected=true
+    elif command -v python3.11 >/dev/null; then
+        PYTHON_CMD="python3.11"
+        echo "Found Python 3.11, using interpreter: python3.11"
+        detected=true
+    elif command -v python3.12 >/dev/null; then
+        PYTHON_CMD="python3.12"
+        echo "Found Python 3.12, using interpreter: python3.12"
+        detected=true
+    elif command -v python3.13 >/dev/null; then
+        PYTHON_CMD="python3.13"
+        echo "Found Python 3.13, using interpreter: python3.13"
+        detected=true
+    elif command -v python3.14 >/dev/null; then
+        PYTHON_CMD="python3.14"
+        echo "Found Python 3.14, using interpreter: python3.14"
+        detected=true
+    fi
+
+    if [ "$detected" = false ]; then
+        if command -v python3 >/dev/null; then
+            PYTHON_CMD="python3"
+            echo "No specific Python version found, using general python3 ($($PYTHON_CMD --version 2>&1))"
+        elif command -v python >/dev/null; then
+            PYTHON_CMD="python"
+            echo "No specific Python version found, using general python ($($PYTHON_CMD --version 2>&1))"
+        else
+            echo "ERROR: Python is not installed." >&2
+            exit 1
+        fi
+    fi
+
+    if ! validate_python_version "$PYTHON_CMD"; then
+        exit 1
+    fi
 fi
-echo "Using Python interpreter: $PYTHON_CMD"
+
+echo "Selected Python interpreter: $PYTHON_CMD ($($PYTHON_CMD --version 2>&1))"
+
+existing_version=""
+if [ -d "$VENV_DIR" ]; then
+    existing_version=$(check_existing_venv "$VENV_DIR")
+fi
+
+if [ -n "$existing_version" ]; then
+    current_python_version=$("$PYTHON_CMD" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+
+    if [ "$existing_version" != "$current_python_version" ]; then
+        echo "WARNING: Existing virtual environment uses Python $existing_version but selected interpreter is Python $current_python_version."
+        if [ "$FORCE_CLEAN" = true ]; then
+            echo "Rebuild enabled, removing existing virtual environment at $VENV_DIR..."
+            rm -rf "$VENV_DIR"
+        else
+            echo ""
+            echo "To rebuild with a different Python version, use:"
+            echo "  ./install_pat2vec.sh --rebuild [--name <env_name>]"
+            echo ""
+            echo "Or set the PYTHON_ENV environment variable or use --python option."
+            echo "Aborting to preserve existing environment and packages."
+            exit 1
+        fi
+    else
+        echo "Existing virtual environment found with matching Python version ($existing_version)."
+        if [ "$FORCE_CLEAN" = true ]; then
+            echo "Force clean enabled, removing existing virtual environment at $VENV_DIR..."
+            rm -rf "$VENV_DIR"
+        else
+            echo "Skipping venv creation (use --rebuild or --force to rebuild)"
+        fi
+    fi
+fi
 
 echo "Creating virtual environment..."
 
-$PYTHON_CMD -m venv "$VENV_DIR"
+if [ ! -d "$VENV_DIR" ]; then
+    if ! $PYTHON_CMD -m venv "$VENV_DIR"; then
+        echo "ERROR: Failed to create virtual environment using $PYTHON_CMD" >&2
+        exit 1
+    fi
+
+    echo "Virtual environment created successfully at $VENV_DIR"
+
+    verify_python_version=$("$VENV_DIR/bin/python" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+    echo "Verified virtual environment Python version: $verify_python_version"
+else
+    echo "Virtual environment already exists at $VENV_DIR"
+fi
 
 echo "Activating virtual environment..."
 if [ ! -f "$VENV_DIR/bin/activate" ]; then
@@ -297,10 +500,10 @@ source "$VENV_DIR/bin/activate" || { echo "ERROR: Failed to activate virtual env
 
 echo "Upgrading pip..."
 pip_upgrade_args=("--upgrade" "pip")
-if [ "$PROXY_MODE" = true ]; then
-    pip_upgrade_args+=("--trusted-host" "$INTERNAL_PROXY_HOST" "-i" "$INTERNAL_PYPI_MIRROR")
+if [ -n "${PIP_INDEX_ARGS:-}" ]; then
+    pip_upgrade_args+=("${PIP_INDEX_ARGS[@]}")
 fi
-python -m pip install "${pip_upgrade_args[@]}"
+$PYTHON_CMD -m pip install "${pip_upgrade_args[@]}"
 
 echo "Installing project dependencies..."
 
@@ -318,39 +521,88 @@ INSTALL_TARGET="."
 
 echo "Running pip install -e \"$INSTALL_TARGET\""
 pip_install_args=("-e" "$INSTALL_TARGET")
-if [ "$PROXY_MODE" = true ]; then
-    pip_install_args+=("--trusted-host" "$INTERNAL_PROXY_HOST" "-i" "$INTERNAL_PYPI_MIRROR" "--retries" "5" "--timeout" "60")
+if [ -n "${PIP_INDEX_ARGS:-}" ]; then
+    pip_install_args+=("${PIP_INDEX_ARGS[@]}" "--retries" "5" "--timeout" "60")
 fi
 
-pip install "${pip_install_args[@]}"
+$VENV_DIR/bin/pip install "${pip_install_args[@]}"
 
 echo "Installing SpaCy model..."
 SPACY_MODEL_URL="https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.7.1/en_core_web_md-3.7.1-py3-none-any.whl"
 pip_spacy_args=()
-if [ "$PROXY_MODE" = true ]; then
+if [ -n "${PIP_INDEX_ARGS:-}" ]; then
     pip_spacy_args+=("en-core-web-md==3.7.1")
-    pip_spacy_args+=("--trusted-host" "$INTERNAL_PROXY_HOST")
-    pip_spacy_args+=("-i" "$INTERNAL_PYPI_MIRROR")
+    pip_spacy_args+=("${PIP_INDEX_ARGS[@]}")
 else
     pip_spacy_args+=("$SPACY_MODEL_URL")
 fi
 
-pip install "${pip_spacy_args[@]}"
+$VENV_DIR/bin/pip install "${pip_spacy_args[@]}"
 
 echo "Adding virtual environment to Jupyter kernelspec..."
-python -m ipykernel install --user --name="$VENV_NAME"
+$VENV_DIR/bin/python -m ipykernel install --user --name="$VENV_NAME"
 
 echo "Deactivating virtual environment..."
 deactivate
 
+# ============================================================================
+# INSTALLATION SUMMARY REPORT
+# ============================================================================
 echo ""
-echo "----------------------------------------------------"
-echo "Installation completed successfully!"
-echo "Virtual environment: $VENV_DIR"
-echo "Kernel name: $VENV_NAME"
-echo "Global files directory: $GLOBAL_FILES_DIR"
-echo "To activate the environment, run: source $VENV_DIR/bin/activate"
-echo "----------------------------------------------------"
+echo "============================================================"
+echo "          INSTALLATION SUMMARY REPORT"
+echo "============================================================"
+echo ""
+echo "✓ Virtual Environment:"
+echo "    Location: $VENV_DIR"
+if [ -f "$VENV_DIR/bin/python" ]; then
+    echo "    Python: $($VENV_DIR/bin/python --version 2>&1)"
+else
+    echo "    Python: Not found"
+fi
+echo ""
+echo "✓ Selected Host Python:"
+echo "    Command: $PYTHON_CMD"
+echo "    Version: $($PYTHON_CMD --version 2>&1)"
+echo ""
+echo "✓ System Python Interpreters Available:"
+for py in python3.10 python3.11 python3.12 python3.13 python3.14; do
+    if command -v "$py" >/dev/null 2>&1; then
+        echo "    ✓ $py: $($py --version 2>&1)"
+    else
+        echo "    ✗ $py: not installed"
+    fi
+done
+echo ""
+echo "✓ Key Dependencies (in venv):"
+if [ -f "$VENV_DIR/bin/pip" ]; then
+    echo "    eland: $($VENV_DIR/bin/pip show eland 2>/dev/null | grep -E '^Version:' || echo 'not installed')"
+    echo "    elasticsearch: $($VENV_DIR/bin/pip show elasticsearch 2>/dev/null | grep -E '^Version:' || echo 'not installed')"
+    echo "    medcat: $($VENV_DIR/bin/pip show medcat 2>/dev/null | grep -E '^Version:' || echo 'not installed')"
+fi
+echo ""
+echo "✓ Project Directories:"
+if [ -d "$GLOBAL_FILES_DIR" ]; then
+    echo "    Global files: $GLOBAL_FILES_DIR"
+    if [ -d "$GLOBAL_FILES_DIR/medcat_models" ]; then
+        echo "    ✓ medcat_models/: exists"
+    else
+        echo "    ✗ medcat_models/: missing (run setup_medcat_models())"
+    fi
+else
+    echo "    Global files: not found"
+fi
+echo ""
+if [ -f "$GLOBAL_FILES_DIR/credentials.py" ]; then
+    echo "    ✓ credentials.py: configured"
+else
+    echo "    ✗ credentials.py: missing (copy from $SCRIPT_DIR/pat2vec/util/credentials.py)"
+fi
+echo ""
+echo "✓ To activate the environment:"
+echo "    source $VENV_DIR/bin/activate"
+echo ""
+echo "============================================================"
 
 )
 local status=$?
