@@ -344,7 +344,6 @@ def dry_run(config: str) -> None:
         table.add_row("Configuration Validation", "✓", "Valid")
 
         feature_list = [k for k, v in vars(validated_config.main_options).items() if v]
-        feature_list = [k for k, v in vars(validated_config.main_options).items() if v]
         features_str = ", ".join(feature_list)
         truncated_features = (
             features_str[:47] + "..." if len(features_str) > 50 else features_str
