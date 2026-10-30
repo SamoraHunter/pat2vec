@@ -1064,6 +1064,9 @@ def get_df_from_db(
         >>> print(f"Found {len(df)} drug records")
 
     """
+    _validate_sql_identifier(schema, "schema name")
+    _validate_sql_identifier(table, "table name")
+
     try:
         engine = config_obj.db_engine
         if not engine:
@@ -1194,6 +1197,9 @@ def get_df_from_db_with_temporal_filter(
         DataFrame with filtered data, or empty DataFrame on error.
 
     """
+    _validate_sql_identifier(schema, "schema name")
+    _validate_sql_identifier(table, "table name")
+
     try:
         engine = config_obj.db_engine
         if not engine:
@@ -1324,3 +1330,41 @@ def clear_table_column_cache() -> None:
     Call this after completing batch operations to release cached metadata.
     """
     _table_column_cache.clear()
+
+
+def _is_valid_sql_identifier(name: str) -> bool:
+    """Validate that a string is a safe SQL identifier (no injection risk).
+
+    Uses regex to ensure the name contains only alphanumeric characters,
+    underscores, and dots (for schema.table format).
+
+    Args:
+        name: The identifier string to validate.
+
+    Returns:
+        True if the identifier is valid, False otherwise.
+
+    """
+    import re
+
+    pattern = r"^[a-zA-Z_][a-zA-Z0-9_.]*$"
+    return bool(re.match(pattern, name))
+
+
+def _validate_sql_identifier(name: str, param_name: str) -> None:
+    """Validate a SQL identifier or raise ValueError.
+
+    Args:
+        name: The identifier string to validate.
+        param_name: Name of the parameter for error messages.
+
+    Raises:
+        ValueError: If the identifier is invalid.
+
+    """
+    if not _is_valid_sql_identifier(name):
+        msg = (
+            f"Invalid {param_name}: '{name}'. Must contain only alphanumeric "
+            "characters, underscores, and dots (for schema.table format)."
+        )
+        raise ValueError(msg)
