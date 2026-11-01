@@ -1,4 +1,4 @@
-import datetime
+import datetime as dt
 
 
 def validate_input_dates(
@@ -42,7 +42,7 @@ def validate_input_dates(
         s_day = int(start_day)
 
         # Step 2: Validate by creating a datetime object.
-        start_date_obj = datetime.date(s_year, s_month, s_day)
+        start_date_obj = dt.date(s_year, s_month, s_day)
     except (ValueError, TypeError) as e:
         # Catches errors from both int() conversion and datetime.date()
         msg = f"Invalid start date component: {e}"
@@ -55,7 +55,7 @@ def validate_input_dates(
         e_day = int(end_day)
 
         # Step 2: Validate by creating a datetime object.
-        end_date_obj = datetime.date(e_year, e_month, e_day)
+        end_date_obj = dt.date(e_year, e_month, e_day)
     except (ValueError, TypeError) as e:
         msg = f"Invalid end date component: {e}"
         raise ValueError(msg) from e

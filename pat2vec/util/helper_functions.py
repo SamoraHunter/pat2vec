@@ -1267,7 +1267,7 @@ def get_df_from_db_with_temporal_filter(
                     # The issue: '2023-01-01T00:00:00' <= '2023-01-01' is FALSE in SQLite
                     # because string comparison treats '2023-01-01...' > '2023-01-01'.
                     # The solution: use date + 1 day for end, and use < instead of <=
-                    import datetime as dt_module
+                    import datetime as dt
 
                     end_date_obj = pd.to_datetime(end_date)
                     if isinstance(end_date_obj, pd.Timestamp) and hasattr(
@@ -1277,7 +1277,7 @@ def get_df_from_db_with_temporal_filter(
                         end_date_only = end_date_obj.date()
                         # Add one day to include the entire end date
                         end_date_next = (
-                            end_date_only + dt_module.timedelta(days=1)
+                            end_date_only + dt.timedelta(days=1)
                         ).isoformat()
                         params["end_date"] = (
                             end_date_next.split("T")[0]
