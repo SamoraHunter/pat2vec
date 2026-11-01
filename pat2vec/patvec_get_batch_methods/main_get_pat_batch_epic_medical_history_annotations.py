@@ -50,6 +50,7 @@ def _fetch_epic_medical_history_from_elasticsearch(
             description="Fetching Epic medical history batch",
             t=t,
             config_obj=config_obj,
+            skip_if_disabled=["epic_medical_history_annotations"],
         )
 
         start_year = config_obj.global_start_year

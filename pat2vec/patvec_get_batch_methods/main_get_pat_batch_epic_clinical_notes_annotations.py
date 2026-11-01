@@ -50,6 +50,7 @@ def _fetch_epic_clinical_notes_from_elasticsearch(
             description="Fetching Epic clinical notes batch",
             t=t,
             config_obj=config_obj,
+            skip_if_disabled=["epic_clinical_notes_annotations"],
         )
 
         start_year = config_obj.global_start_year

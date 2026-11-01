@@ -50,6 +50,7 @@ def _fetch_epic_imaging_reports_from_elasticsearch(
             description="Fetching Epic imaging reports batch",
             t=t,
             config_obj=config_obj,
+            skip_if_disabled=["epic_imaging_reports_annotations"],
         )
 
         start_year = config_obj.global_start_year

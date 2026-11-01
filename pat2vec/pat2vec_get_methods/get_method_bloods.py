@@ -12,6 +12,7 @@ from pat2vec.pat2vec_get_methods.get_method_epic_lab_results import (
 from pat2vec.util.elasticsearch_index_config import BLOODS_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
+from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
 from pat2vec.util.parse_date import validate_input_dates
 
 logger = logging.getLogger(__name__)
@@ -189,6 +190,16 @@ def get_current_pat_bloods(
 
     """
     batch_mode = config_obj.batch_mode
+    start_time = config_obj.start_time
+    update_pbar(
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.BATCH_FETCH,
+        description="Fetching bloods data",
+        t=None,  # Will be passed from caller if available
+        config_obj=config_obj,
+        skip_if_disabled=["bloods"],
+    )
 
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)

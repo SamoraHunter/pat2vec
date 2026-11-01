@@ -758,6 +758,122 @@ class TestEpicAnnotationsSchemaEvolution(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertIn("pretty_name", result.columns)
 
+    def test_annotation_table_incomplete_schema_adds_missing_columns(self):
+        """Test that annotation tables with incomplete schema get missing columns added.
+
+        This test specifically addresses the bug where production code used direct
+        pd.DataFrame.to_sql() instead of save_annotations_to_db(), causing failures when:
+        - Existing annotation table was created without all required annotation columns
+        - Table was missing columns like 'pretty_name', 'context_similarity', etc.
+
+        The fix ensures save_annotations_to_db() is used which has proper schema evolution.
+        """
+        config = config_class(
+            storage_backend="database",
+            db_connection_string=self.db_connection_string,
+            testing=True,
+            verbosity=0,
+        )
+
+        with config.db_engine.begin() as connection:
+            connection.execute(text("""
+                CREATE TABLE "annotations_ann_epr_docs" (
+                    "client_idcode" TEXT,
+                    "cui" TEXT,
+                    "updatetime" TEXT
+                )
+            """))
+
+        with config.db_engine.begin() as connection:
+            inspector = db_inspect(connection)
+            existing_cols = [
+                c["name"] for c in inspector.get_columns("annotations_ann_epr_docs")
+            ]
+            self.assertIn("client_idcode", existing_cols)
+            self.assertNotIn("pretty_name", existing_cols)
+            self.assertNotIn("context_similarity", existing_cols)
+
+        df = pd.DataFrame(
+            {
+                "client_idcode": ["TEST_PAT"],
+                "pretty_name": ["Test Condition"],
+                "cui": ["C001"],
+                "context_similarity": [0.95],
+                "acc": [0.98],
+            }
+        )
+
+        save_annotations_to_db(df, "TEST_PAT", "ann_epr_docs", config)
+
+        with config.db_engine.begin() as connection:
+            result = pd.read_sql(
+                text("SELECT * FROM annotations_ann_epr_docs LIMIT 1"), connection
+            )
+
+            self.assertIn("pretty_name", result.columns)
+            self.assertIn("context_similarity", result.columns)
+            self.assertIn("acc", result.columns)
+
+        with config.db_engine.begin() as connection:
+            result = pd.read_sql(
+                text(
+                    "SELECT * FROM annotations_ann_epr_docs WHERE client_idcode = :pat"
+                ),
+                connection,
+                params={"pat": "TEST_PAT"},
+            )
+
+            self.assertEqual(len(result), 1)
+            self.assertEqual(result["pretty_name"].iloc[0], "Test Condition")
+            self.assertAlmostEqual(result["context_similarity"].iloc[0], 0.95)
+
+    def test_annotation_table_multiple_types_incomplete_schema(self):
+        """Test that multiple annotation table types handle incomplete schema."""
+        config = config_class(
+            storage_backend="database",
+            db_connection_string=self.db_connection_string,
+            testing=True,
+            verbosity=0,
+        )
+
+        df = pd.DataFrame(
+            {
+                "client_idcode": ["TEST_PAT"],
+                "pretty_name": ["Test Condition"],
+                "cui": ["C001"],
+                "context_similarity": [0.95],
+                "Presence_Value": ["True"],
+            }
+        )
+
+        # Test each annotation table type individually
+        for table_short in ["epr_docs", "mct_docs", "textual_obs", "reports"]:
+            with config.db_engine.begin() as connection:
+                connection.execute(text(f"""
+                    CREATE TABLE "annotations_{table_short}" (
+                        "client_idcode" TEXT,
+                        "updatetime" TEXT
+                    )
+                """))
+
+            save_annotations_to_db(df, "TEST_PAT", table_short, config)
+
+            with config.db_engine.begin() as connection:
+                result = pd.read_sql(
+                    text(f"SELECT * FROM annotations_{table_short} LIMIT 1"), connection
+                )
+
+                self.assertIn(
+                    "pretty_name",
+                    result.columns,
+                    f"pretty_name should exist in annotations_{table_short}",
+                )
+                self.assertIn(
+                    "context_similarity",
+                    result.columns,
+                    f"context_similarity should exist in annotations_{table_short}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

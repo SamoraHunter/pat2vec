@@ -102,6 +102,7 @@ def get_current_pat_annotations(
         t=t,
         config_obj=config_obj,
         n_docs_to_annotate=None,
+        skip_if_disabled=["annotations"],
     )
 
     # Extract start and end dates from the target date range

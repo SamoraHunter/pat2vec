@@ -51,6 +51,7 @@ def _fetch_epic_orders_from_elasticsearch(
             description="Fetching Epic orders batch",
             t=t,
             config_obj=config_obj,
+            skip_if_disabled=["epic_orders_annotations"],
         )
 
         start_year = config_obj.global_start_year

@@ -1,7 +1,6 @@
 # return []
 
 
-import json
 import logging
 import os
 from typing import Any
@@ -10,9 +9,8 @@ _logger = logging.getLogger(__name__)
 
 
 import pandas as pd
-from sqlalchemy import inspect, text
 
-from pat2vec.util.helper_functions import get_df_from_db
+from pat2vec.util.helper_functions import get_df_from_db, save_annotations_to_db
 from pat2vec.util.methods_annotation_get_pat_document_annotation_batch import (
     get_pat_document_annotation_batch,
 )
@@ -138,66 +136,15 @@ def get_pat_batch_epr_docs_annotations(
         and not batch_target.empty
     ):
         try:
-            engine = config_obj.db_engine
-            if not engine:
-                error_msg = (
-                    "Database engine not initialized in config_obj for reports annotations. "
-                    "Annotations output is enabled but database storage cannot proceed without a valid database engine."
-                )
-                raise RuntimeError(error_msg)
-
-            with engine.begin() as connection:
-                table_name = "ann_epr_docs"
-                schema_name = "annotations"
-                db_table = (
-                    f"{schema_name}_{table_name}"
-                    if engine.name == "sqlite"
-                    else table_name
-                )
-                db_schema = None if engine.name == "sqlite" else schema_name
-                # Drop Elasticsearch metadata columns before saving to database
-
-                cols_to_drop = ["_id", "_index", "_score"]
-
-                for col in cols_to_drop:
-                    if col in batch_target.columns:
-                        batch_target = batch_target.drop(columns=col)
-
-                # Create a copy and serialize lists to strings for SQL compatibility
-                batch_to_save = batch_target.copy()
-                for col in batch_to_save.columns:
-                    if batch_to_save[col].dtype == "object":
-                        if (
-                            batch_to_save[col]
-                            .apply(lambda x: isinstance(x, (list, dict)))
-                            .any()
-                        ):
-                            batch_to_save[col] = batch_to_save[col].apply(
-                                lambda x: (
-                                    json.dumps(x) if isinstance(x, (list, dict)) else x
-                                ),
-                            )
-
-                if config_obj.overwrite_stored_pat_docs:
-                    inspector = inspect(connection)
-                    if inspector.has_table(db_table, schema=db_schema):
-                        del_query = text(
-                            f'DELETE FROM "{db_table if engine.name == "sqlite" else f"{schema_name}.{table_name}"}" WHERE client_idcode = :pat_id',
-                        )
-                        connection.execute(
-                            del_query,
-                            {"pat_id": current_pat_client_id_code},
-                        )
-                batch_to_save.to_sql(
-                    name=db_table,
-                    con=connection,
-                    schema=db_schema,
-                    if_exists="append",
-                    index=False,
-                )
+            save_annotations_to_db(
+                batch_target,
+                current_pat_client_id_code,
+                "ann_epr_docs",
+                config_obj,
+            )
         except Exception as e:
-            _logger.error(
-                f"Could not write EPR annotations to DB for patient {current_pat_client_id_code}: {e}",
+            _logger.critical(
+                f"CRITICAL: Could not write EPR annotations to DB for patient {current_pat_client_id_code}: {e}",
             )
             raise
 

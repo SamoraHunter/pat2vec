@@ -101,6 +101,7 @@ def search_epic_orders(
         description="Fetching Epic orders data",
         t=t,
         config_obj=config_obj,
+        skip_if_disabled=["epic_orders_annotations"],
     )
 
     if output_filename and os.path.exists(output_filename) and not overwrite:
