@@ -9,6 +9,7 @@ from IPython.display import display
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.parse_date import validate_input_dates
+from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
 
@@ -132,10 +133,6 @@ def search_news_observations(
         msg = "client_id_codes cannot be None."
         raise ValueError(msg)
 
-    # Ensure client_id_codes is a list for the search function
-    if isinstance(client_id_codes, str):
-        client_id_codes = [client_id_codes]
-
     start_year, start_month, start_day, end_year, end_month, end_day = (
         validate_input_dates(
             start_year,
@@ -147,14 +144,17 @@ def search_news_observations(
         )
     )
 
-    search_string = (
-        "obscatalogmasteritem_displayname:(NEWS*) AND "
-        f"{observations_time_field}:[{start_year}-{start_month}-{start_day} "
-        f"TO {end_year}-{end_month}-{end_day}]"
+    search_string = build_search_string(
+        time_field=observations_time_field,
+        start_year=start_year,
+        start_month=start_month,
+        start_day=start_day,
+        end_year=end_year,
+        end_month=end_month,
+        end_day=end_day,
+        additional_custom_search_string=additional_custom_search_string,
+        search_filter_term="NEWS*",
     )
-
-    if additional_custom_search_string:
-        search_string += f" {additional_custom_search_string}"
 
     fields_to_use = [
         "observation_guid",
@@ -167,23 +167,22 @@ def search_news_observations(
     if fields_override:
         fields_to_use = fields_override
 
-    client_idcode_term_name = "client_idcode.keyword"
-    if config_obj and hasattr(config_obj, "client_idcode_term_name"):
-        client_idcode_term_name = config_obj.client_idcode_term_name
-
-    results = cohort_searcher_with_terms_and_search(
-        index_name=index_name,
+    results = execute_search(
+        cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+        client_id_codes=(
+            client_id_codes if isinstance(client_id_codes, list) else [client_id_codes]
+        ),
+        time_field=observations_time_field,
         fields_list=fields_to_use,
-        term_name=client_idcode_term_name,
-        entered_list=client_id_codes,
+        index_name=index_name,
         search_string=search_string,
+        output_filename=output_filename,
+        overwrite=overwrite,
+        config_obj=config_obj,
+        id_field_name=(
+            getattr(config_obj, "client_idcode_term_name", None) if config_obj else None
+        ),
     )
-
-    if output_filename:
-        if os.path.dirname(output_filename):
-            os.makedirs(os.path.dirname(output_filename), exist_ok=True)
-        logger.debug(f"Saving news data to {output_filename}")
-        results.to_csv(output_filename, index=False)
 
     return results
 

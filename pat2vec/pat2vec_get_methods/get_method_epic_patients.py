@@ -1,5 +1,4 @@
 import logging
-import os
 
 import pandas as pd
 from IPython.display import display
@@ -8,8 +7,8 @@ from tqdm import tqdm
 from pat2vec.util.elasticsearch_index_config import EPIC_PATIENTS_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
-from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
 from pat2vec.util.parse_date import validate_input_dates
+from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
 
@@ -77,43 +76,6 @@ def search_epic_patients(
         ValueError: If `patient_durable_keys` is None.
 
     """
-    if (
-        output_filename
-        and config_obj
-        and hasattr(config_obj, "root_path")
-        and hasattr(config_obj, "proj_name")
-    ):
-        output_filename = os.path.join(
-            config_obj.root_path,
-            config_obj.proj_name,
-            output_filename,
-        )
-
-    start_time = config_obj.start_time
-
-    update_pbar(
-        current_pat_client_id_code="",
-        start_time=start_time,
-        phase=ProgressBarPhase.BATCH_FETCH,
-        description="Fetching Epic patients data",
-        t=t,
-        config_obj=config_obj,
-    )
-
-    if output_filename and os.path.exists(output_filename) and not overwrite:
-        logger.debug(f"Loading existing epic patient data from {output_filename}")
-        return pd.read_csv(output_filename)
-
-    if cohort_searcher_with_terms_and_search is None:
-        msg = "cohort_searcher_with_terms_and_search cannot be None."
-        raise ValueError(msg)
-    if patient_durable_keys is None:
-        msg = "patient_durable_keys cannot be None."
-        raise ValueError(msg)
-
-    if isinstance(patient_durable_keys, str):
-        patient_durable_keys = [patient_durable_keys]
-
     start_year, start_month, start_day, end_year, end_month, end_day = (
         validate_input_dates(
             start_year,
@@ -125,37 +87,38 @@ def search_epic_patients(
         )
     )
 
-    search_string = f"{time_field}:[{start_year}-{start_month}-{start_day} TO {end_year}-{end_month}-{end_day}]"
+    search_string = build_search_string(
+        time_field=time_field,
+        start_year=start_year,
+        start_month=start_month,
+        start_day=start_day,
+        end_year=end_year,
+        end_month=end_month,
+        end_day=end_day,
+        additional_custom_search_string=additional_custom_search_string,
+    )
 
-    if additional_custom_search_string:
-        search_string += f" {additional_custom_search_string}"
-
-    # For epic_patients, do NOT use date filtering because birth dates are static
-    # and not related to the test period. Just filter by patient ID.
-    # Use a wildcard range that covers all possible dates to ensure we get all records.
     if index_name == "epic_patients":
         search_string = f"{time_field}:[* TO *]"
 
     fields_to_use = fields_override or EPIC_PATIENTS_FIELDS
 
-    results = cohort_searcher_with_terms_and_search(
-        index_name=index_name,
+    results = execute_search(
+        cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+        client_id_codes=patient_durable_keys,
+        time_field=time_field,
         fields_list=fields_to_use,
-        term_name=id_field_name,
-        entered_list=patient_durable_keys,
+        index_name=index_name,
         search_string=search_string,
+        output_filename=output_filename,
+        overwrite=overwrite,
+        config_obj=config_obj,
+        id_field_name=id_field_name,
     )
 
-    if output_filename:
-        if os.path.dirname(output_filename):
-            os.makedirs(os.path.dirname(output_filename), exist_ok=True)
-        logger.debug(f"Saving epic patient data to {output_filename}")
-        results.to_csv(output_filename, index=False)
-
-    # Rename ES columns to match database schema expectations
     column_mapping = {
         "patient_DurableKey": "client_idcode",
-        "patient_CreatedWhen": "patient_CreatedWhen",  # Already correct per MAPPINGS
+        "patient_CreatedWhen": "patient_CreatedWhen",
         "id": "document_guid",
     }
 

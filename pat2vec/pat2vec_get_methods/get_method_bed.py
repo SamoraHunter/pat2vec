@@ -7,6 +7,7 @@ from pat2vec.util.elasticsearch_index_config import BED_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.parse_date import validate_input_dates
+from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
 
@@ -120,21 +121,31 @@ def search_bed_data(
         )
     )
 
-    search_string = f'obscatalogmasteritem_displayname:("{search_term}") AND {bed_time_field}:[{start_year}-{start_month}-{start_day} TO {end_year}-{end_month}-{end_day}]'
-
-    if additional_custom_search_string:
-        search_string += f" {additional_custom_search_string}"
+    search_string = build_search_string(
+        time_field=bed_time_field,
+        start_year=start_year,
+        start_month=start_month,
+        start_day=start_day,
+        end_year=end_year,
+        end_month=end_month,
+        end_day=end_day,
+        additional_custom_search_string=f'obscatalogmasteritem_displayname:("{search_term}")',
+    )
 
     fields_to_use = BED_FIELDS
     if fields_override:
         fields_to_use = fields_override
 
-    results = cohort_searcher_with_terms_and_search(
-        index_name=index_name,
+    results = execute_search(
+        cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+        client_id_codes=client_id_codes,
+        time_field=bed_time_field,
         fields_list=fields_to_use,
-        term_name=client_idcode_name,
-        entered_list=client_id_codes,
+        index_name=index_name,
         search_string=search_string,
+        output_filename=output_filename,
+        overwrite=overwrite,
+        config_obj=config_obj,
     )
 
     if output_filename:

@@ -10,6 +10,7 @@ from pat2vec.util.elasticsearch_index_config import COVID_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.parse_date import validate_input_dates
+from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
 SEARCH_TERM_ES = r"SARS CoV-2 \(COVID-19\) RNA"
@@ -98,9 +99,6 @@ def search_covid(
         msg = "client_id_codes cannot be None."
         raise ValueError(msg)
 
-    if isinstance(client_id_codes, str):
-        client_id_codes = [client_id_codes]
-
     start_year, start_month, start_day, end_year, end_month, end_day = (
         validate_input_dates(
             start_year,
@@ -112,34 +110,34 @@ def search_covid(
         )
     )
 
-    search_string = (
-        f'basicobs_itemname_analysed:("{SEARCH_TERM_ES}") AND '
-        f"{observations_time_field}: "
-        f"[{int(start_year):04d}-{int(start_month):02d}-{int(start_day):02d} TO "
-        f"{int(end_year):04d}-{int(end_month):02d}-{int(end_day):02d}]"
+    search_string = build_search_string(
+        time_field=observations_time_field,
+        start_year=start_year,
+        start_month=start_month,
+        start_day=start_day,
+        end_year=end_year,
+        end_month=end_month,
+        end_day=end_day,
+        additional_custom_search_string=additional_custom_search_string,
+        search_filter_term=None,
     )
-    if additional_custom_search_string:
-        search_string += f" {additional_custom_search_string}"
 
     fields_to_use = COVID_FIELDS
     if fields_override:
         fields_to_use = fields_override
 
-    results = cohort_searcher_with_terms_and_search(
-        index_name=index_name,
+    return execute_search(
+        cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+        client_id_codes=client_id_codes,
+        time_field=observations_time_field,
         fields_list=fields_to_use,
-        term_name=client_idcode_term_name,
-        entered_list=client_id_codes,
+        index_name=index_name,
         search_string=search_string,
+        output_filename=output_filename,
+        overwrite=overwrite,
+        config_obj=config_obj,
+        id_field_name=client_idcode_term_name,
     )
-
-    if output_filename:
-        if os.path.dirname(output_filename):
-            os.makedirs(os.path.dirname(output_filename), exist_ok=True)
-        logger.debug(f"Saving covid data to {output_filename}")
-        results.to_csv(output_filename, index=False)
-
-    return results
 
 
 def calculate_covid_features(

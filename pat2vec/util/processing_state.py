@@ -435,6 +435,61 @@ def mark_patient_completed(engine: Engine, patient_id: str) -> bool:
         return True
 
 
+def initialize_existing_patient_state_batch(
+    engine: Engine,
+    patient_ids: list[str],
+    feature_types: list[str],
+) -> None:
+    """Initialize processing state for existing patients in bulk.
+
+    This is an optimized version of the patient state initialization that
+    inserts all records in a single transaction instead of one per patient/feature
+    combination, providing significant performance improvements for large cohorts.
+
+    Args:
+        engine: SQLAlchemy engine connected to target database
+        patient_ids: List of patient IDs to initialize
+        feature_types: List of feature type names to track
+
+    """
+    if not patient_ids or not feature_types:
+        logger.debug("No patients or features to initialize, skipping")
+        return
+
+    now = datetime.utcnow()
+    completed_at = datetime.utcnow()
+
+    with engine.begin() as conn:
+        records = []
+        for patient_id in patient_ids:
+            for feature_type in feature_types:
+                records.append(
+                    {
+                        "patient_id": str(patient_id),
+                        "feature_type": feature_type,
+                        "status": "completed",
+                        "created_at": now,
+                        "updated_at": now,
+                        "completed_at": completed_at,
+                    },
+                )
+
+        if records:
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO processing_state
+                    (patient_id, feature_type, status, created_at, updated_at, completed_at)
+ VALUES (:patient_id, :feature_type, :status, :created_at, :updated_at, :completed_at)
+                """,
+                ),
+                records,
+            )
+            logger.info(
+                f"Initialized {len(records)} processing state records for {len(patient_ids)} patients and {len(feature_types)} feature types",
+            )
+
+
 def get_processing_summary(engine: Engine) -> dict:
     """Get a comprehensive summary of processing state across all patients.
 

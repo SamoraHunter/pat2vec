@@ -10,6 +10,7 @@ from sqlalchemy import inspect, text
 
 from pat2vec.util.processing_state import (
     create_state_tables,
+    initialize_existing_patient_state_batch,
     set_processing_state,
 )
 
@@ -427,21 +428,12 @@ class main:
                                 _logger.info(
                                     f"Initializing processing state for {len(self.stripped_list_start)} existing patients with {len(feature_types)} feature types...",
                                 )
-                                completed_count = 0
-                                for patient_id in self.stripped_list_start:
-                                    for feature_type in feature_types:
-                                        set_processing_state(
-                                            engine,
-                                            patient_id=str(patient_id),
-                                            feature_type=feature_type,
-                                            status="completed",
-                                            completed_at=datetime.utcnow(),
-                                        )
-                                    completed_count += 1
-
-                                _logger.info(
-                                    f"Initialized processing state for {completed_count} patients: {len(feature_types)} feature types each.",
+                                initialize_existing_patient_state_batch(
+                                    engine,
+                                    patient_ids=self.stripped_list_start,
+                                    feature_types=feature_types,
                                 )
+
                     else:
                         self.stripped_list_start = []
             except Exception as e:
@@ -1090,9 +1082,11 @@ class main:
         -------
             A DataFrame containing encounter records with columns such as encounter
             type, admit/discharge time, location, and encounter number.
-            Returns an empty DataFrame if no data is found (handled by search function).
+            Returns an empty DataFrame if no data is found or if search function is unavailable.
 
         """
+        if self.cohort_searcher_with_terms_and_search is None:
+            return pd.DataFrame({"client_idcode": [patient_id]})
         return search_epic_encounters(
             cohort_searcher_with_terms_and_search=self.cohort_searcher_with_terms_and_search,
             patient_durable_keys=patient_id,
@@ -1212,9 +1206,11 @@ class main:
         -------
             A DataFrame containing lab result records with columns such as test name,
             result value, reference range, and collection time.
-            Returns an empty DataFrame if no data is found (handled by search function).
+            Returns an empty DataFrame if no data is found or if search function is unavailable.
 
         """
+        if self.cohort_searcher_with_terms_and_search is None:
+            return pd.DataFrame({"client_idcode": [patient_id]})
         return search_epic_lab_results(
             cohort_searcher_with_terms_and_search=self.cohort_searcher_with_terms_and_search,
             patient_durable_keys=patient_id,
@@ -1310,9 +1306,11 @@ class main:
         -------
             A DataFrame containing patient master data with columns such as full name,
             date of birth, gender, address, phone number, and primary language.
-            Returns an empty DataFrame if no data is found (handled by search function).
+            Returns an empty DataFrame if no data is found or if search function is unavailable.
 
         """
+        if self.cohort_searcher_with_terms_and_search is None:
+            return pd.DataFrame({"client_idcode": [patient_id]})
         return search_epic_patients(
             cohort_searcher_with_terms_and_search=self.cohort_searcher_with_terms_and_search,
             patient_durable_keys=patient_id,

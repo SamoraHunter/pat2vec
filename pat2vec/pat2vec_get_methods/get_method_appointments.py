@@ -11,6 +11,7 @@ from pat2vec.util.elasticsearch_index_config import APPOINTMENT_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.parse_date import validate_input_dates
+from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 
 def search_appointments(
@@ -76,17 +77,16 @@ def search_appointments(
             `appointments_time_field`, or date components are None.
 
     """
-    if (
-        output_filename
-        and config_obj
-        and hasattr(config_obj, "root_path")
-        and hasattr(config_obj, "proj_name")
-    ):
-        output_filename = os.path.join(
-            config_obj.root_path,
-            config_obj.proj_name,
-            output_filename,
-        )
+    if output_filename and config_obj:
+        if hasattr(config_obj, "root_path") and hasattr(
+            config_obj,
+            "proj_name",
+        ):
+            output_filename = os.path.join(
+                config_obj.root_path,
+                config_obj.proj_name,
+                output_filename,
+            )
 
     if output_filename and os.path.exists(output_filename) and not overwrite:
         _logger.debug(f"Loading existing appointment data from {output_filename}")
@@ -122,30 +122,32 @@ def search_appointments(
         )
     )
 
-    search_string = f"{appointments_time_field}:[{start_year}-{start_month}-{start_day} TO {end_year}-{end_month}-{end_day}]"
-
-    if additional_custom_search_string:
-        search_string += f" {additional_custom_search_string}"
+    search_string = build_search_string(
+        time_field=appointments_time_field,
+        start_year=start_year,
+        start_month=start_month,
+        start_day=start_day,
+        end_year=end_year,
+        end_month=end_month,
+        end_day=end_day,
+        additional_custom_search_string=additional_custom_search_string,
+    )
 
     fields_to_use = APPOINTMENT_FIELDS
     if fields_override:
         fields_to_use = fields_override
 
-    results = cohort_searcher_with_terms_and_search(
-        index_name=index_name,
+    return execute_search(
+        cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+        client_id_codes=client_id_codes,
+        time_field=appointments_time_field,
         fields_list=fields_to_use,
-        term_name=term_name,
-        entered_list=client_id_codes,
+        index_name=index_name,
         search_string=search_string,
+        output_filename=output_filename,
+        overwrite=overwrite,
+        config_obj=config_obj,
     )
-
-    if output_filename:
-        if os.path.dirname(output_filename):
-            os.makedirs(os.path.dirname(output_filename), exist_ok=True)
-        _logger.debug(f"Saving appointment data to {output_filename}")
-        results.to_csv(output_filename, index=False)
-
-    return results
 
 
 def get_appointments(

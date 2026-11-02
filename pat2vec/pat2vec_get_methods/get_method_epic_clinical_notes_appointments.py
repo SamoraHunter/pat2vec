@@ -12,6 +12,7 @@ from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_times
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
 from pat2vec.util.parse_date import validate_input_dates
+from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
 
@@ -134,30 +135,37 @@ def search_epic_clinical_notes_appointments(
         )
     )
 
-    search_string = f"{time_field}:[{start_year}-{start_month}-{start_day} TO {end_year}-{end_month}-{end_day}]"
-
-    if additional_custom_search_string:
-        search_string += f" {additional_custom_search_string}"
+    search_string = build_search_string(
+        time_field=time_field,
+        start_year=start_year,
+        start_month=start_month,
+        start_day=start_day,
+        end_year=end_year,
+        end_month=end_month,
+        end_day=end_day,
+        additional_custom_search_string=additional_custom_search_string,
+    )
 
     fields_to_use = EPIC_CLINICAL_NOTES_APPOINTMENTS_FIELDS
     if fields_override:
         fields_to_use = fields_override
 
-    results = cohort_searcher_with_terms_and_search(
-        index_name=index_name,
+    results = execute_search(
+        cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+        client_id_codes=patient_durable_keys,
+        time_field=time_field,
         fields_list=fields_to_use,
-        term_name=id_field_name,
-        entered_list=patient_durable_keys,
+        index_name=index_name,
         search_string=search_string,
+        output_filename=output_filename,
+        overwrite=overwrite,
+        config_obj=config_obj,
+        id_field_name=id_field_name,
     )
 
-    if output_filename:
-        if os.path.dirname(output_filename):
-            os.makedirs(os.path.dirname(output_filename), exist_ok=True)
-        logger.debug(f"Saving data to {output_filename}")
-        results.to_csv(output_filename, index=False)
+    if cohort_searcher_with_terms_and_search is None:
+        return pd.DataFrame()
 
-    # Rename ES columns to match database schema expectations for raw_epic_clinical_notes_appointments
     column_mapping = {
         "document_CreatedWhen": "updatetime",
         "document_UpdatedWhen": "updatetime",
@@ -225,8 +233,6 @@ def get_epic_clinical_notes_appointments(
 
     id_field_name = "document_PatientDurableKey"
 
-    # When filtering from DB, data has already been renamed to updatetime
-    # When querying ES, use document_UpdatedWhen (the default ES field name)
     time_field_es = "document_UpdatedWhen"
     time_field_db = "updatetime"
 

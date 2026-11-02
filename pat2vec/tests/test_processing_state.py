@@ -17,6 +17,7 @@ from pat2vec.util.processing_state import (
     get_pending_patients,
     get_processing_state,
     get_processing_summary,
+    initialize_existing_patient_state_batch,
     mark_patient_completed,
     set_processing_state,
 )
@@ -720,3 +721,88 @@ class TestProcessingStateDatabaseIntegration:
         assert summary["total_patients"] == 2
         assert summary["by_status"]["completed"] == 2
         assert summary["by_status"]["in_progress"] == 1
+
+
+class TestInitializeExistingPatientStateBatch:
+    """Test the bulk initialization function for existing patients.
+
+    This tests the optimized version that inserts all records in a single
+    transaction instead of one per patient/feature combination.
+    """
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_bulk_init.db"
+        return create_engine(db_url)
+
+    def test_initialize_existing_patients_batch(self, engine):
+        """Test that batch initialization works correctly."""
+        create_state_tables(engine)
+
+        patient_ids = ["PAT001", "PAT002", "PAT003"]
+        feature_types = ["bloods", "epr_docs", "drugs"]
+
+        initialize_existing_patient_state_batch(
+            engine,
+            patient_ids=patient_ids,
+            feature_types=feature_types,
+        )
+
+        summary = get_processing_summary(engine)
+
+        assert summary["total_patients"] == 3
+        assert summary["total_features"] == 9
+        assert summary["by_status"]["completed"] == 9
+
+    def test_initialize_batch_with_empty_lists(self, engine):
+        """Test that empty lists are handled gracefully."""
+        create_state_tables(engine)
+
+        initialize_existing_patient_state_batch(
+            engine,
+            patient_ids=[],
+            feature_types=["bloods"],
+        )
+
+        summary = get_processing_summary(engine)
+        assert summary["total_patients"] == 0
+
+    def test_initialize_batch_single_patient(self, engine):
+        """Test initialization with a single patient."""
+        create_state_tables(engine)
+
+        initialize_existing_patient_state_batch(
+            engine,
+            patient_ids=["SINGLE_PAT"],
+            feature_types=["bloods", "drugs"],
+        )
+
+        summary = get_processing_summary(engine)
+        assert summary["total_patients"] == 1
+        assert summary["total_features"] == 2
+
+    def test_initialize_batch_large_cohort_performance(self, engine):
+        """Test that batch initialization handles large cohorts efficiently.
+
+        This simulates the scenario from main_pat2vec.py where we might have
+        thousands of patients to initialize.
+        """
+        create_state_tables(engine)
+
+        patient_ids = [f"PAT_{i:04d}" for i in range(1076)]
+        feature_types = ["bloods", "demo", "drugs", "epr_docs", "mct_docs"]
+
+        initialize_existing_patient_state_batch(
+            engine,
+            patient_ids=patient_ids,
+            feature_types=feature_types,
+        )
+
+        summary = get_processing_summary(engine)
+        expected_records = 1076 * 5
+        assert summary["total_patients"] == 1076
+        assert summary["total_features"] == expected_records
+        assert summary["by_status"]["completed"] == expected_records

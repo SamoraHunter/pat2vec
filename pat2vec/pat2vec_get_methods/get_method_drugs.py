@@ -13,6 +13,7 @@ from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_times
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.methods_get import convert_date
 from pat2vec.util.parse_date import validate_input_dates
+from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
 COLUMNS_TO_DROP = [
@@ -139,33 +140,33 @@ def search_drug_orders(
         )
     )
 
-    search_string = (
-        'order_typecode:"medication" AND '
-        f"{drug_time_field}:[{start_year}-{start_month}-{start_day} TO {end_year}-{end_month}-{end_day}]"
+    search_string = build_search_string(
+        time_field=drug_time_field,
+        start_year=start_year,
+        start_month=start_month,
+        start_day=start_day,
+        end_year=end_year,
+        end_month=end_month,
+        end_day=end_day,
+        additional_custom_search_string=additional_custom_search_string,
+        search_filter_term=None,
     )
-
-    if additional_custom_search_string:
-        search_string += f" {additional_custom_search_string}"
 
     fields_to_use = DRUG_FIELDS
     if fields_override:
         fields_to_use = fields_override
 
-    results = cohort_searcher_with_terms_and_search(
-        index_name=index_name,
+    return execute_search(
+        cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+        client_id_codes=client_id_codes,
+        time_field=drug_time_field,
         fields_list=fields_to_use,
-        term_name="client_idcode.keyword",
-        entered_list=client_id_codes,
+        index_name=index_name,
         search_string=search_string,
+        output_filename=output_filename,
+        overwrite=overwrite,
+        config_obj=config_obj,
     )
-
-    if output_filename:
-        if os.path.dirname(output_filename):
-            os.makedirs(os.path.dirname(output_filename), exist_ok=True)
-        logger.debug(f"Saving drugs data to {output_filename}")
-        results.to_csv(output_filename, index=False)
-
-    return results
 
 
 def prepare_drug_datetime(
