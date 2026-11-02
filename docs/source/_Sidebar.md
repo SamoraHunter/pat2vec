@@ -4,6 +4,7 @@
 *   [Installation Guide](Installation)
 *   [Usage Guide](Usage)
 *   [Configuration Guide](Configuration-Guide)
+*   [Configuration Validation](Configuration-Validation)
 *   [Searches](Searches)
 *   [Example Searches Guide](Example-Searches-Guide)
 *   [Contributing](Contributing)

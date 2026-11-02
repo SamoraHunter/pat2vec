@@ -137,7 +137,7 @@ def search_weight_observations(
     if fields_override:
         fields_to_use = fields_override
 
-    results = execute_search(
+    return execute_search(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
         client_id_codes=client_id_codes,
         time_field=observations_time_field,
@@ -148,8 +148,6 @@ def search_weight_observations(
         overwrite=overwrite,
         config_obj=config_obj,
     )
-
-    return results
 
 
 def calculate_weight_features(

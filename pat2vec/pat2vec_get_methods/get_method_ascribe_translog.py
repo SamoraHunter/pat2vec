@@ -167,7 +167,7 @@ def search_ascribe_translog(
     if fields_override:
         fields_to_use = fields_override
 
-    results = execute_search(
+    return execute_search(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
         client_id_codes=(
             entered_list if isinstance(entered_list, list) else [entered_list]
@@ -181,8 +181,6 @@ def search_ascribe_translog(
         config_obj=config_obj,
         id_field_name=actual_term_name,
     )
-
-    return results
 
 
 def get_ascribe_translog(

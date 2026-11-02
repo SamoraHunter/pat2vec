@@ -167,7 +167,7 @@ def search_news_observations(
     if fields_override:
         fields_to_use = fields_override
 
-    results = execute_search(
+    return execute_search(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
         client_id_codes=(
             client_id_codes if isinstance(client_id_codes, list) else [client_id_codes]
@@ -183,8 +183,6 @@ def search_news_observations(
             getattr(config_obj, "client_idcode_term_name", None) if config_obj else None
         ),
     )
-
-    return results
 
 
 def get_news(

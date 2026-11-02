@@ -128,7 +128,7 @@ def search_hospital_site(
     if fields_override:
         fields_to_use = fields_override
 
-    results = execute_search(
+    return execute_search(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
         client_id_codes=(
             client_id_codes if isinstance(client_id_codes, list) else [client_id_codes]
@@ -142,8 +142,6 @@ def search_hospital_site(
         config_obj=config_obj,
         id_field_name=client_idcode_term_name,
     )
-
-    return results
 
 
 def prepare_hospital_site_data(raw_data):
