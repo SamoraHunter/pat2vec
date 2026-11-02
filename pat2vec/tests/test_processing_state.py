@@ -581,17 +581,17 @@ class TestProcessingStateDatabaseIntegration:
         with engine.connect() as conn:
             conn.execute(
                 text(
-                    "CREATE TABLE IF NOT EXISTS features_features (client_idcode TEXT)"
+                    "CREATE TABLE IF NOT EXISTS features_features (client_idcode TEXT)",
                 ),
             )
             conn.execute(
                 text(
-                    "INSERT INTO features_features (client_idcode) VALUES ('PAT_100')"
+                    "INSERT INTO features_features (client_idcode) VALUES ('PAT_100')",
                 ),
             )
             conn.execute(
                 text(
-                    "INSERT INTO features_features (client_idcode) VALUES ('PAT_101')"
+                    "INSERT INTO features_features (client_idcode) VALUES ('PAT_101')",
                 ),
             )
             conn.commit()
@@ -613,7 +613,7 @@ class TestProcessingStateDatabaseIntegration:
         # Get existing patients from features table
         with engine.connect() as conn:
             result = conn.execute(
-                text("SELECT DISTINCT client_idcode FROM features_features")
+                text("SELECT DISTINCT client_idcode FROM features_features"),
             )
             stripped_list_start = [str(row[0]) for row in result]
 
