@@ -8,6 +8,11 @@ from typing import Any
 import pandas as pd
 from sqlalchemy import inspect, text
 
+from pat2vec.util.processing_state import (
+    create_state_tables,
+    set_processing_state,
+)
+
 try:
     from IPython.display import clear_output
 
@@ -366,13 +371,14 @@ class main:
         elif self.config_obj.storage_backend == "database":
             # Early fetch completed patients from database for progress bar filtering
             try:
-                engine = config_obj.db_engine
+                engine = self.config_obj.db_engine
                 if not engine:
                     _logger.warning(
                         "Database engine not initialized. Cannot fetch existing patients.",
                     )
                     self.stripped_list_start = []
                 else:
+                    create_state_tables(engine)
                     inspector = inspect(engine)
                     t_feat = (
                         "features_features" if engine.name == "sqlite" else "features"
@@ -386,7 +392,7 @@ class main:
                                 if engine.name == "sqlite"
                                 else '"features"."features"'
                             )
-                            id_col = config_obj.patient_id_column_name
+                            id_col = self.config_obj.patient_id_column_name
                             # Validate column name to prevent SQL injection
                             import re
 
@@ -405,6 +411,37 @@ class main:
                             _logger.info(
                                 f"Found {len(self.stripped_list_start)} existing patients in database.",
                             )
+
+                            # Initialize processing state for existing patients
+                            feature_types = (
+                                [
+                                    k
+                                    for k, v in self.config_obj.main_options.items()
+                                    if v
+                                ]
+                                if getattr(self.config_obj, "main_options", None)
+                                else []
+                            )
+
+                            if self.stripped_list_start and feature_types:
+                                _logger.info(
+                                    f"Initializing processing state for {len(self.stripped_list_start)} existing patients with {len(feature_types)} feature types...",
+                                )
+                                completed_count = 0
+                                for patient_id in self.stripped_list_start:
+                                    for feature_type in feature_types:
+                                        set_processing_state(
+                                            engine,
+                                            patient_id=str(patient_id),
+                                            feature_type=feature_type,
+                                            status="completed",
+                                            completed_at=datetime.utcnow(),
+                                        )
+                                    completed_count += 1
+
+                                _logger.info(
+                                    f"Initialized processing state for {completed_count} patients: {len(feature_types)} feature types each.",
+                                )
                     else:
                         self.stripped_list_start = []
             except Exception as e:
@@ -2496,6 +2533,26 @@ class main:
 
         # 4. Process patient data in time slices
         self._process_patient_slices(current_pat_client_id_code, date_list, batches)
+
+        # Mark patient as complete in processing state for all enabled features
+        if self.config_obj.storage_backend == "database" and hasattr(
+            self.config_obj,
+            "main_options",
+        ):
+            engine = self.config_obj.db_engine
+            if engine and self.config_obj.main_options:
+                feature_types = [
+                    k for k, v in self.config_obj.main_options.items() if v
+                ]
+                if feature_types:
+                    for feature_type in feature_types:
+                        set_processing_state(
+                            engine,
+                            patient_id=str(current_pat_client_id_code),
+                            feature_type=feature_type,
+                            status="completed",
+                            completed_at=datetime.utcnow(),
+                        )
 
         # 5. Finalize
         if self.config_obj.remote_dump:

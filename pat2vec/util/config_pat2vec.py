@@ -1,5 +1,6 @@
 import logging
 import os
+import uuid
 from datetime import datetime, timedelta
 from typing import Any, TypeVar
 
@@ -250,6 +251,9 @@ class config_class:
             all_patient_list: An optional list of patient IDs to process.
 
         """
+        #: Unique identifier for this config instance (for tracking across log entries).
+        self.config_id = str(uuid.uuid4())[:8]
+
         if testing and remote_dump:
             error_msg = (
                 "Cannot enable both `testing` and `remote_dump`. "

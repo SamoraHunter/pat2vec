@@ -90,7 +90,7 @@ class DenseEmbedder:
                 msg = (
                     f"Cannot load embedding model '{self.model_name}'. "
                     "Model not found locally. "
-                    "Set up local model path: /workspaces/pat2vec/models/"
+                    "Set up local model path: ./models/"
                 )
                 if available_models:
                     msg += f"\nAvailable local models: {', '.join(available_models)}"

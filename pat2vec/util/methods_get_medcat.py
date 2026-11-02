@@ -53,13 +53,13 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
 
     """
     logger.debug(
-        f"Config - testing: {config_obj.testing}, medcat: {config_obj.medcat}, dummy_medcat_model: {config_obj.dummy_medcat_model}",
+        f"Config-{config_obj.config_id} - testing: {config_obj.testing}, medcat: {config_obj.medcat}, dummy_medcat_model: {config_obj.dummy_medcat_model}",
     )
     logger.debug(f"Override MedCAT model path: {config_obj.override_medcat_model_path}")
 
     if config_obj.verbosity >= 1:
         logger.info(
-            f"Override MedCAT model path: {config_obj.override_medcat_model_path}",
+            f"[Config-{config_obj.config_id}] Override MedCAT model path: {config_obj.override_medcat_model_path}",
         )
 
     if config_obj.testing:
@@ -74,7 +74,7 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
 
         if not MEDCAT_AVAILABLE:
             error_msg = (
-                "CRITICAL: MedCAT library is NOT available but 'medcat=True' in configuration.\n"
+                f"CRITICAL [Config-{config_obj.config_id}]: MedCAT library is NOT available but 'medcat=True' in configuration.\n"
                 f"  - MedCAT import failed with error (see above)\n"
                 f"  - testing: {config_obj.testing}\n"
                 f"  - medcat: {config_obj.medcat}\n"
@@ -148,13 +148,15 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
 
         if model_path is not None:
             if config_obj.verbosity > 0:
-                logger.info(f"Loading MedCAT model from: {model_path}")
+                logger.info(
+                    f"[Config-{config_obj.config_id}] Loading MedCAT model from: {model_path}",
+                )
 
             try:
                 return CAT.load_model_pack(model_path)
             except Exception as e:
                 error_msg = (
-                    f"CRITICAL: Failed to load MedCAT model from '{model_path}'.\n"
+                    f"CRITICAL [Config-{config_obj.config_id}]: Failed to load MedCAT model from '{model_path}'.\n"
                     f"  - Error type: {type(e).__name__}\n"
                     f"  - Error message: {e}\n"
                     f"  - Full path exists check: {os.path.exists(model_path)}\n"
@@ -168,7 +170,7 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
                 raise RuntimeError(error_msg) from e
         # Handle the case where none of the conditions matched
         error_msg = (
-            f"No valid model path found in the configuration.\n"
+            f"No valid model path found in configuration [Config-{config_obj.config_id}].\n"
             f"  - testing: {config_obj.testing}\n"
             f"  - medcat: {config_obj.medcat}\n"
             f"  - dummy_medcat_model: {config_obj.dummy_medcat_model}\n"

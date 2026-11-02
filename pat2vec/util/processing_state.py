@@ -176,7 +176,7 @@ def set_processing_state(
         now = datetime.utcnow()
 
         if existing:
-            # Update existing record - build UPDATE query conditionally to handle NULLs
+            # Build UPDATE query - only include fields that should be updated
             update_parts = ["status = :status", "updated_at = :updated_at"]
             params = {
                 "patient_id": patient_id,
@@ -185,30 +185,26 @@ def set_processing_state(
                 "updated_at": now,
             }
 
+            # Only update started_at if explicitly provided, otherwise leave unchanged
             if started_at is not None:
                 update_parts.append("started_at = :started_at")
                 params["started_at"] = started_at
-            else:
-                # Explicitly set to NULL when no value provided
-                update_parts.append("started_at = NULL")
 
+            # Only update completed_at if explicitly provided, otherwise leave unchanged
             if completed_at is not None:
                 update_parts.append("completed_at = :completed_at")
                 params["completed_at"] = completed_at
-            else:
-                update_parts.append("completed_at = NULL")
 
+            # Only update error_message if explicitly provided, otherwise leave unchanged
             if error_message is not None:
                 update_parts.append("error_message = :error_message")
                 params["error_message"] = error_message
-            else:
-                update_parts.append("error_message = NULL")
 
             update_sql = f"""
-                    UPDATE processing_state
-                    SET {', '.join(update_parts)}
-                    WHERE patient_id = :patient_id AND feature_type = :feature_type
-                """
+                UPDATE processing_state
+                SET {', '.join(update_parts)}
+                WHERE patient_id = :patient_id AND feature_type = :feature_type
+            """
 
             conn.execute(text(update_sql), params)
         else:

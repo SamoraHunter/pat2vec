@@ -547,3 +547,176 @@ class TestProcessingSummary:
 
         pat003_features = summary["by_patient"].get("PAT003", {})
         assert pat003_features.get("demo") == "failed"
+
+
+class TestProcessingStateDatabaseIntegration:
+    """Test state tracking integration with database backend.
+
+    These tests simulate the actual live test scenario where patients are
+    tracked when using storage_backend="database".
+    """
+
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """Create SQLite engine for testing."""
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_integration.db"
+        return create_engine(db_url)
+
+    def test_existing_patients_are_tracked_at_startup(self, tmp_path):
+        """Test that existing patients from features table get tracked in processing_state.
+
+        This simulates the live test scenario where:
+        1. Some patients already have feature vectors
+        2. On startup, these should be marked as completed in processing_state
+        """
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_integration.db"
+        engine = create_engine(db_url)
+
+        # Simulate existing patients in features table (like you have)
+        with engine.connect() as conn:
+            conn.execute(
+                text(
+                    "CREATE TABLE IF NOT EXISTS features_features (client_idcode TEXT)"
+                ),
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO features_features (client_idcode) VALUES ('PAT_100')"
+                ),
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO features_features (client_idcode) VALUES ('PAT_101')"
+                ),
+            )
+            conn.commit()
+
+        # Simulate config with enabled feature types
+        class MockConfig:
+            def __init__(self):
+                self.main_options = {"bloods": True, "demo": False, "drugs": True}
+                self.patient_id_column_name = "client_idcode"
+                self.db_engine = engine
+
+        config_obj = MockConfig()
+
+        # Initialize processing state (this happens at startup in main_pat2vec.py)
+        create_state_tables(engine)
+
+        feature_types = [k for k, v in config_obj.main_options.items() if v]
+
+        # Get existing patients from features table
+        with engine.connect() as conn:
+            result = conn.execute(
+                text("SELECT DISTINCT client_idcode FROM features_features")
+            )
+            stripped_list_start = [str(row[0]) for row in result]
+
+        # Mark them as completed (this is what the fix does)
+        completed_count = 0
+        for patient_id in stripped_list_start:
+            for feature_type in feature_types:
+                set_processing_state(
+                    engine,
+                    patient_id=str(patient_id),
+                    feature_type=feature_type,
+                    status="completed",
+                    completed_at=datetime.utcnow(),
+                )
+            completed_count += 1
+
+        # Verify summary shows correct state
+        summary = get_processing_summary(engine)
+
+        assert (
+            summary["total_patients"] == 2
+        ), f"Expected 2 patients, got {summary['total_patients']}"
+        assert (
+            summary["by_status"]["completed"] == 4
+        ), f"Expected 4 completed (2patients * 2features), got {summary['by_status']['completed']}"
+        assert (
+            summary["incomplete_count"] == 0
+        ), f"Expected 0 incomplete, got {summary['incomplete_count']}"
+
+    def test_new_patient_gets_tracked_after_processing(self, tmp_path):
+        """Test that newly processed patients get marked as completed.
+
+        This simulates what happens after pat_maker completes a patient.
+        """
+        from sqlalchemy import create_engine
+
+        db_url = f"sqlite:///{tmp_path}/test_integration2.db"
+        engine = create_engine(db_url)
+        create_state_tables(engine)
+
+        # Simulate config with enabled features
+        class MockConfig:
+            def __init__(self):
+                self.main_options = {"bloods": True, "demo": False, "drugs": True}
+                self.patient_id_column_name = "client_idcode"
+                self.db_engine = engine
+
+        config_obj = MockConfig()
+
+        # Simulate a patient being processed
+        patient_id = "NEW_PAT_001"
+
+        # After processing completes (this is what the pat_maker fix does)
+        feature_types = [k for k, v in config_obj.main_options.items() if v]
+
+        for feature_type in feature_types:
+            set_processing_state(
+                engine,
+                patient_id=str(patient_id),
+                feature_type=feature_type,
+                status="completed",
+                completed_at=datetime.utcnow(),
+            )
+
+        # Verify tracking worked
+        summary = get_processing_summary(engine)
+
+        assert (
+            summary["total_patients"] == 1
+        ), f"Expected 1 patient, got {summary['total_patients']}"
+        assert (
+            summary["by_status"]["completed"] == 2
+        ), f"Expected 2 completed, got {summary['by_status']['completed']}"
+
+    def test_querying_same_database_as_pat2vec(self, tmp_path):
+        """Test that get_processing_summary reads from the same database pat2vec uses.
+
+        This verifies the key issue: you were querying a different database file
+        than what pat2vec was writing to.
+        """
+        from sqlalchemy import create_engine
+
+        # Use the SAME db path that pat2vec would use with your config
+        db_path = tmp_path / "new_project.db"
+        db_url = f"sqlite:///{db_path}"
+
+        # Create engine this is what self.config_obj.db_engine returns
+        engine = create_engine(
+            db_url,
+            connect_args={"check_same_thread": False},
+        )
+
+        # Initialize processing state
+        create_state_tables(engine)
+
+        # Mark some patients as completed (simulating pat2vec behavior)
+        set_processing_state(engine, "TEST_PAT_1", "bloods", "completed")
+        set_processing_state(engine, "TEST_PAT_1", "drugs", "completed")
+        set_processing_state(engine, "TEST_PAT_2", "bloods", "in_progress")
+
+        # Now query the same way get_processing_summary does
+        summary = get_processing_summary(engine)
+
+        # It should match!
+        assert summary["total_patients"] == 2
+        assert summary["by_status"]["completed"] == 2
+        assert summary["by_status"]["in_progress"] == 1
