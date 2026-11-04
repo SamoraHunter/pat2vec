@@ -2,6 +2,7 @@ import logging
 import os
 import uuid
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any, TypeVar
 
 import pandas as pd
@@ -139,6 +140,9 @@ class config_class:
         _skip_empty_ipw_validation: bool = False,
         _skip_ipw_date_validation: bool = False,
         all_epr_patient_list_path: str | None = None,
+        anonymize_documents: bool = False,
+        anonymization_model_path: str | None = None,
+        anonymize_before_save: bool = True,
     ) -> None:
         """Initializes the configuration object for the pat2vec pipeline.
         This class holds all configuration parameters for a pat2vec run, including
@@ -224,6 +228,14 @@ class config_class:
                 to annotation batches.
             all_epr_patient_list_path: Path to a file containing all patient IDs, used
                 for sampling controls.
+            anonymize_documents: If `True`, anonymizes extracted clinical documents
+                using the DeID model specified in `anonymization_model_path`.
+                Defaults to `False`.
+            anonymization_model_path: Path to the MedCAT DeIdModel pack used for
+                anonymizing clinical documents. Required if `anonymize_documents=True`.
+                Will raise FileNotFoundError if path doesn't exist (unless `testing=True`).
+            anonymize_before_save: If `True`, anonymizes documents before saving to DB.
+                If `False`, anonymizes after save. Defaults to `True`.
             override_medcat_model_path: Path to a MedCAT model pack to override the default.
             data_type_filter_dict: Dictionary for data type filtering.
             filter_split_notes: If enabled (`True`), the global time window filter will be
@@ -319,9 +331,9 @@ class config_class:
         from types import SimpleNamespace
 
         self.processing = SimpleNamespace(
-            anonymize_documents=False,
-            anonymize_before_save=True,
-            anonymization_model_path=None,
+            anonymize_documents=anonymize_documents,
+            anonymize_before_save=anonymize_before_save,
+            anonymization_model_path=anonymization_model_path,
             add_icd10=add_icd10 if "add_icd10" in locals() else False,
             calculate_vectors=(
                 calculate_vectors if "calculate_vectors" in locals() else True
@@ -330,6 +342,19 @@ class config_class:
                 prefetch_pat_batches if "prefetch_pat_batches" in locals() else False
             ),
         )
+
+        #: Validate anonymization configuration
+        if testing:
+            # Skip model path validation in testing mode to allow tests to run without real models
+            pass
+        elif anonymize_documents and anonymization_model_path is not None:
+            model_path = Path(anonymization_model_path)
+            if not model_path.exists():
+                error_msg = (
+                    f"anonymization_model_path does not exist: {model_path}. "
+                    "Please provide a valid path to the MedCAT DeIdModel pack."
+                )
+                raise FileNotFoundError(error_msg)
 
         #: If `True`, includes the 'text_sample' column in annotation outputs.
         self.include_text_sample_in_annots = include_text_sample_in_annots
