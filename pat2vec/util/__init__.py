@@ -15,6 +15,7 @@ from pat2vec.util.health_check import (
     health_endpoint,
 )
 from pat2vec.util.logging import StructuredLogger, get_logger
+from pat2vec.util.testing_helpers import halt_if_production_credentials
 from pat2vec.util.time_series import (
     TimeSeriesFeatureResult,
     TimeSeriesFeatures,
@@ -36,6 +37,7 @@ __all__ = [
     "create_empty_reports_batch",
     "create_empty_textual_obs_batch",
     "get_logger",
+    "halt_if_production_credentials",
     "health_endpoint",
     "run_migrations",
 ]
