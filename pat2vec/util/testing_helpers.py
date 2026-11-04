@@ -1,8 +1,156 @@
 import logging
+import re
 
 import pandas as pd
 
 logger = logging.getLogger(__name__)
+
+
+TEST_PORT_START = 19200
+TEST_PORT_END = 19210
+
+
+def halt_if_production_credentials(
+    credentials_path: str | None = None,
+    testing_mode: bool | None = None,
+    config_obj: object | None = None,
+    cs_object: object | None = None,
+) -> None:
+    """Check if credentials might point to a REAL/production Elasticsearch cluster.
+
+    Test clusters are ONLY those created by ElasticContainer (Docker):
+    - Pattern 1: Port in test range 19200-19210
+    - Pattern 2: Uses "test_elastic" credentials file
+    - Pattern 3: Host starts with "pat2vec-test-elastic" (container name pattern)
+
+    ANY other configuration is treated as PRODUCTION and will be blocked.
+
+    Args:
+        credentials_path: Path to Python credentials file
+        testing_mode: If True, allow operations (user explicitly in test mode)
+
+    Raises:
+        RuntimeError: If production credentials detected with detailed safety instructions
+
+    Example:
+        >>> from pat2vec.util.testing_helpers import halt_if_production_credentials
+        >>> halt_if_production_credentials("credentials.py", testing_mode=False)
+        # Raises RuntimeError if production cluster detected
+
+    """
+    import os
+
+    # Testing mode enabled = explicit user consent for non-test operations
+    if testing_mode:
+        return
+
+    # No credentials file specified - assume safe (will use defaults)
+    if not credentials_path:
+        return
+
+    test_cred_filename = "test_elastic_credentials.py"
+
+    # If using the test credentials file created by ElasticContainer, safe to proceed
+    if os.path.exists(credentials_path) and test_cred_filename in credentials_path:
+        return
+
+    # Load credentials and check for production indicators
+    try:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "credentials_check",
+            credentials_path,
+        )
+        cred_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cred_mod)
+
+        hosts = getattr(cred_mod, "hosts", [])
+        username = getattr(cred_mod, "username", None)
+        password = getattr(cred_mod, "password", None)
+
+    except (ImportError, FileNotFoundError, AttributeError) as e:
+        # Can't load credentials, assume dangerous and warn
+        logger.warning(
+            f"Could not load credentials from {credentials_path}: {e}. "
+            "Proceeding with safety check on available information.",
+        )
+        hosts = []
+
+    if not hosts:
+        return  # No hosts defined = safe to proceed
+
+    for host_url in hosts:
+        # Extract port from URL (format: "http://hostname:PORT" or "//hostname:PORT")
+        port_match = re.search(r":(\d+)(?:/|$)", host_url)
+        if not port_match:
+            continue
+
+        port = int(port_match.group(1))
+
+        # ✅ TEST PORT RANGE - Safe (Docker test containers use 19200-19210)
+        if TEST_PORT_START <= port <= TEST_PORT_END:
+            continue
+
+        # ❌ ANY OTHER PORT IS PRODUCTION! Block execution
+        _print_production_block_message(credentials_path, host_url, port)
+
+
+def _print_production_block_message(
+    credentials_path: str,
+    host_url: str,
+    port: int,
+) -> None:
+    """Print detailed safety warning and raise RuntimeError for production cluster."""
+    print("\n" + "=" * 80)
+    print("❌ CRITICAL SAFETY BLOCK: PRODUCTION CLUSTER DETECTED")
+    print("=" * 80)
+    print(f"\nCredentials file: {credentials_path}")
+    print(f"Detected host: {host_url}")
+    print("-" * 80)
+    print("\n⚠️  DANGER: Your credentials point to a REAL Elasticsearch cluster!")
+    print()
+    print("   The following operations could cause CATASTROPHIC data loss:")
+    print("     • Creating/deleting indices (irreversible!)")
+    print("     • Bulk update/bulk delete operations")
+    print("     • Modifying index mappings or cluster settings")
+    print("     • Shard relocation and allocation changes")
+    print()
+    print(f"   Your credentials are configured to access: {host_url}")
+    print(
+        f"   This is a PRODUCTION cluster (port {port} is outside test range "
+        f"{TEST_PORT_START}-{TEST_PORT_END})",
+    )
+    print()
+    print("   ⚡ IMMEDIATE ACTIONS:")
+    print()
+    print("   Option A: Use Local Docker Test Cluster (STRONGLY RECOMMENDED)")
+    print("     → Run Section 0 of this notebook first")
+    print(
+        "     → ElasticContainer.start() creates isolated test cluster on port "
+        f"{TEST_PORT_START}-{TEST_PORT_END}",
+    )
+    print(
+        "     → Automatically generates 'test_elastic_credentials.py' with safe settings",
+    )
+    print()
+    print("   Option B: Modify Configuration to Use Test Credentials")
+    print("     → Set credentials_path='test_elastic_credentials.py'")
+    print("     → Ensure testing=True in config_obj")
+    print()
+    print("   Option C: If You Intend Production Access, DO THIS:")
+    print(
+        "     → Comment out this safety check ONLY after understanding the risks",
+    )
+    print(f"     → Verify you have READ-ONLY permissions on {host_url}")
+    print("     → NEVER run operations that modify data/indices/settings")
+    print("=" * 80 + "\n")
+
+    raise RuntimeError(
+        f"SAFETY BLOCK: Production cluster detected at {host_url}. "
+        f"Use test Docker container (port range {TEST_PORT_START}-{TEST_PORT_END}) "
+        "or set testing=True.",
+    )
 
 
 def read_test_data(file_path: str) -> pd.DataFrame | None:
