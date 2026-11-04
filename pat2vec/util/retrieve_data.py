@@ -530,6 +530,23 @@ def _fetch_epic_data_from_es(
             # Save to database if using database backend
             if config_obj.storage_backend == "database":
                 try:
+                    # Get anonymization config from processing settings
+                    processing = getattr(config_obj, "processing", None)
+                    anonymize_before_save = False
+                    model_path = None
+
+                    if processing is not None:
+                        anonymize_before_save = getattr(
+                            processing,
+                            "anonymize_documents",
+                            False,
+                        ) and getattr(processing, "anonymize_before_save", True)
+                        model_path = getattr(
+                            processing,
+                            "anonymization_model_path",
+                            None,
+                        )
+
                     save_raw_patient_batch(
                         results,
                         client_idcode,
@@ -539,6 +556,8 @@ def _fetch_epic_data_from_es(
                             else data_type
                         ),
                         config_obj,
+                        anonymize_before_save=anonymize_before_save,
+                        model_path=model_path,
                     )
                 except Exception as e:
                     logger.debug(f"Failed to save ES data for {data_type}: {e}")
