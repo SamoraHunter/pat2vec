@@ -859,8 +859,9 @@ def save_annotations_to_db(
             ) and getattr(processing, "anonymize_before_save", True)
             model_path = getattr(processing, "anonymization_model_path", None)
 
-        # Anonymize documents in annotation batches before saving to database
-        if anonymize_before_save and model_path:
+        # Note: Annotation tables (ann_*) contain text that was already anonymized
+        # before MedCAT processing. We do NOT re-anonymize them to avoid redundant work.
+        if anonymize_before_save and model_path and not table_name.startswith("ann_"):
             try:
                 from .anonymise_raw_docs import anonymize_dataframe_for_raw_table
 

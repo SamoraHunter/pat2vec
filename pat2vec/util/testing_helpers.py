@@ -66,8 +66,8 @@ def halt_if_production_credentials(
         spec.loader.exec_module(cred_mod)
 
         hosts = getattr(cred_mod, "hosts", [])
-        username = getattr(cred_mod, "username", None)
-        password = getattr(cred_mod, "password", None)
+        getattr(cred_mod, "username", None)
+        getattr(cred_mod, "password", None)
 
     except (ImportError, FileNotFoundError, AttributeError) as e:
         # Can't load credentials, assume dangerous and warn
@@ -146,10 +146,13 @@ def _print_production_block_message(
     print("     → NEVER run operations that modify data/indices/settings")
     print("=" * 80 + "\n")
 
-    raise RuntimeError(
+    msg = (
         f"SAFETY BLOCK: Production cluster detected at {host_url}. "
         f"Use test Docker container (port range {TEST_PORT_START}-{TEST_PORT_END}) "
-        "or set testing=True.",
+        "or set testing=True."
+    )
+    raise RuntimeError(
+        msg,
     )
 
 
