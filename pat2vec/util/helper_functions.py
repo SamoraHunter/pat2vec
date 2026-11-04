@@ -814,6 +814,44 @@ def save_annotations_to_db(
         if id_column not in df.columns:
             df[id_column] = patient_id
 
+        anonymize_before_save = (
+            False  # Default: no anonymization if processing attribute is missing
+        )
+        model_path = None
+
+        processing = getattr(
+            config_obj,
+            "processing",
+            None,
+        )
+
+        if processing is not None:
+            anonymize_before_save = getattr(
+                processing,
+                "anonymize_documents",
+                False,
+            ) and getattr(processing, "anonymize_before_save", True)
+            model_path = getattr(processing, "anonymization_model_path", None)
+
+        # Anonymize documents in annotation batches before saving to database
+        if anonymize_before_save and model_path:
+            try:
+                from .anonymise_raw_docs import anonymize_dataframe_for_raw_table
+
+                logger.info(f"Anonymizing annotations for table {table_name}")
+                df = anonymize_dataframe_for_raw_table(
+                    df=df,
+                    table_name=table_name,
+                    model_path=model_path,
+                    redact=True,
+                    suffix="_anonymized",
+                    inplace=False,
+                )
+            except Exception as anon_error:
+                logger.error(
+                    f"Failed to anonymize annotations for table {table_name}: {anon_error}",
+                )
+
         with engine.begin() as connection:
             if engine.name == "sqlite":
                 target_table = f"{schema_name}_{table_name}"
