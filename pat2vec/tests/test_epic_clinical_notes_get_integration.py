@@ -20,13 +20,18 @@ from pat2vec.util.post_processing import extract_datetime_to_column
 
 
 @pytest.fixture(scope="module")
-def epic_workflow_setup(elastic_container):
+def epic_workflow_setup(elastic_container, tmp_path_factory):
     """Setup using shared elastic container."""
     grandparent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     schema_path = os.path.join(grandparent_dir, "test_files", "elastic_schemas.json")
 
+    temp_dir = str(tmp_path_factory.mktemp("epic_clinical_notes_test_project"))
+    proj_name = "epic_clinical_notes_test_project"
+    db_filename = "temp_epic_encounters_db.sqlite"
+    db_path = os.path.join(temp_dir, proj_name, "outputs", db_filename)
+
     config_populate = config_class(
-        proj_name="epic_clinical_notes_test_project",
+        proj_name=proj_name,
         credentials_path=elastic_container,
         test_schema_path=schema_path,
         testing=True,
@@ -48,29 +53,16 @@ def epic_workflow_setup(elastic_container):
 
     csm.cs = None
 
-    yield config_populate, patient_ids, schema_path
+    yield config_populate, patient_ids, schema_path, temp_dir, db_path
 
 
-@pytest.fixture
-def cleanup_files():
-    """Clean up test files and directories."""
-    dirs_to_remove = ["epic_clinical_notes_test_project"]
-
-    for dir_name in dirs_to_remove:
-        try:
-            shutil.rmtree(dir_name, ignore_errors=True)
-        except Exception as e:
-            msg = f"Failed to clean up '{dir_name}' directory: {e}"
-            raise RuntimeError(msg) from e
-
-
-def test_epic_clinical_notes_get_workflow(epic_workflow_setup, cleanup_files):
+def test_epic_clinical_notes_get_workflow(epic_workflow_setup):
     """Test the full epic_clinical_notes workflow from the notebook."""
     random_seed_value = 42
     np.random.seed(random_seed_value)
     random.seed(random_seed_value)
 
-    config_populate, patient_ids, schema_path = epic_workflow_setup
+    config_populate, patient_ids, schema_path, temp_dir, db_path = epic_workflow_setup
 
     cs = initialize_cogstack_client(config_populate)
 
@@ -87,19 +79,15 @@ def test_epic_clinical_notes_get_workflow(epic_workflow_setup, cleanup_files):
             msg = f"Index not created: {index}"
             raise RuntimeError(msg)
 
-    PROJ_NAME = "epic_clinical_notes_test_project"
-    DB_FILENAME = "temp_epic_encounters_db.sqlite"
-    DB_PATH = os.path.join(PROJ_NAME, "outputs", DB_FILENAME)
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
 
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    if os.path.exists(db_path):
+        os.remove(db_path)
 
-    if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
-
-    db_connection_string = f"sqlite:///{DB_PATH}"
+    db_connection_string = f"sqlite:///{db_path}"
 
     config_obj = config_class(
-        proj_name=PROJ_NAME,
+        proj_name=config_populate.proj_name,
         credentials_path=config_populate.credentials_path,
         current_path_dir="",
         main_options={"epic_clinical_notes_annotations": True},
@@ -172,6 +160,8 @@ def test_epic_clinical_notes_get_workflow(epic_workflow_setup, cleanup_files):
         pytest.fail(
             "No epic clinical notes annotations were extracted - check database tables"
         )
+
+    shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

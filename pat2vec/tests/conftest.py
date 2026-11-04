@@ -98,6 +98,7 @@ def pytest_configure(config):
 
 def pytest_unconfigure(config):
     """Clean up mocks when pytest ends."""
+    _cleanup_test_artifacts_in_project_dir()
     _cleanup_test_artifacts()
 
     global _original_pipeline
@@ -152,6 +153,31 @@ def _cleanup_test_artifacts():
                     shutil.rmtree(item)
                 except Exception:
                     pass
+
+    for cred_pattern in [
+        "test_elastic_credentials_*_get.py",
+        "test_elastic_credentials.py",
+    ]:
+        for cred_file in project_root.glob(cred_pattern):
+            try:
+                os.remove(cred_file)
+            except Exception:
+                pass
+
+
+def _cleanup_test_artifacts_in_project_dir():
+    """Clean up test artifacts that may have been left in the project directory."""
+    script_dir = Path(__file__).resolve().parent
+    project_root = script_dir.parent
+
+    for item in project_root.iterdir():
+        if item.is_dir() and (
+            item.name.endswith("_test_project") or item.name == "test_project"
+        ):
+            try:
+                shutil.rmtree(item)
+            except Exception:
+                pass
 
     for cred_pattern in [
         "test_elastic_credentials_*_get.py",

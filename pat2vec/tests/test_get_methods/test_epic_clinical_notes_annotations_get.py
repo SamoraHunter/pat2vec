@@ -31,32 +31,26 @@ class TestEpicClinicalNotesAnnotationsGet:
     """Stage-mirroring pytest for test_epic_clinical_notes_get.ipynb."""
 
     @pytest.fixture(autouse=True, scope="class")
-    def _start_elastic(self, elastic_container):
+    def _start_elastic(self, elastic_container, tmp_path_factory):
         cls = type(self)
         cls.cred_path = elastic_container
         cls.creds_filename = elastic_container
+
+        cls.TEMP_DIR = str(tmp_path_factory.mktemp("epic_clinical_notes_test_project"))
 
         cls.current_dir = os.getcwd()
         cls.grandparent_dir = os.path.dirname(os.path.dirname(cls.current_dir))
 
         sys.path.insert(0, os.path.join(cls.grandparent_dir, "pat2vec"))
         sys.path.append(cls.grandparent_dir)
-        cls.pat2vec_dir = os.path.abspath(os.path.join(cls.grandparent_dir, "pat2vec"))
-        sys.path.insert(0, cls.pat2vec_dir)
+        pat2vec_dir = os.path.abspath(os.path.join(cls.grandparent_dir, "pat2vec"))
+        sys.path.insert(0, pat2vec_dir)
 
         cls.PROJ_NAME = "epic_clinical_notes_test_project"
         cls.DB_FILENAME = "temp_epic_clinical_notes_db.sqlite"
-        cls.DB_PATH = os.path.join(cls.PROJ_NAME, "outputs", cls.DB_FILENAME)
-
-        for dir_to_remove in ["epic_clinical_notes_test_project"]:
-            try:
-                shutil.rmtree(dir_to_remove, ignore_errors=True)
-            except Exception as e:
-                msg = (
-                    f"Failed to clean up '{dir_to_remove}' directory: {e}. "
-                    "Critical error - cannot start with stale data."
-                )
-                raise RuntimeError(msg) from e
+        cls.DB_PATH = os.path.join(
+            cls.TEMP_DIR, cls.PROJ_NAME, "outputs", cls.DB_FILENAME
+        )
 
         schema_path = os.path.abspath("test_files/elastic_schemas.json")
         config_populate = config_class(
@@ -369,11 +363,18 @@ class TestEpicClinicalNotesAnnotationsGet:
             raise AssertionError(msg) from e
 
         try:
-            if os.path.exists(self.PROJ_NAME):
-                shutil.rmtree(self.PROJ_NAME, ignore_errors=False)
+            if os.path.exists(self.TEMP_DIR):
+                shutil.rmtree(self.TEMP_DIR, ignore_errors=False)
         except Exception as e:
-            msg = f"Failed to remove '{self.PROJ_NAME}' directory: {e}"
+            msg = f"Failed to remove '{self.TEMP_DIR}' directory: {e}"
             raise AssertionError(msg) from e
 
         assert not os.path.exists(self.DB_PATH), "Database file should be removed"
-        assert not os.path.exists(self.PROJ_NAME), "Project directory should be removed"
+        assert not os.path.exists(self.TEMP_DIR), "Project directory should be removed"
+
+        creds_file = "test_elastic_credentials.py"
+        if os.path.exists(creds_file):
+            os.remove(creds_file)
+        assert not os.path.exists(
+            creds_file,
+        ), "Elasticsearch credentials file should be removed"
