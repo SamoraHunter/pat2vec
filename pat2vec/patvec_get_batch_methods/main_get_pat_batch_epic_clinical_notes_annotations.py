@@ -229,7 +229,11 @@ def get_pat_batch_epic_clinical_notes_annotations(
         # If still empty, fetch from Elasticsearch using provided search function
         # ES fetch check - only log at INFO when actually fetching
 
-        if pat_batch.empty and cohort_searcher_with_terms_and_search is not None:
+        if (
+            pat_batch.empty
+            and cohort_searcher_with_terms_and_search is not None
+            and config_obj.main_options.get("epic_clinical_notes_annotations", False)
+        ):
             _logger.info(
                 f"Fetching from Elasticsearch for patient {current_pat_client_id_code}",
             )

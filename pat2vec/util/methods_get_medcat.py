@@ -152,8 +152,16 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
                     f"[Config-{config_obj.config_id}] Loading MedCAT model from: {model_path}",
                 )
 
+            import warnings
+
+            medcat_logger = logging.getLogger("medcat")
+            original_level = medcat_logger.level
+            medcat_logger.setLevel(logging.ERROR)
+
             try:
-                return CAT.load_model_pack(model_path)
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    return CAT.load_model_pack(model_path)
             except Exception as e:
                 error_msg = (
                     f"CRITICAL [Config-{config_obj.config_id}]: Failed to load MedCAT model from '{model_path}'.\n"
@@ -168,6 +176,8 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
                 )
                 logger.critical(error_msg)
                 raise RuntimeError(error_msg) from e
+            finally:
+                medcat_logger.setLevel(original_level)
         # Handle the case where none of the conditions matched
         error_msg = (
             f"No valid model path found in configuration [Config-{config_obj.config_id}].\n"

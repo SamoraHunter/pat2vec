@@ -300,6 +300,13 @@ def update_pbar(
     if t is None:
         return
 
+    # Check if function should be skipped based on disabled options
+    skip_if_disabled = kwargs.get("skip_if_disabled", [])
+    if skip_if_disabled and config_obj is not None:
+        for option in skip_if_disabled:
+            if not getattr(config_obj.main_options, option, False):
+                return
+
     if config_obj is None:
         logger.warning(
             "config_obj is None, progress bar may not display timing info correctly",
@@ -386,7 +393,7 @@ def update_pbar(
     else:
         color_code = phase_color
         title_colored = (
-            globals().get(f"Fore_{phase_color.upper()}", Fore.GREEN) + Style.DIM + title
+            getattr(Fore, phase_color.upper(), Fore.GREEN) + Style.DIM + title
         )
 
     # Set tqdm color (different attribute names for different tqdm versions)

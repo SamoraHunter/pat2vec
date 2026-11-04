@@ -334,13 +334,9 @@ class config_class:
             anonymize_documents=anonymize_documents,
             anonymize_before_save=anonymize_before_save,
             anonymization_model_path=anonymization_model_path,
-            add_icd10=add_icd10 if "add_icd10" in locals() else False,
-            calculate_vectors=(
-                calculate_vectors if "calculate_vectors" in locals() else True
-            ),
-            prefetch_pat_batches=(
-                prefetch_pat_batches if "prefetch_pat_batches" in locals() else False
-            ),
+            add_icd10=add_icd10,
+            calculate_vectors=calculate_vectors,
+            prefetch_pat_batches=prefetch_pat_batches,
         )
 
         #: Validate anonymization configuration

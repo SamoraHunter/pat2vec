@@ -223,9 +223,13 @@ def get_pat_batch_epic_orders_annotations(
                         f"File not found for raw epic_orders patient {current_pat_client_id_code}, will fetch from ES",
                     )
                 pat_batch = pd.DataFrame()
-
         # If still empty, fetch from Elasticsearch using provided search function
-        if pat_batch.empty and cohort_searcher_with_terms_and_search is not None:
+
+        if (
+            pat_batch.empty
+            and cohort_searcher_with_terms_and_search is not None
+            and config_obj.main_options.get("epic_orders_annotations", False)
+        ):
             if config_obj.verbosity >= 5:
                 _logger.debug(
                     f"Fetching epic_orders from ES for patient {current_pat_client_id_code} with date range {config_obj.global_start_year}-{config_obj.global_start_month} to {config_obj.global_end_year}-{config_obj.global_end_month}",

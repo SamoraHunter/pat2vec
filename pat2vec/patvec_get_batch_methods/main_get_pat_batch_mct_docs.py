@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 from typing import Any
@@ -6,12 +5,14 @@ from typing import Any
 _logger = logging.getLogger(__name__)
 
 import pandas as pd
-from sqlalchemy import inspect, text
 
 from pat2vec.util.clinical_note_splitter import split_and_append_chunks
 from pat2vec.util.elasticsearch_index_config import OBS_FIELDS
 from pat2vec.util.filter_methods import apply_data_type_mct_docs_filters
-from pat2vec.util.helper_functions import get_df_from_db
+from pat2vec.util.helper_functions import (
+    get_df_from_db,
+    save_raw_patient_batch,
+)
 from pat2vec.util.methods_get import exist_check
 
 
@@ -126,119 +127,15 @@ def get_pat_batch_mct_docs(
                     )
 
                 if config_obj.storage_backend == "database" and not batch_target.empty:
-                    # Drop Elasticsearch metadata columns before saving to database
-
-                    cols_to_drop = ["_id", "_index", "_score"]
-
-                    for col in cols_to_drop:
-                        if col in batch_target.columns:
-                            batch_target = batch_target.drop(columns=col)
-
                     try:
                         engine = config_obj.db_engine
                         if engine:
-                            # Drop Elasticsearch/MongoDB metadata columns and index column that conflict with SQLite
-                            cols_to_drop = [
-                                "_id",
-                                "_index",
-                                "_score",
-                                "search_term",
-                                "index",
-                            ]
-                            for col in cols_to_drop:
-                                batch_target = batch_target.drop(
-                                    columns=col,
-                                    errors="ignore",
-                                )
-
-                            # Fix problematic backslashes in text columns that cause SQLite parameter binding issues
-                            text_cols = [
-                                "observation_valuetext_analysed",
-                                "obscatalogmasteritem_displayname",
-                            ]
-                            for col in text_cols:
-                                if col in batch_target.columns:
-                                    batch_target[col] = (
-                                        batch_target[col]
-                                        .astype(str)
-                                        .str.replace("\\", "", regex=False)
-                                    )
-
-                            # Convert Timestamp columns to strings for SQLite compatibility
-                            timestamp_cols = [
-                                "updatetime",
-                                "observationdocument_recordeddtm",
-                                "basicobs_entered",
-                                "observationdocument_createdwhen",
-                                "document_CreatedWhen",
-                            ]
-                            for col in timestamp_cols:
-                                if col in batch_target.columns:
-                                    batch_target[col] = pd.to_datetime(
-                                        batch_target[col],
-                                        errors="coerce",
-                                        utc=True,
-                                    ).dt.strftime("%Y-%m-%d %H:%M:%S")
-
-                            # Convert any list/dict/tuple columns to JSON strings for database compatibility
-                            for col in batch_target.columns:
-                                if batch_target[col].dtype == "object":
-                                    if (
-                                        batch_target[col]
-                                        .apply(
-                                            lambda x: isinstance(
-                                                x,
-                                                (list, dict, tuple),
-                                            ),
-                                        )
-                                        .any()
-                                    ):
-                                        batch_target[col] = batch_target[col].apply(
-                                            lambda x: (
-                                                json.dumps(x)
-                                                if isinstance(x, (list, dict, tuple))
-                                                else x
-                                            ),
-                                        )
-
-                            with engine.begin() as connection:
-                                table_name = "raw_mct_docs"
-                                schema_name = "raw_data"
-                                db_table = (
-                                    f"{schema_name}_{table_name}"
-                                    if engine.name == "sqlite"
-                                    else table_name
-                                )
-                                db_schema = (
-                                    None if engine.name == "sqlite" else schema_name
-                                )
-                                inspector = inspect(connection)
-                                if not inspector.has_table(db_table, schema=db_schema):
-                                    create_df = batch_target.iloc[:0].copy()
-                                    _logger.debug(
-                                        f"Creating table {db_table} with columns: {list(create_df.columns)}",
-                                    )
-                                    create_df.to_sql(
-                                        name=db_table,
-                                        con=connection,
-                                        schema=db_schema,
-                                        if_exists="append",
-                                        index=False,
-                                    )
-                                del_query = text(
-                                    f"DELETE FROM {db_table if engine.name == 'sqlite' else f'{schema_name}.{table_name}'} WHERE client_idcode = :pat_id",
-                                )
-                                connection.execute(
-                                    del_query,
-                                    {"pat_id": current_pat_client_id_code},
-                                )
-                                batch_target.to_sql(
-                                    name=db_table,
-                                    con=connection,
-                                    schema=db_schema,
-                                    if_exists="append",
-                                    index=False,
-                                )
+                            save_raw_patient_batch(
+                                batch_target,
+                                current_pat_client_id_code,
+                                "raw_mct_docs",
+                                config_obj,
+                            )
                     except Exception as e:
                         msg = f"Failed to save data batch for patient {current_pat_client_id_code} to database: {e}"
                         _logger.error(msg)

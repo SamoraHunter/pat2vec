@@ -3,13 +3,15 @@ import os
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import inspect, text
 
 from pat2vec.util.clinical_note_splitter import split_and_append_chunks
 from pat2vec.util.elasticsearch_index_config import EPR_DOCS_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.filter_methods import filter_dataframe_by_fuzzy_terms
-from pat2vec.util.helper_functions import get_df_from_db
+from pat2vec.util.helper_functions import (
+    get_df_from_db,
+    save_raw_patient_batch,
+)
 from pat2vec.util.methods_annotation_regex import append_regex_term_counts
 from pat2vec.util.methods_get import exist_check
 
@@ -200,54 +202,19 @@ def get_pat_batch_epr_docs(
                 batch_target = batch_target.dropna(subset=valid_cols).copy()
                 postprocess_applied = True
 
-            cols_to_drop = ["_id", "_index", "_score", "source_file"]
+            cols_to_drop = ["_id", "_index", "_score"]
             for col in cols_to_drop:
                 if col in batch_target.columns:
                     batch_target = batch_target.drop(columns=col)
 
             if config_obj.storage_backend == "database" and not batch_target.empty:
                 try:
-                    engine = config_obj.db_engine
-                    if engine:
-                        with engine.begin() as connection:
-                            table_name_db = "raw_epr_docs"
-                            schema_name_db = "raw_data"
-                            db_table = (
-                                f"{schema_name_db}_{table_name_db}"
-                                if engine.name == "sqlite"
-                                else table_name_db
-                            )
-                            db_schema = (
-                                None if engine.name == "sqlite" else schema_name_db
-                            )
-                            inspector = inspect(connection)
-                            if not inspector.has_table(db_table, schema=db_schema):
-                                create_df = batch_target.iloc[:0].copy()
-                                _logger.debug(
-                                    f"Creating table {db_table} with columns: {list(create_df.columns)}",
-                                )
-                                create_df.to_sql(
-                                    name=db_table,
-                                    con=connection,
-                                    schema=db_schema,
-                                    if_exists="append",
-                                    index=False,
-                                )
-                            del_query = text(
-                                f"DELETE FROM {db_table if engine.name == 'sqlite' else f'{schema_name_db}.{table_name_db}'} WHERE client_idcode = :pat_id",
-                            )
-                            connection.execute(
-                                del_query,
-                                {"pat_id": current_pat_client_id_code},
-                            )
-                            batch_target.to_sql(
-                                name=db_table,
-                                con=connection,
-                                schema=db_schema,
-                                if_exists="append",
-                                index=False,
-                            )
-                        postprocess_applied = True
+                    save_raw_patient_batch(
+                        batch_target,
+                        current_pat_client_id_code,
+                        "raw_epr_docs",
+                        config_obj,
+                    )
                 except Exception:
                     _logger.exception("Failed to save EPR docs batch to DB")
             elif not batch_target.empty and postprocess_applied:

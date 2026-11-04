@@ -188,9 +188,16 @@ def get_pat_batch_epic_clinical_notes_appointments_annotations(
                     pat_batch = pd.DataFrame()
         else:
             pat_batch = pd.read_csv(batch_target_path)
-
         # If still empty and ES search function exists, fetch from Elasticsearch and save to DB
-        if pat_batch.empty and cohort_searcher_with_terms_and_search is not None:
+
+        if (
+            pat_batch.empty
+            and cohort_searcher_with_terms_and_search is not None
+            and config_obj.main_options.get(
+                "epic_clinical_notes_appointments_annotations",
+                False,
+            )
+        ):
             # Use the clinical notes fetcher for appointments too - they use similar index
             pat_batch = _fetch_epic_clinical_notes_from_elasticsearch(
                 current_pat_client_id_code,

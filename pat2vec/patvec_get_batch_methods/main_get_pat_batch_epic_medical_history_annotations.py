@@ -185,9 +185,13 @@ def get_pat_batch_epic_medical_history_annotations(
                 pat_batch = pd.read_csv(batch_epic_medical_history_path)
             except (FileNotFoundError, pd.errors.EmptyDataError):
                 pat_batch = pd.DataFrame()
-
         # If still empty and ES search function exists, fetch from Elasticsearch and save to DB
-        if pat_batch.empty and cohort_searcher_with_terms_and_search is not None:
+
+        if (
+            pat_batch.empty
+            and cohort_searcher_with_terms_and_search is not None
+            and config_obj.main_options.get("epic_medical_history_annotations", False)
+        ):
             pat_batch = _fetch_epic_medical_history_from_elasticsearch(
                 current_pat_client_id_code,
                 config_obj,

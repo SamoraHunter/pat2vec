@@ -20,24 +20,26 @@ _cached_anonymizers: dict[str, Any] = {}
 
 TABLE_TEXT_COLUMNS = {
     "raw_epr_docs": ["body_analysed"],
-    "raw_mct_docs": ["body_analysed"],
-    "raw_textual_obs": ["textualObs", "free_text"],
-    "raw_reports": ["textualObs", "basicobs_value_analysed"],
-    "raw_epic_clinical_notes": ["document_Content", "body_analysed"],
+    "raw_mct_docs": ["body_analysed", "observation_valuetext_analysed"],
+    "raw_textual_obs": [
+        "body_analysed",
+        "textualObs",
+        "free_text",
+        "basicobs_value_analysed",
+        "basicobs_itemname_analysed",
+    ],
+    "raw_reports": [
+        "body_analysed",
+        "textualObs",
+        "basicobs_value_analysed",
+        "obscatalogmasteritem_displayname",
+    ],
+    "raw_epic_clinical_notes": ["document_Content", "body_analysed", "document_Name"],
     "raw_epic_medical_history": ["document_Comment", "body_analysed"],
     "raw_epic_orders": ["document_Content", "body_analysed"],
     "raw_epic_imaging_reports": ["document_Content", "body_analysed"],
     "raw_epic_clinical_notes_appointments": ["document_Content", "body_analysed"],
-    # Annotation tables that may contain text samples
-    "ann_epr_docs": ["text_sample", "full_doc"],
-    "ann_mct_docs": ["text_sample", "full_doc"],
-    "ann_textual_obs": ["text_sample", "full_doc"],
-    "ann_reports": ["text_sample", "full_doc"],
-    "ann_epic_clinical_notes": ["text_sample", "full_doc"],
-    "ann_epic_medical_history": ["text_sample", "full_doc"],
-    "ann_epic_orders": ["text_sample", "full_doc"],
-    "ann_epic_imaging_reports": ["text_sample", "full_doc"],
-    "ann_epic_clinical_notes_appointments": ["text_sample", "full_doc"],
+    "raw_epic_lab_results": ["document_Content", "body_analysed", "document_Name"],
 }
 
 
@@ -136,11 +138,11 @@ def anonymize_dataframe_for_raw_table(
     text_columns = get_text_columns_for_table(table_name)
 
     if text_columns is None:
-        available_tables = list(TABLE_TEXT_COLUMNS.keys())
-        message = (
-            f"Unknown table name '{table_name}'. Available tables: {available_tables}"
+        msg = (
+            f"Unknown table name '{table_name}'. "
+            f"Available document tables: {list(TABLE_TEXT_COLUMNS.keys())}"
         )
-        raise ValueError(message)
+        raise ValueError(msg)
 
     cols_to_anonymize = [col for col in text_columns if col in df.columns]
 
@@ -154,8 +156,8 @@ def anonymize_dataframe_for_raw_table(
     # Use provided anonymizer or get/create one from cache
     if anonymizer is None:
         if model_path is None:
-            ValueError_MSG = "Either 'anonymizer' or 'model_path' must be provided"
-            raise ValueError(ValueError_MSG)
+            value_error_msg = "Either 'anonymizer' or 'model_path' must be provided"
+            raise ValueError(value_error_msg)
         anonymizer = get_or_create_anonymizer(model_path)
 
     logger.info(

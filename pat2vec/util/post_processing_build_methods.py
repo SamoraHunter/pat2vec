@@ -748,6 +748,7 @@ def build_merged_epr_mct_doc_df(
                     break
 
         # Clean up: drop raw source columns that were only used for mapping
+        # These are source-specific columns that should be dropped after being mapped to body_analysed
         cols_to_drop = [
             "observationdocument_recordeddtm",
             "basicobs_entered",
@@ -760,7 +761,7 @@ def build_merged_epr_mct_doc_df(
             "document_Name",
         ]
         for col in cols_to_drop:
-            if col in df.columns and col not in DOC_STANDARD_COLS:
+            if col in df.columns:
                 df = df.drop(columns=[col])
 
         return optimize_dtypes(df)

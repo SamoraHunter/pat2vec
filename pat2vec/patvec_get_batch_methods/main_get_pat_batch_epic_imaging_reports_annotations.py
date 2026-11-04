@@ -192,9 +192,13 @@ def get_pat_batch_epic_imaging_reports_annotations(
                 pat_batch = pd.read_csv(batch_epic_imaging_reports_path)
             except (FileNotFoundError, pd.errors.EmptyDataError):
                 pat_batch = pd.DataFrame()
-
         # If still empty and ES search function exists, fetch from Elasticsearch and save to DB
-        if pat_batch.empty and cohort_searcher_with_terms_and_search is not None:
+
+        if (
+            pat_batch.empty
+            and cohort_searcher_with_terms_and_search is not None
+            and config_obj.main_options.get("epic_imaging_reports_annotations", False)
+        ):
             _logger.info(
                 f"Fetching epic_imaging_reports from ES for patient {current_pat_client_id_code}",
             )
