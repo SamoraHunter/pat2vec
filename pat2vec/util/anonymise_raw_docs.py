@@ -28,6 +28,16 @@ TABLE_TEXT_COLUMNS = {
     "raw_epic_orders": ["document_Content", "body_analysed"],
     "raw_epic_imaging_reports": ["document_Content", "body_analysed"],
     "raw_epic_clinical_notes_appointments": ["document_Content", "body_analysed"],
+    # Annotation tables that may contain text samples
+    "ann_epr_docs": ["text_sample", "full_doc"],
+    "ann_mct_docs": ["text_sample", "full_doc"],
+    "ann_textual_obs": ["text_sample", "full_doc"],
+    "ann_reports": ["text_sample", "full_doc"],
+    "ann_epic_clinical_notes": ["text_sample", "full_doc"],
+    "ann_epic_medical_history": ["text_sample", "full_doc"],
+    "ann_epic_orders": ["text_sample", "full_doc"],
+    "ann_epic_imaging_reports": ["text_sample", "full_doc"],
+    "ann_epic_clinical_notes_appointments": ["text_sample", "full_doc"],
 }
 
 
