@@ -676,6 +676,32 @@ def save_raw_patient_batch(
                     logger.error(
                         f"Failed to anonymize documents for table {table_name}: {anon_error}",
                     )
+                else:
+                    # Drop original text columns, keeping only the anonymized versions
+                    from .anonymise_raw_docs import get_text_columns_for_table
+
+                    logger.info(
+                        f"Columns BEFORE dropping originals: {list(df.columns)}",
+                    )
+                    text_columns = get_text_columns_for_table(table_name)
+                    if text_columns:
+                        cols_to_drop = [
+                            col
+                            for col in df.columns
+                            if col in text_columns and not col.endswith("_anonymized")
+                        ]
+                        logger.info(f"Columns to drop (originals): {cols_to_drop}")
+                        logger.info(
+                            f"Available anonymized columns: {[c for c in df.columns if c.endswith('_anonymized')]}",
+                        )
+                        if cols_to_drop:
+                            logger.info(
+                                f"Dropping original text columns after anonymization: {cols_to_drop}",
+                            )
+                            df = df.drop(columns=cols_to_drop)
+                            logger.info(
+                                f"Columns AFTER dropping originals: {list(df.columns)}",
+                            )
 
             # Convert any list/dict/tuple columns to JSON strings for database compatibility
             for col in df.columns:
@@ -851,6 +877,22 @@ def save_annotations_to_db(
                 logger.error(
                     f"Failed to anonymize annotations for table {table_name}: {anon_error}",
                 )
+            else:
+                # Drop original text columns, keeping only the anonymized versions
+                from .anonymise_raw_docs import get_text_columns_for_table
+
+                text_columns = get_text_columns_for_table(table_name)
+                if text_columns:
+                    cols_to_drop = [
+                        col
+                        for col in df.columns
+                        if col in text_columns and not col.endswith("_anonymized")
+                    ]
+                    if cols_to_drop:
+                        logger.debug(
+                            f"Dropping original annotation text columns after anonymization: {cols_to_drop}",
+                        )
+                        df = df.drop(columns=cols_to_drop)
 
         with engine.begin() as connection:
             if engine.name == "sqlite":

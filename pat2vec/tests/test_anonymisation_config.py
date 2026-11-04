@@ -102,7 +102,7 @@ class TestAnonymisationHelperFunctions(unittest.TestCase):
         self.assertIn("raw_mct_docs", document_tables)
         self.assertIn("raw_reports", document_tables)
 
-        # Bloods、drugs etc. should NOT be in document tables
+        # Bloods, drugs etc. should NOT be in document tables
         self.assertNotIn("raw_bloods", document_tables)
         self.assertNotIn("raw_drugs", document_tables)
 

@@ -31,6 +31,7 @@ class TestAnonymiseRawDocs(unittest.TestCase):
             "raw_epic_orders",
             "raw_epic_imaging_reports",
             "raw_epic_clinical_notes_appointments",
+            "raw_epic_lab_results",
             # Annotation tables that may contain text samples
             "ann_epr_docs",
             "ann_mct_docs",

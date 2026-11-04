@@ -478,6 +478,13 @@ class main:
         if self.cat is not None and not self.use_filter:
             removed_filters = []
 
+            def _truncate_filter_value(value: Any, max_len: int = 100) -> str:
+                """Truncate filter value to avoid logging huge filter configs."""
+                value_str = str(value)
+                if len(value_str) > max_len:
+                    return f"{value_str[:max_len]}... [truncated {len(value_str) - max_len} chars]"
+                return value_str
+
             # Check and remove linking filters
             if hasattr(self.cat.config, "linking") and hasattr(
                 self.cat.config.linking,
@@ -485,7 +492,7 @@ class main:
             ):
                 if self.cat.config.linking.filters:
                     removed_filters.append(
-                        f"linking.filters: {self.cat.config.linking.filters}",
+                        f"linking.filters: {_truncate_filter_value(self.cat.config.linking.filters)}",
                     )
                     self.cat.config.linking.filters = {}
 
@@ -499,7 +506,7 @@ class main:
                     "cuis",
                 ) and self.cat.config.linking.filters.get("cuis"):
                     removed_filters.append(
-                        f"cuis_exclude: {self.cat.config.linking.filters.get('cuis')}",
+                        f"cuis_exclude: {_truncate_filter_value(self.cat.config.linking.filters.get('cuis'))}",
                     )
                     self.cat.config.linking.filters["cuis"] = set()
 
@@ -510,7 +517,7 @@ class main:
             ):
                 if self.cat.config.linking.filter_before_disamb:
                     removed_filters.append(
-                        f"filter_before_disamb: {self.cat.config.linking.filter_before_disamb}",
+                        f"filter_before_disamb: {_truncate_filter_value(self.cat.config.linking.filter_before_disamb)}",
                     )
                     self.cat.config.linking.filter_before_disamb = False
 
@@ -525,7 +532,7 @@ class main:
                     "filters",
                 ) and self.cat.cdb.config.linking.filters.get("cuis"):
                     removed_filters.append(
-                        f"cdb.linking.filters.cuis: {self.cat.cdb.config.linking.filters.get('cuis')}",
+                        f"cdb.linking.filters.cuis: {_truncate_filter_value(self.cat.cdb.config.linking.filters.get('cuis'))}",
                     )
                     self.cat.cdb.config.linking.filters["cuis"] = set()
 
@@ -1934,13 +1941,34 @@ class main:
             }:
                 continue
 
+            if anonymize_before_save:
+                text_document_tables = {
+                    "raw_epr_docs",
+                    "raw_mct_docs",
+                    "raw_textual_obs",
+                    "raw_reports",
+                    "raw_epic_clinical_notes",
+                    "raw_epic_medical_history",
+                    "raw_epic_orders",
+                    "raw_epic_imaging_reports",
+                    "raw_epic_clinical_notes_appointments",
+                    "raw_epic_lab_results",
+                }
+                should_anonymize = table_name in text_document_tables
+                if not should_anonymize:
+                    logger.debug(
+                        f"Skipping anonymization for non-text table '{table_name}'",
+                    )
+            else:
+                should_anonymize = False
+
             save_raw_patient_batch(
                 batches[batch_key],
                 patient_id,
                 table_name,
                 self.config_obj,
                 id_column=id_col,
-                anonymize_before_save=anonymize_before_save,
+                anonymize_before_save=should_anonymize,
                 model_path=model_path,
             )
 
