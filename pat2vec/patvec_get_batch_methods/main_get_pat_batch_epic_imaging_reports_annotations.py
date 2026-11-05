@@ -233,6 +233,17 @@ def get_pat_batch_epic_imaging_reports_annotations(
                 f"Got {len(pat_batch)} rows from raw epic_imaging_reports source",
             )
 
+        # Use anonymized text column if available (original text may have been dropped after anonymization)
+        text_columns = ["body_analysed", "document_Content"]
+        for col in text_columns:
+            if (
+                f"{col}_anonymized" in pat_batch.columns
+                and col not in pat_batch.columns
+            ):
+                pat_batch = pat_batch.rename(
+                    columns={f"{col}_anonymized": col},
+                )
+
         if pat_batch.empty:
             _logger.info(
                 f"No raw imaging reports found for patient {current_pat_client_id_code}, ensuring annotation table exists",

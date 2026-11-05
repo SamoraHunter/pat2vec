@@ -80,6 +80,57 @@ def get_pat_batch_mct_docs(
                     warn_on_missing=False,
                 )
                 if not df.empty:
+                    text_columns_map = {
+                        "raw_epr_docs": ["body_analysed"],
+                        "raw_mct_docs": [
+                            "body_analysed",
+                            "observation_valuetext_analysed",
+                        ],
+                        "raw_textual_obs": [
+                            "body_analysed",
+                            "textualObs",
+                            "free_text",
+                            "basicobs_value_analysed",
+                            "basicobs_itemname_analysed",
+                        ],
+                        "raw_reports": [
+                            "body_analysed",
+                            "textualObs",
+                            "basicobs_value_analysed",
+                            "obscatalogmasteritem_displayname",
+                        ],
+                    }
+                    if table_name in text_columns_map:
+                        anonymized_cols_before = [
+                            col for col in df.columns if col.endswith("_anonymized")
+                        ]
+                        _logger.debug(
+                            "MCT docs - Columns before renaming _anonymized → original: %s",
+                            list(df.columns),
+                        )
+                        for col in text_columns_map[table_name]:
+                            if (
+                                f"{col}_anonymized" in df.columns
+                                and col not in df.columns
+                            ):
+                                df = df.rename(
+                                    columns={f"{col}_anonymized": col},
+                                )
+                        anonymized_cols_after = [
+                            col for col in df.columns if col.endswith("_anonymized")
+                        ]
+                        _logger.debug(
+                            "MCT docs - Columns after renaming _anonymized → original: %s",
+                            list(df.columns),
+                        )
+                        _logger.debug(
+                            "MCT docs - Renamed %d anonymized columns back to original names",
+                            (
+                                len(anonymized_cols_before) - len(anonymized_cols_after)
+                                if anonymized_cols_after
+                                else len(anonymized_cols_before)
+                            ),
+                        )
                     return df
 
         existence_check = exist_check(batch_epr_target_path_mct, config_obj)
@@ -114,7 +165,21 @@ def get_pat_batch_mct_docs(
                 # Ensure columns exist before dropna to avoid KeyError
                 valid_cols = [c for c in col_list_drop_nan if c in batch_target.columns]
                 if not batch_target.empty and valid_cols:
+                    body_analysed_before_dropna = (
+                        batch_target["body_analysed"].isna().sum()
+                        if "body_analysed" in batch_target.columns
+                        else 0
+                    )
+                    _logger.debug(
+                        "MCT docs - Total rows before dropna: %d, body_analysed NaN count: %d",
+                        len(batch_target),
+                        body_analysed_before_dropna,
+                    )
                     batch_target = batch_target.dropna(subset=valid_cols).copy()
+                    _logger.debug(
+                        "MCT docs - Total rows after dropna: %d",
+                        len(batch_target),
+                    )
 
                 if config_obj.verbosity >= 3:
                     _logger.debug("get_epr_mct_docs_postdropna: %d", len(batch_target))
@@ -126,15 +191,48 @@ def get_pat_batch_mct_docs(
                         mct=True,
                     )
 
+                cols_to_drop = ["_id", "_index", "_score", "source_file"]
+                for col in cols_to_drop:
+                    if col in batch_target.columns:
+                        batch_target = batch_target.drop(columns=col)
+
                 if config_obj.storage_backend == "database" and not batch_target.empty:
                     try:
                         engine = config_obj.db_engine
                         if engine:
+                            processing = getattr(config_obj, "processing", None)
+                            anonymize_before_save = False
+                            model_path = None
+
+                            if processing is not None:
+                                anonymize_before_save = getattr(
+                                    processing,
+                                    "anonymize_documents",
+                                    False,
+                                ) and getattr(processing, "anonymize_before_save", True)
+                                model_path = getattr(
+                                    processing,
+                                    "anonymization_model_path",
+                                    None,
+                                )
+
+                            _logger.debug(
+                                "MCT docs - Anonymization config before save: anonymize_before_save=%s, model_path=%s",
+                                anonymize_before_save,
+                                model_path,
+                            )
+
                             save_raw_patient_batch(
                                 batch_target,
                                 current_pat_client_id_code,
                                 "raw_mct_docs",
                                 config_obj,
+                                anonymize_before_save=anonymize_before_save,
+                                model_path=model_path,
+                            )
+                            _logger.info(
+                                "MCT docs - Data saved to database with anonymization (anonymize_before_save=%s)",
+                                anonymize_before_save,
                             )
                     except Exception as e:
                         msg = f"Failed to save data batch for patient {current_pat_client_id_code} to database: {e}"

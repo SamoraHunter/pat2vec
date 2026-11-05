@@ -1016,6 +1016,36 @@ def retrieve_pat_docs_mct_epr(
                     warn_on_missing=False,
                 )
                 if not df_temp.empty:
+                    # Handle anonymized columns: rename _anonymized versions to original names
+                    text_columns_map = {
+                        "raw_epr_docs": ["body_analysed"],
+                        "raw_mct_docs": [
+                            "body_analysed",
+                            "observation_valuetext_analysed",
+                        ],
+                        "raw_textual_obs": [
+                            "body_analysed",
+                            "textualObs",
+                            "free_text",
+                            "basicobs_value_analysed",
+                            "basicobs_itemname_analysed",
+                        ],
+                        "raw_reports": [
+                            "body_analysed",
+                            "textualObs",
+                            "basicobs_value_analysed",
+                            "obscatalogmasteritem_displayname",
+                        ],
+                    }
+                    if table in text_columns_map:
+                        for col in text_columns_map[table]:
+                            if (
+                                f"{col}_anonymized" in df_temp.columns
+                                and col not in df_temp.columns
+                            ):
+                                df_temp = df_temp.rename(
+                                    columns={f"{col}_anonymized": col},
+                                )
                     # Ensure the columns we want to use exist before assignment
                     if cols:
                         existing_cols = [c for c in cols if c in df_temp.columns]

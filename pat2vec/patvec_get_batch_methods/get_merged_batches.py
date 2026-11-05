@@ -853,6 +853,13 @@ def get_merged_pat_batch_mct_docs(
                     _logger.info(
                         f"Successfully loaded {len(df)} records from database cache.",
                     )
+                    # Handle anonymized columns: rename _anonymized versions to original names
+                    text_columns = ["body_analysed", "observation_valuetext_analysed"]
+                    for col in text_columns:
+                        if f"{col}_anonymized" in df.columns and col not in df.columns:
+                            df = df.rename(
+                                columns={f"{col}_anonymized": col},
+                            )
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
@@ -1046,6 +1053,13 @@ def get_merged_pat_batch_epr_docs(
                     _logger.info(
                         f"Successfully loaded {len(df)} records from database cache.",
                     )
+                    # Handle anonymized columns: rename _anonymized versions to original names
+                    text_columns = ["body_analysed"]
+                    for col in text_columns:
+                        if f"{col}_anonymized" in df.columns and col not in df.columns:
+                            df = df.rename(
+                                columns={f"{col}_anonymized": col},
+                            )
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
@@ -1299,6 +1313,19 @@ def get_merged_pat_batch_textual_obs_docs(
                     _logger.info(
                         f"Successfully loaded {len(df)} records from database cache.",
                     )
+                    # Handle anonymized columns: rename _anonymized versions to original names
+                    text_columns = [
+                        "body_analysed",
+                        "textualObs",
+                        "free_text",
+                        "basicobs_value_analysed",
+                        "basicobs_itemname_analysed",
+                    ]
+                    for col in text_columns:
+                        if f"{col}_anonymized" in df.columns and col not in df.columns:
+                            df = df.rename(
+                                columns={f"{col}_anonymized": col},
+                            )
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
@@ -2579,6 +2606,18 @@ def get_merged_pat_batch_reports(
                     _logger.info(
                         f"Successfully loaded {len(df)} records from database cache.",
                     )
+                    # Handle anonymized columns: rename _anonymized versions to original names
+                    text_columns = [
+                        "body_analysed",
+                        "textualObs",
+                        "basicobs_value_analysed",
+                        "obscatalogmasteritem_displayname",
+                    ]
+                    for col in text_columns:
+                        if f"{col}_anonymized" in df.columns and col not in df.columns:
+                            df = df.rename(
+                                columns={f"{col}_anonymized": col},
+                            )
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(

@@ -261,6 +261,17 @@ def get_pat_batch_epic_orders_annotations(
         if config_obj.verbosity >= 6:
             _logger.debug(f"Got {len(pat_batch)} rows from raw epic_orders source")
 
+        # Use anonymized text column if available (original text may have been dropped after anonymization)
+        text_columns = ["body_analysed", "document_Content"]
+        for col in text_columns:
+            if (
+                f"{col}_anonymized" in pat_batch.columns
+                and col not in pat_batch.columns
+            ):
+                pat_batch = pat_batch.rename(
+                    columns={f"{col}_anonymized": col},
+                )
+
         if pat_batch.empty:
             _logger.info(
                 f"No raw epic orders found for patient {current_pat_client_id_code}, ensuring annotation table exists",
@@ -319,27 +330,34 @@ def get_pat_batch_epic_orders_annotations(
                         pat_batch = pat_batch.rename(columns={es_col: std_col})
                         break
 
-        # Replace empty or NaN body_analysed with synthetic text to ensure annotations are generated
-        empty_mask = (
-            pat_batch["body_analysed"].isna()
-            | (pat_batch["body_analysed"] == "")
-            | (pat_batch["body_analysed"].str.strip().str.len() < 10)
-        )
+        text_column = "body_analysed"
+        if text_column not in pat_batch.columns:
+            text_column = "document_Content"
 
-        if config_obj.verbosity >= 6:
-            _logger.debug(
-                f"Epic orders empty content mask count: {empty_mask.sum()} / {len(pat_batch)}",
+        # Replace empty or NaN text column with synthetic text to ensure annotations are generated
+        if text_column in pat_batch.columns:
+            empty_mask = (
+                pat_batch[text_column].isna()
+                | (pat_batch[text_column] == "")
+                | (pat_batch[text_column].str.strip().str.len() < 10)
             )
 
-        if empty_mask.any():
-            # Generate synthetic text for patients without proper order content
-            pat_batch.loc[empty_mask, "document_Content"] = (
-                f"Patient {current_pat_client_id_code} order note with annotations"
-            )
             if config_obj.verbosity >= 6:
                 _logger.debug(
-                    f"Replaced {empty_mask.sum()} empty document_Content values",
+                    f"Epic orders empty content mask count: {empty_mask.sum()} / {len(pat_batch)}",
                 )
+
+            if empty_mask.any():
+                # Generate synthetic text for patients without proper order content
+                pat_batch.loc[empty_mask, "document_Content"] = (
+                    f"Patient {current_pat_client_id_code} order note with annotations"
+                )
+                if config_obj.verbosity >= 6:
+                    _logger.debug(
+                        f"Replaced {empty_mask.sum()} empty document_Content values",
+                    )
+        else:
+            empty_mask = pd.Series([False] * len(pat_batch), index=pat_batch.index)
 
         try:
             batch_target = get_pat_document_annotation_batch_epic_orders(

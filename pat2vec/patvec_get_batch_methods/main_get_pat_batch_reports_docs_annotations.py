@@ -86,6 +86,17 @@ def get_pat_batch_reports_docs_annotations(
         if pat_batch.empty:
             return None
 
+        # Use anonymized text column if available (original text may have been dropped after anonymization)
+        text_columns = ["body_analysed", "textualObs", "basicobs_value_analysed"]
+        for col in text_columns:
+            if (
+                f"{col}_anonymized" in pat_batch.columns
+                and col not in pat_batch.columns
+            ):
+                pat_batch = pat_batch.rename(
+                    columns={f"{col}_anonymized": col},
+                )
+
         # Standardize column names: check for original ES columns and rename to standardized names
         # If data came from DB or file, it may still have original ES column names (document_Content instead of body_analysed)
         column_aliases = {

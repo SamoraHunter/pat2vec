@@ -358,11 +358,13 @@ class ElasticContainer:
                 f"Fallback: Docker auto-assigning port (no free ports in range "
                 f"{19200}-{19210}). Original error: {e}",
             )
-            # Let Docker assign a random free port
-            port_mapping = "9200"
+            # Let Docker assign a random free port, but bind to localhost only
+            port_mapping = "127.0.0.1::9200"
         else:
-            # Use specific port mapping since we now have a confirmed free port
-            port_mapping = f"{self.port}:9200"
+            # Use specific port mapping bound to localhost for security
+            # This ensures the container is only accessible from the same host,
+            # preventing accidental access to production servers from other machines
+            port_mapping = f"127.0.0.1:{self.port}:9200"
 
         cmd = [
             "docker",

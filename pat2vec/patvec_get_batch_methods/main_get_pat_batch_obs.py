@@ -187,6 +187,8 @@ def get_pat_batch_obs(
                         current_pat_client_id_code,
                         table_name,
                         config_obj,
+                        anonymize_before_save=False,
+                        model_path=None,
                     )
                 else:
                     directory_path = config_obj.pre_misc_batch_path.replace(

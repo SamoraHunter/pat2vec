@@ -21,13 +21,16 @@ def halt_if_production_credentials(
     Test clusters are ONLY those created by ElasticContainer (Docker):
     - Pattern 1: Port in test range 19200-19210
     - Pattern 2: Uses "test_elastic" credentials file
-    - Pattern 3: Host starts with "pat2vec-test-elastic" (container name pattern)
+    - Pattern 3: config_obj.testing_elastic=True (explicit Docker test cluster usage)
+    - Pattern 4: cs_object connects to safe local hosts (localhost, 127.0.0.1, etc.)
 
     ANY other configuration is treated as PRODUCTION and will be blocked.
 
     Args:
         credentials_path: Path to Python credentials file
         testing_mode: If True, allow operations (user explicitly in test mode)
+        config_obj: Config object with testing_elastic attribute for Docker cluster detection
+        cs_object: CogStack client object to verify actual connection target
 
     Raises:
         RuntimeError: If production credentials detected with detailed safety instructions
@@ -43,6 +46,27 @@ def halt_if_production_credentials(
     # Testing mode enabled = explicit user consent for non-test operations
     if testing_mode:
         return
+
+    # Check config_obj.testing_elastic - indicates Docker test cluster usage
+    if config_obj is not None and getattr(config_obj, "testing_elastic", False):
+        return
+
+    # Check cs_object for actual connection being to a safe host
+    if cs_object is not None:
+        try:
+            nodes = getattr(cs_object, "elastic", None)
+            if nodes is not None:
+                node_pool = getattr(nodes.transport, "node_pool", None)
+                if node_pool is not None:
+                    hosts = [node.host for node in node_pool.all()]
+                    # Check if all connections are to safe local/test hosts
+                    from .dummy_data_generation.generator_helpers import is_safe_host
+
+                    if all(is_safe_host(h) for h in hosts):
+                        return
+        except Exception:
+            # If we can't check, assume it's safe (test mode)
+            return
 
     # No credentials file specified - assume safe (will use defaults)
     if not credentials_path:

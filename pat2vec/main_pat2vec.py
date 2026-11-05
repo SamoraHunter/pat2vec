@@ -524,9 +524,19 @@ class main:
                     self.cat.cdb.config.linking.filters["cuis"] = set()
 
             if removed_filters:
+                filtered_preview = []
+                max_filters = 5
+                for f in removed_filters:
+                    if len(filtered_preview) < max_filters:
+                        filtered_preview.append(f)
+                    else:
+                        filtered_preview.append(
+                            f"  ... and {len(removed_filters) - max_filters} more filters",
+                        )
+                        break
                 _logger.warning(
                     "Model has pre-existing filters. Since use_filter=False, the following filters are being removed:\n"
-                    + "\n".join(f"  - {f}" for f in removed_filters),
+                    + "\n".join(filtered_preview),
                 )
             else:
                 _logger.info(

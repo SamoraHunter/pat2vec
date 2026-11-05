@@ -664,6 +664,18 @@ def save_raw_patient_batch(
                     from .anonymise_raw_docs import anonymize_dataframe_for_raw_table
 
                     logger.info(f"Anonymizing documents for table {table_name}")
+                    columns_before_anon = list(df.columns)
+                    body_analysed_nan_before = (
+                        df["body_analysed"].isna().sum()
+                        if "body_analysed" in df.columns
+                        else 0
+                    )
+                    logger.debug(
+                        f"save_raw_patient_batch - Columns BEFORE anonymization: {columns_before_anon}",
+                    )
+                    logger.debug(
+                        f"save_raw_patient_batch - body_analysed NaN count BEFORE anonymization: {body_analysed_nan_before}",
+                    )
                     df = anonymize_dataframe_for_raw_table(
                         df=df,
                         table_name=table_name,
@@ -671,6 +683,14 @@ def save_raw_patient_batch(
                         redact=True,
                         suffix="_anonymized",
                         inplace=False,
+                    )
+                    body_analysed_nan_after = (
+                        df["body_analysed"].isna().sum()
+                        if "body_analysed" in df.columns
+                        else 0
+                    )
+                    logger.debug(
+                        f"save_raw_patient_batch - body_analysed NaN count AFTER anonymization (before dropping originals): {body_analysed_nan_after}",
                     )
                 except Exception as anon_error:
                     logger.error(
@@ -684,6 +704,9 @@ def save_raw_patient_batch(
                         f"Columns BEFORE dropping originals: {list(df.columns)}",
                     )
                     text_columns = get_text_columns_for_table(table_name)
+                    logger.debug(
+                        f"save_raw_patient_batch - Text columns for table {table_name}: {text_columns}",
+                    )
                     if text_columns:
                         cols_to_drop = [
                             col
@@ -691,14 +714,22 @@ def save_raw_patient_batch(
                             if col in text_columns and not col.endswith("_anonymized")
                         ]
                         logger.info(f"Columns to drop (originals): {cols_to_drop}")
-                        logger.info(
-                            f"Available anonymized columns: {[c for c in df.columns if c.endswith('_anonymized')]}",
+                        logger.debug(
+                            f"save_raw_patient_batch - Available anonymized columns: {[c for c in df.columns if c.endswith('_anonymized')]}",
                         )
                         if cols_to_drop:
                             logger.info(
                                 f"Dropping original text columns after anonymization: {cols_to_drop}",
                             )
                             df = df.drop(columns=cols_to_drop)
+                            body_analysed_nan_after_drop = (
+                                df["body_analysed"].isna().sum()
+                                if "body_analysed" in df.columns
+                                else 0
+                            )
+                            logger.debug(
+                                f"save_raw_patient_batch - body_analysed NaN count AFTER dropping originals: {body_analysed_nan_after_drop}",
+                            )
                             logger.info(
                                 f"Columns AFTER dropping originals: {list(df.columns)}",
                             )

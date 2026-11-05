@@ -221,6 +221,17 @@ def get_pat_batch_epic_clinical_notes_appointments_annotations(
                     )
                     raise
 
+        # Use anonymized text column if available (original text may have been dropped after anonymization)
+        text_columns = ["body_analysed", "document_Content"]
+        for col in text_columns:
+            if (
+                f"{col}_anonymized" in pat_batch.columns
+                and col not in pat_batch.columns
+            ):
+                pat_batch = pat_batch.rename(
+                    columns={f"{col}_anonymized": col},
+                )
+
         # When no raw data is found, handle testing mode with dummy MedCAT
         if pat_batch.empty:
             _logger.info(

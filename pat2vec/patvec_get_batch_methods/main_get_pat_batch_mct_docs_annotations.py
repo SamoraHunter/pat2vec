@@ -89,6 +89,17 @@ def get_pat_batch_mct_docs_annotations(
         if pat_batch.empty:
             return None
 
+        # Use anonymized text column if available (original text may have been dropped after anonymization)
+        text_columns = ["body_analysed", "observation_valuetext_analysed"]
+        for col in text_columns:
+            if (
+                f"{col}_anonymized" in pat_batch.columns
+                and col not in pat_batch.columns
+            ):
+                pat_batch = pat_batch.rename(
+                    columns={f"{col}_anonymized": col},
+                )
+
         pat_batch = pat_batch.dropna(
             subset=["observation_valuetext_analysed"],
             axis=0,

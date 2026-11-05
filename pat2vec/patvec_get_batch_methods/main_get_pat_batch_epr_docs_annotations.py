@@ -101,6 +101,19 @@ def get_pat_batch_epr_docs_annotations(
                         pat_batch = pat_batch.rename(columns={es_col: std_col})
                         break
 
+        # Use anonymized text column if available (original text may have been dropped after anonymization)
+        # This allows annotations to work even when anonymize_documents=True was set
+        text_column_for_annotations = "body_analysed"
+        if text_column_for_annotations in pat_batch.columns:
+            pass  # Original text column exists
+        elif f"{text_column_for_annotations}_anonymized" in pat_batch.columns:
+            # Use anonymized column as fallback when original was dropped after anonymization
+            pat_batch = pat_batch.rename(
+                columns={
+                    f"{text_column_for_annotations}_anonymized": text_column_for_annotations,
+                },
+            )
+
         # Replace empty or NaN body_analysed with synthetic text to ensure annotations are generated
         # This fixes the IPW dataframe build which would otherwise have no valid annotations
 
