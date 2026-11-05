@@ -10,7 +10,21 @@ from rich.panel import Panel
 from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
-from pat2vec.__init__ import __version__
+try:
+    from pat2vec import __version__
+except ImportError:
+    try:
+        from pat2vec.__init__ import __version__
+    except ImportError:
+        if sys.version_info >= (3, 9):
+            from importlib.metadata import version as _version
+
+            __version__ = _version("pat2vec")
+        else:
+            from pkg_resources import get_distribution
+
+            __version__ = get_distribution("pat2vec").version
+
 from pat2vec.util.config_schema import ConfigSchema, validate_config
 from pat2vec.util.error_handling import ConfigValidationError
 
