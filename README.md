@@ -55,6 +55,20 @@ Generate a monthly time series for each patient that includes:
 
 The time series spans up to 25 years retrospectively, aligned to each patient's diagnosis date, enabling a consistent retrospective view across varying start times.
 
+## Choosing the Right Notebook
+
+| Your Need | Recommended Notebook |
+|-----------|---------------------|
+| **Learning the pipeline with synthetic data** | `example_usage.ipynb` (developer-focused) |
+| **Running with real clinical data & credentials** | `live_example_usage.ipynb` (production-ready) |
+| **Quick template for custom workflows** | Any `example_usage_*.ipynb` as base |
+| **Testing/debugging specific methods** | `notebooks/test/*.ipynb` |
+
+### important Notes
+- **`example_usage.ipynb`**: Internal developer testing only. Generates synthetic data automatically. NOT for live clusters or real credentials.
+- **`live_example_usage.ipynb`**: For actual users. Connects to Elasticsearch with user-provided credentials. Supports production workloads.
+- All notebooks default to `testing=True`. Set `testing=False` to use real data.
+
 ## Requirements
 
 **Core Services:**
@@ -240,9 +254,11 @@ Finally, activate the environment to begin working:
 
 1. **Import test**: `import pat2vec; print(pat2vec.__version__)`
 2. **Connection test**: Verify Elasticsearch connection in `credentials.py` is valid
-3. **Smoke test**: Run a small dummy data test using `notebooks/example_usage.ipynb`
+3. **Smoke test**: Run a small dummy data test using `notebooks/live_example_usage.ipynb` with `testing=True`
 
 See the full [Verification Guide](https://samorahunter.github.io/pat2vec/Installation/#verification-test-your-setup-before-running-analysis) for detailed testing procedures.
+
+**Note**: For initial setup testing, use `live_example_usage.ipynb` with `user_testing_bool = True` to run with synthetic dummy data. Only set `testing=False` and configure real Elasticsearch credentials when ready for production.
 
 ## Public API Reference
 
@@ -398,8 +414,8 @@ The repository includes multiple notebooks organized by purpose. Choose based on
 ### Getting Started (Recommended New Users)
 | Notebook | Purpose | Best For |
 |----------|---------|----------|
-| `example_usage.ipynb` | Complete pipeline walkthrough with Elasticsearch setup | First-time users, comprehensive tutorial |
-| `quickstart_minimal.ipynb` | Minimal working example | Quick test of installation |
+| **`live_example_usage.ipynb`** | Complete pipeline walkthrough with Elasticsearch setup | **Real users with live data** - main production notebook |
+| `example_usage.ipynb` | Complete pipeline walkthrough with Elasticsearch setup | **Developers/internal testing only** - synthetic dummy data reference |
 
 ### Core Functionality
 | Notebook | Purpose | Key Features |
@@ -433,7 +449,44 @@ The repository includes multiple notebooks organized by purpose. Choose based on
 | `notebooks/test/*.ipynb` | Individual method validation tests (e.g., `test_bloods_get.ipynb`) |
 | Use for: Verifying specific get methods work correctly, debugging data extraction |
 
-**Note**: Before running any notebook on production data, verify your installation with the [Verification Guide](#verification).
+### Important Usage Notes
+
+**⚠️ `example_usage.ipynb` is for developers/internal testing only**
+- Uses synthetic dummy data generated automatically
+- NOT intended for production use with live Elasticsearch clusters
+- NOT for users with real credentials
+- Serves as a reference implementation and internal validation tool
+- May contain hardcoded paths and test-specific configurations
+
+**✅ `live_example_usage.ipynb` is for actual users**
+- Designed for production use with real clinical data
+- Accepts user-provided Elasticsearch credentials via `credentials.py`
+- Supports live cluster connections
+- **Testing Mode (default)**: Set `testing=True`, `dummy_medcat_model=True`, `testing_elastic=True` to run with synthetic dummy data
+- **Production Mode**: Set `testing=False`, `dummy_medcat_model=False`, `testing_elastic=False` and configure real credentials
+
+**Template Usage**: All `example_usage_*.ipynb` notebooks can be used as templates. By default, they use `testing=True` which simulates your use with dummy data. Set `testing=False`, `dummy_medcat_model=False`, and `testing_elastic=False` to run against live clinical data.
+
+### Testing Mode Configuration Guide
+
+| Flag | Default (Testing) | Production Use |
+|------|-------------------|----------------|
+| `testing` or `user_testing_bool` | `True` | `False` |
+| `dummy_medcat_model` | `True` | `False` |
+| `testing_elastic` | `True` | `False` |
+| `medcat` / `use_medcat_bool` | Depends on test needs | `True` (if using NLP) |
+
+**Testing Mode Behavior**:
+- Generates synthetic patient data automatically
+- Uses dummy MedCAT model (simulates NLP processing)
+- Connects to local Elasticsearch for testing only
+- No real credentials required
+
+**Production Mode Requirements**:
+1. Set all flags above to `False`
+2. Create valid `credentials.py` with Elasticsearch connection details
+3. Place MedCAT model pack in `medcat_models/` directory (if using NLP)
+4. Provide patient cohort CSV file
 
 ### Cookbook Examples
 | Notebook | Focus Area |
@@ -485,14 +538,25 @@ Place this file in an accessible location, such as a new `data` folder inside `p
 
 ### 3. Configure and Run
 
-The `example_usage.ipynb` notebook provides a template for running the pipeline.
+The `live_example_usage.ipynb` notebook provides a template for running the pipeline.
 
-1.  **Open the Notebook**: Navigate to `pat2vec/notebooks/` and open `example_usage.ipynb`.
+1.  **Open the Notebook**: Navigate to `pat2vec/notebooks/` and open `live_example_usage.ipynb`.
 2.  **Select the Kernel**: Ensure the `pat2vec_env` Jupyter kernel is active.
-3.  **Configure the Analysis**: In the notebook, locate the `config_class`. This object controls all parameters for your run. You will need to set:
-    - Paths to your input cohort CSV and output directories.
-    - The list of features to extract.
-    - Time windows for data extraction (look-back/look-forward periods).
+3.  **Configure the Analysis**: In the notebook, locate the configuration variables at the top. Set:
+    - `user_credentials_path`: Path to your `credentials.py` file (e.g., `"../credentials.py"`)
+    - Elasticsearch connection details in `credentials.py` (hostname, username, password)
+    - Time windows for data extraction
+    - Other parameters as needed
+
+    **Testing Mode (Default)**: By default, use `testing=True` and `dummy_medcat_model=True` to run with synthetic dummy data without connecting to a live cluster. This is ideal for:
+    - Initial setup verification
+    - Learning the pipeline
+    - Development and testing
+
+    **Production Mode**: When ready for production (real clinical data):
+    1. Set `user_testing_bool = False`
+    2. Set `user_use_medcat_bool = True` and ensure MedCAT model is available
+    3. Ensure `credentials.py` contains valid Elasticsearch credentials
 4.  **Run the Pipeline**: Execute the cells in the notebook to process your data.
 
 
