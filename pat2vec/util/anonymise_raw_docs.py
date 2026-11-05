@@ -153,18 +153,17 @@ def anonymize_dataframe_for_raw_table(
         )
         return df
 
-    # Validate model path if provided
-    if anonymizer is None and model_path is not None:
-        model_path_obj = Path(model_path)
-        if not model_path_obj.exists():
-            msg = f"DeIdModel file not found: {model_path}"
-            raise FileNotFoundError(msg)
-
     # Use provided anonymizer or get/create one from cache
     if anonymizer is None:
         if model_path is None:
             value_error_msg = "Either 'anonymizer' or 'model_path' must be provided"
             raise ValueError(value_error_msg)
+
+        model_path_obj = Path(model_path)
+        if not model_path_obj.exists():
+            msg = f"DeIdModel file not found: {model_path}"
+            raise FileNotFoundError(msg)
+
         anonymizer = get_or_create_anonymizer(model_path)
 
     logger.info(

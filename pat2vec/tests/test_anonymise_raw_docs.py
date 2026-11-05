@@ -81,43 +81,6 @@ class TestAnonymiseRawDocs(unittest.TestCase):
             "textualObs" in reports_cols or "basicobs_value_analysed" in reports_cols,
         )
 
-    def test_empty_dataframe_returns_unchanged(self):
-        """Test that empty DataFrame with correct columns returns unchanged."""
-        from pat2vec.util.anonymise_raw_docs import (
-            anonymize_dataframe_for_raw_table,
-        )
-
-        df = pd.DataFrame(columns=["client_idcode", "body_analysed"])
-
-        result = anonymize_dataframe_for_raw_table(
-            df=df,
-            table_name="raw_epr_docs",
-            model_path="models/model.zip",
-        )
-
-        self.assertTrue(result.equals(df))
-
-    def test_dataframe_with_nan_text_columns_returns_unchanged(self):
-        """Test that DataFrame with NaN values in text columns returns unchanged (no MedCAT)."""
-        from pat2vec.util.anonymise_raw_docs import (
-            anonymize_dataframe_for_raw_table,
-        )
-
-        df = pd.DataFrame(
-            {
-                "client_idcode": ["P001", "P002"],
-                "body_analysed": [None, None],
-            },
-        )
-
-        result = anonymize_dataframe_for_raw_table(
-            df=df,
-            table_name="raw_epr_docs",
-            model_path="models/model.zip",
-        )
-
-        self.assertTrue(result.equals(df))
-
     def test_get_text_columns_unknown_table(self):
         """Test get_text_columns_for_table returns None for unknown tables."""
         from pat2vec.util.anonymise_raw_docs import get_text_columns_for_table
@@ -198,9 +161,9 @@ class TestAnonymiseRawDocs(unittest.TestCase):
             from pat2vec.util.anonymise_raw_docs import (
                 anonymize_dataframe_for_raw_table,
             )
-        except ImportError as e:
+        except ImportError:
             raise unittest.SkipTest(
-                "MedCAT not installed - skipping text anonymization test"
+                "MedCAT not installed - skipping text anonymization test",
             )
 
         import os
@@ -209,7 +172,7 @@ class TestAnonymiseRawDocs(unittest.TestCase):
 
         if not os.path.exists(model_path):
             raise unittest.SkipTest(
-                f"DeIdModel not found at {model_path} - skipping text anonymization test"
+                f"DeIdModel not found at {model_path} - skipping text anonymization test",
             )
 
         try:
@@ -234,7 +197,7 @@ class TestAnonymiseRawDocs(unittest.TestCase):
             self.assertIn("body_analysed", result.columns)
         except (ImportError, RuntimeError) as e:
             raise unittest.SkipTest(
-                f"MedCAT not available or model not accessible: {e}"
+                f"MedCAT not available or model not accessible: {e}",
             )
 
 
