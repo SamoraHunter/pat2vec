@@ -1016,6 +1016,9 @@ def retrieve_pat_docs_mct_epr(
                     warn_on_missing=False,
                 )
                 if not df_temp.empty:
+                    logger.info(
+                        f"[{source_name}] Columns BEFORE rename: {list(df_temp.columns)}",
+                    )
                     # Handle anonymized columns: rename _anonymized versions to original names
                     text_columns_map = {
                         "raw_epr_docs": ["body_analysed"],
@@ -1043,9 +1046,15 @@ def retrieve_pat_docs_mct_epr(
                                 f"{col}_anonymized" in df_temp.columns
                                 and col not in df_temp.columns
                             ):
+                                logger.info(
+                                    f"[{source_name}] Renaming {col}_anonymized → {col}",
+                                )
                                 df_temp = df_temp.rename(
                                     columns={f"{col}_anonymized": col},
                                 )
+                    logger.info(
+                        f"[{source_name}] Columns AFTER rename: {list(df_temp.columns)}",
+                    )
                     # Ensure the columns we want to use exist before assignment
                     if cols:
                         existing_cols = [c for c in cols if c in df_temp.columns]

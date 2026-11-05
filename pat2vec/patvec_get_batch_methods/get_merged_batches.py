@@ -1057,6 +1057,11 @@ def get_merged_pat_batch_epr_docs(
                     text_columns = ["body_analysed"]
                     for col in text_columns:
                         if f"{col}_anonymized" in df.columns and col not in df.columns:
+                            _logger.info(
+                                "get_merged_batches EPR docs - Renaming %s → %s",
+                                f"{col}_anonymized",
+                                col,
+                            )
                             df = df.rename(
                                 columns={f"{col}_anonymized": col},
                             )

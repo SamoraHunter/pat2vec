@@ -102,6 +102,11 @@ def get_pat_batch_textual_obs_annotations(
                 f"{col}_anonymized" in pat_batch.columns
                 and col not in pat_batch.columns
             ):
+                _logger.info(
+                    "Textual obs annotations - Renaming %s → %s",
+                    f"{col}_anonymized",
+                    col,
+                )
                 pat_batch = pat_batch.rename(
                     columns={f"{col}_anonymized": col},
                 )

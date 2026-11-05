@@ -143,7 +143,7 @@ def get_pat_batch_epr_docs(
                                 f"{col}_anonymized" in df.columns
                                 and col not in df.columns
                             ):
-                                _logger.debug(
+                                _logger.info(
                                     "EPR docs - Renaming %s → %s",
                                     f"{col}_anonymized",
                                     col,
@@ -154,7 +154,7 @@ def get_pat_batch_epr_docs(
                         anonymized_cols_after = [
                             col for col in df.columns if col.endswith("_anonymized")
                         ]
-                        _logger.debug(
+                        _logger.info(
                             "EPR docs - Columns AFTER renaming _anonymized → original: %s",
                             list(df.columns),
                         )
