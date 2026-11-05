@@ -478,13 +478,6 @@ class main:
         if self.cat is not None and not self.use_filter:
             removed_filters = []
 
-            def _truncate_filter_value(value: Any, max_len: int = 100) -> str:
-                """Truncate filter value to avoid logging huge filter configs."""
-                value_str = str(value)
-                if len(value_str) > max_len:
-                    return f"{value_str[:max_len]}... [truncated {len(value_str) - max_len} chars]"
-                return value_str
-
             # Check and remove linking filters
             if hasattr(self.cat.config, "linking") and hasattr(
                 self.cat.config.linking,
@@ -492,23 +485,17 @@ class main:
             ):
                 if self.cat.config.linking.filters:
                     removed_filters.append(
-                        f"linking.filters: {_truncate_filter_value(self.cat.config.linking.filters)}",
+                        f"linking.filters: {self.cat.config.linking.filters}",
                     )
+                    if hasattr(
+                        self.cat.config.linking.filters,
+                        "cuis",
+                    ) and self.cat.config.linking.filters.get("cuis"):
+                        removed_filters.append(
+                            f"cuis_exclude: {self.cat.config.linking.filters.get('cuis')}",
+                        )
+                        self.cat.config.linking.filters["cuis"] = set()
                     self.cat.config.linking.filters = {}
-
-            # Check and remove cuis_exclude
-            if hasattr(self.cat.config, "linking") and hasattr(
-                self.cat.config.linking,
-                "filters",
-            ):
-                if hasattr(
-                    self.cat.config.linking.filters,
-                    "cuis",
-                ) and self.cat.config.linking.filters.get("cuis"):
-                    removed_filters.append(
-                        f"cuis_exclude: {_truncate_filter_value(self.cat.config.linking.filters.get('cuis'))}",
-                    )
-                    self.cat.config.linking.filters["cuis"] = set()
 
             # Check and remove filter_before_disamb
             if hasattr(self.cat.config, "linking") and hasattr(
@@ -517,7 +504,7 @@ class main:
             ):
                 if self.cat.config.linking.filter_before_disamb:
                     removed_filters.append(
-                        f"filter_before_disamb: {_truncate_filter_value(self.cat.config.linking.filter_before_disamb)}",
+                        f"filter_before_disamb: {self.cat.config.linking.filter_before_disamb}",
                     )
                     self.cat.config.linking.filter_before_disamb = False
 
@@ -532,7 +519,7 @@ class main:
                     "filters",
                 ) and self.cat.cdb.config.linking.filters.get("cuis"):
                     removed_filters.append(
-                        f"cdb.linking.filters.cuis: {_truncate_filter_value(self.cat.cdb.config.linking.filters.get('cuis'))}",
+                        f"cdb.linking.filters.cuis: {self.cat.cdb.config.linking.filters.get('cuis')}",
                     )
                     self.cat.cdb.config.linking.filters["cuis"] = set()
 
@@ -1956,7 +1943,7 @@ class main:
                 }
                 should_anonymize = table_name in text_document_tables
                 if not should_anonymize:
-                    logger.debug(
+                    _logger.debug(
                         f"Skipping anonymization for non-text table '{table_name}'",
                     )
             else:
