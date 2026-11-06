@@ -215,6 +215,23 @@ def get_pat_batch_textual_obs_docs(
                                 "Textual obs docs - Data saved to database with anonymization (anonymize_before_save=%s)",
                                 anonymize_before_save,
                             )
+                            # After anonymization, drop original text columns and keep only anonymized versions
+                            if config_obj.storage_backend == "database":
+                                for col in [
+                                    "body_analysed",
+                                    "textualObs",
+                                    "free_text",
+                                    "basicobs_value_analysed",
+                                    "basicobs_itemname_analysed",
+                                ]:
+                                    if (
+                                        col in batch_target.columns
+                                        and f"{col}_anonymized" in batch_target.columns
+                                    ):
+                                        _logger.info(
+                                            f"Textual obs docs - Dropping original {col}, keeping anonymized version",
+                                        )
+                                        batch_target = batch_target.drop(columns=[col])
                     except Exception as e:
                         msg = f"Failed to save data batch for patient {current_pat_client_id_code} to database: {e}"
                         _logger.error(msg)

@@ -97,6 +97,10 @@ def get_pat_batch_textual_obs_annotations(
             "free_text",
             "basicobs_value_analysed",
         ]
+        _logger.debug(
+            "Textual obs annotations - Text columns to rename: %s",
+            text_columns,
+        )
         for col in text_columns:
             if (
                 f"{col}_anonymized" in pat_batch.columns
@@ -107,13 +111,76 @@ def get_pat_batch_textual_obs_annotations(
                     f"{col}_anonymized",
                     col,
                 )
+                # Verify anonymized column exists and has data before renaming
+                sample_value = (
+                    pat_batch[f"{col}_anonymized"].iloc[0]
+                    if not pat_batch.empty
+                    else None
+                )
+                _logger.debug(
+                    "Textual obs annotations - Sample %s_anonymized value: %s",
+                    col,
+                    str(sample_value)[:50] if sample_value is not None else None,
+                )
                 pat_batch = pat_batch.rename(
                     columns={f"{col}_anonymized": col},
                 )
+                _logger.debug(
+                    "Textual obs annotations - Renamed %s, NaN count: %d",
+                    col,
+                    pat_batch[col].isna().sum() if not pat_batch.empty else 0,
+                )
 
-        pat_batch = pat_batch.dropna(subset=["textualObs"], axis=0)
+        _logger.debug(
+            "Textual obs annotations - Columns BEFORE dropna: %s",
+            list(pat_batch.columns),
+        )
+        for col in text_columns:
+            nan_count = (
+                pat_batch[col].isna().sum() if col in pat_batch.columns else None
+            )
+            _logger.debug(
+                "Textual obs annotations - NaN count for '%s' BEFORE dropna: %s",
+                col,
+                nan_count,
+            )
+
+        # Drop rows where all text columns are empty/NaN to avoid annotation failures
+        text_cols_present = [col for col in text_columns if col in pat_batch.columns]
+        if len(text_cols_present) > 0:
+            pat_batch = pat_batch.dropna(subset=text_cols_present, axis=0)
+            _logger.debug(
+                "Textual obs annotations - Rows after dropna: %d",
+                len(pat_batch),
+            )
+        else:
+            _logger.warning(
+                "Textual obs annotations - No text columns found in DataFrame! Columns: %s",
+                list(pat_batch.columns),
+            )
 
         pat_batch = pat_batch[pat_batch["textualObs"] != ""]
+
+        # Ensure body_analysed column exists with valid data for annotation processing
+        if "body_analysed" in pat_batch.columns:
+            empty_mask = (
+                pat_batch["body_analysed"].isna()
+                | (pat_batch["body_analysed"] == "")
+                | (pat_batch["body_analysed"].str.strip().str.len() < 10)
+            )
+            if empty_mask.any():
+                _logger.debug(
+                    "Textual obs annotations - %d rows have empty/NaN body_analysed, copying from textualObs",
+                    empty_mask.sum(),
+                )
+                pat_batch.loc[empty_mask, "body_analysed"] = (
+                    pat_batch.loc[empty_mask, "textualObs"].fillna("").astype(str)
+                )
+        else:
+            _logger.debug(
+                "Textual obs annotations - body_analysed column missing, creating from textualObs",
+            )
+            pat_batch["body_analysed"] = pat_batch["textualObs"].fillna("").astype(str)
 
         batch_target = get_pat_batch_textual_obs_annotation_batch(
             current_pat_client_id_code=current_pat_client_id_code,

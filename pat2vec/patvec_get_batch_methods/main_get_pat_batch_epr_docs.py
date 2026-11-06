@@ -361,6 +361,16 @@ def get_pat_batch_epr_docs(
                         "EPR docs - Data saved to database with anonymization (anonymize_before_save=%s)",
                         anonymize_before_save,
                     )
+                    # After anonymization, drop original text columns and keep only anonymized versions
+                    # This ensures batch_target has the same structure as what's in DB
+                    if (
+                        "body_analysed" in batch_target.columns
+                        and "body_analysed_anonymized" in batch_target.columns
+                    ):
+                        _logger.info(
+                            "EPR docs - Dropping original body_analysed, keeping anonymized version",
+                        )
+                        batch_target = batch_target.drop(columns=["body_analysed"])
                 except Exception:
                     _logger.exception("Failed to save EPR docs batch to DB")
             elif not batch_target.empty and postprocess_applied:

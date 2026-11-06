@@ -103,16 +103,36 @@ def get_pat_batch_epr_docs_annotations(
 
         # Use anonymized text column if available (original text may have been dropped after anonymization)
         # This allows annotations to work even when anonymize_documents=True was set
-        text_column_for_annotations = "body_analysed"
-        if text_column_for_annotations in pat_batch.columns:
-            pass  # Original text column exists
-        elif f"{text_column_for_annotations}_anonymized" in pat_batch.columns:
-            # Use anonymized column as fallback when original was dropped after anonymization
-            pat_batch = pat_batch.rename(
-                columns={
-                    f"{text_column_for_annotations}_anonymized": text_column_for_annotations,
-                },
-            )
+        text_columns = ["body_analysed"]
+        for col in text_columns:
+            if (
+                f"{col}_anonymized" in pat_batch.columns
+                and col not in pat_batch.columns
+            ):
+                _logger.info(
+                    "EPR docs annotations - Renaming %s → %s",
+                    f"{col}_anonymized",
+                    col,
+                )
+                # Verify we can rename before actually doing it
+                sample_value = (
+                    pat_batch[f"{col}_anonymized"].iloc[0]
+                    if not pat_batch.empty
+                    else None
+                )
+                _logger.debug(
+                    "EPR docs annotations - Sample anonymized value: %s",
+                    str(sample_value)[:50] if sample_value is not None else None,
+                )
+                pat_batch = pat_batch.rename(
+                    columns={f"{col}_anonymized": col},
+                )
+                # Verify rename succeeded
+                _logger.info(
+                    "EPR docs annotations - Renamed successfully, %s NaN count after: %d",
+                    col,
+                    pat_batch[col].isna().sum() if not pat_batch.empty else 0,
+                )
 
         # Replace empty or NaN body_analysed with synthetic text to ensure annotations are generated
         # This fixes the IPW dataframe build which would otherwise have no valid annotations

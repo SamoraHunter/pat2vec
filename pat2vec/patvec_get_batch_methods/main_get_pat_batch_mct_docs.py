@@ -234,6 +234,20 @@ def get_pat_batch_mct_docs(
                                 "MCT docs - Data saved to database with anonymization (anonymize_before_save=%s)",
                                 anonymize_before_save,
                             )
+                            # After anonymization, drop original text columns and keep only anonymized versions
+                            if config_obj.storage_backend == "database":
+                                for col in [
+                                    "body_analysed",
+                                    "observation_valuetext_analysed",
+                                ]:
+                                    if (
+                                        col in batch_target.columns
+                                        and f"{col}_anonymized" in batch_target.columns
+                                    ):
+                                        _logger.info(
+                                            f"MCT docs - Dropping original {col}, keeping anonymized version",
+                                        )
+                                        batch_target = batch_target.drop(columns=[col])
                     except Exception as e:
                         msg = f"Failed to save data batch for patient {current_pat_client_id_code} to database: {e}"
                         _logger.error(msg)

@@ -96,6 +96,11 @@ def get_pat_batch_mct_docs_annotations(
                 f"{col}_anonymized" in pat_batch.columns
                 and col not in pat_batch.columns
             ):
+                _logger.info(
+                    "MCT docs annotations - Renaming %s → %s",
+                    f"{col}_anonymized",
+                    col,
+                )
                 pat_batch = pat_batch.rename(
                     columns={f"{col}_anonymized": col},
                 )

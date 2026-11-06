@@ -31,6 +31,61 @@ def optimize_dtypes(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _rename_anonymized_columns(
+    df: pd.DataFrame,
+    source_name: str,
+) -> pd.DataFrame:
+    """Rename _anonymized columns back to original names for document tables.
+
+    Args:
+        df: DataFrame with anonymized columns
+        source_name: Source table name (epr, mct, textual_obs, report, etc.)
+
+    Returns:
+        DataFrame with renamed columns if originals are missing
+
+    """
+    text_columns_map = {
+        "epr": ["body_analysed"],
+        "mct": [
+            "body_analysed",
+            "observation_valuetext_analysed",
+        ],
+        "textual_obs": [
+            "body_analysed",
+            "textualObs",
+            "free_text",
+            "basicobs_value_analysed",
+            "basicobs_itemname_analysed",
+        ],
+        "report": [
+            "body_analysed",
+            "textualObs",
+            "basicobs_value_analysed",
+            "obscatalogmasteritem_displayname",
+        ],
+        "epic_clinical_notes": ["document_Content", "body_analysed", "document_Name"],
+        "epic_medical_history": ["document_Comment", "body_analysed"],
+        "epic_orders": ["document_Content", "body_analysed"],
+        "epic_imaging_reports": ["document_Content", "body_analysed"],
+        "epic_clinical_notes_appointments": ["document_Content", "body_analysed"],
+        "epic_lab_results": ["document_Content", "body_analysed", "document_Name"],
+    }
+
+    if source_name not in text_columns_map:
+        return df
+
+    for col in text_columns_map[source_name]:
+        anonymized_col = f"{col}_anonymized"
+        if anonymized_col in df.columns and col not in df.columns:
+            logger.info(
+                f"[DB merge] RENAMING {source_name} {anonymized_col} → {col}",
+            )
+            df = df.rename(columns={anonymized_col: col})
+
+    return df
+
+
 def _generic_merged_builder(
     all_pat_list: list[str],
     config_obj: Any,
@@ -88,6 +143,9 @@ def _generic_merged_builder(
             # each table, causing the same document_guid to be written if it exists in multiple sources.
             if config_obj.storage_backend == "database" and db_sources:
                 # Key optimization: one query per (table, chunk) for single-table cases like bloods
+                logger.info(
+                    f"[DB merge] Using database path with {len(db_sources)} source(s)",
+                )
                 for schema, table, source_name in db_sources:
                     df = get_df_from_db(
                         config_obj,
@@ -100,6 +158,9 @@ def _generic_merged_builder(
                     )
 
                     if df.empty:
+                        logger.info(
+                            f"[DB merge] Skipping empty data from {schema}.{table}",
+                        )
                         continue
 
                     any_data_found = True
@@ -113,7 +174,29 @@ def _generic_merged_builder(
                         )
                         df[source_col] = source_name
 
+                    # Rename _anonymized columns to original names for document tables
+                    if "ann_" not in table and source_name:
+                        logger.info(
+                            f"[DB merge] Calling _rename_anonymized_columns for table={table}, source={source_name}. "
+                            f"DataFrame has body_analysed={'body_analysed' in df.columns}, "
+                            f"body_analysed_anonymized={'body_analysed_anonymized' in df.columns}",
+                        )
+                        df = _rename_anonymized_columns(df, source_name)
+
+                    # Log column state after renaming (use INFO for visibility)
+                    if (
+                        "body_analysed" in df.columns
+                        or "body_analysed_anonymized" in df.columns
+                    ):
+                        logger.info(
+                            f"[DB merge] After rename - table={table} has body_analysed={('body_analysed' in df.columns)}, "
+                            f"body_analysed_anonymized={('body_analysed_anonymized' in df.columns)}",
+                        )
+
                     if standard_cols:
+                        logger.info(
+                            f"[DB merge] Before filtering: table={table} has columns={list(df.columns[:5])}, body_analysed_present={'body_analysed' in df.columns}",
+                        )
                         df = df[
                             [
                                 c
@@ -121,6 +204,9 @@ def _generic_merged_builder(
                                 if c in standard_cols or c == source_col
                             ]
                         ]
+                        logger.info(
+                            f"[DB merge] After filtering: table={table} has body_analysed_present={'body_analysed' in df.columns}",
+                        )
 
                     if post_chunk_processor:
                         df = post_chunk_processor(df)
@@ -771,17 +857,22 @@ def build_merged_epr_mct_doc_df(
         "document_guid",
         "document_description",
         "body_analysed",
+        "body_analysed_anonymized",
         "updatetime",
         "clientvisit_visitidcode",
         "document_batch_source",
         "observationdocument_recordeddtm",
         "obscatalogmasteritem_displayname",
         "observation_valuetext_analysed",
+        "observation_valuetext_analysed_anonymized",
         "basicobs_entered",
         "basicobs_itemname_analysed",
+        "basicobs_itemname_analysed_anonymized",
         "textualObs",
+        "textualObs_anonymized",
         "basicobs_guid",
         "document_Content",
+        "document_Content_anonymized",
         "document_CreatedWhen",
         "document_Name",
         "id",
@@ -1071,6 +1162,19 @@ def retrieve_pat_docs_mct_epr(
             return pd.DataFrame()
 
         all_docs = pd.concat(dfs, ignore_index=True)
+
+        # Debug: log columns in merged data before rename
+        logger.info(
+            f"[CSV merge] BEFORE anonymized column renaming -Columns: {list(all_docs.columns)}",
+        )
+        for col in ["body_analysed", "body_analysed_anonymized"]:
+            if col in all_docs.columns:
+                nan_count = all_docs[col].isna().sum()
+                sample = str(all_docs[col].iloc[0])[:30] if len(all_docs) > 0 else None
+                logger.info(
+                    f"[CSV merge] Column '{col}': NaN={nan_count}, first='{sample}'",
+                )
+
     else:
         pre_document_batch_path = config_obj.pre_document_batch_path
         pre_document_batch_path_mct = config_obj.pre_document_batch_path_mct
@@ -1115,98 +1219,279 @@ def retrieve_pat_docs_mct_epr(
 
         dfs = []
         if os.path.exists(epr_file_path):
-            avail = pd.read_csv(epr_file_path, nrows=0).columns
-            use_cols = [c for c in columns_epr if c in avail] if columns_epr else None
-            dfa = pd.read_csv(epr_file_path, usecols=use_cols)
+            avail = set(pd.read_csv(epr_file_path, nrows=0).columns)
+
+            use_cols = []
+            if columns_epr:
+                for col in columns_epr:
+                    if col in avail:
+                        use_cols.append(col)
+                    elif f"{col}_anonymized" in avail:
+                        use_cols.append(f"{col}_anonymized")
+
+            dfa = pd.read_csv(epr_file_path, usecols=use_cols or None)
+
+            # Rename _anonymized columns back to original names
+            text_columns_map_epr = ["body_analysed"]
+            for col in text_columns_map_epr:
+                anonymized_col = f"{col}_anonymized"
+                if col not in dfa.columns and anonymized_col in dfa.columns:
+                    dfa = dfa.rename(columns={anonymized_col: col})
+
             dfa["document_batch_source"] = "epr"
             dfs.append(dfa)
 
         if os.path.exists(mct_file_path):
-            avail = pd.read_csv(mct_file_path, nrows=0).columns
-            use_cols = [c for c in columns_mct if c in avail] if columns_mct else None
-            dfa_mct = pd.read_csv(mct_file_path, usecols=use_cols)
+            avail = set(pd.read_csv(mct_file_path, nrows=0).columns)
+
+            use_cols = []
+            if columns_mct:
+                for col in columns_mct:
+                    if col in avail:
+                        use_cols.append(col)
+                    elif f"{col}_anonymized" in avail:
+                        use_cols.append(f"{col}_anonymized")
+
+            dfa_mct = pd.read_csv(mct_file_path, usecols=use_cols or None)
+
+            # Rename _anonymized columns back to original names
+            text_columns_map_mct = ["body_analysed", "observation_valuetext_analysed"]
+            for col in text_columns_map_mct:
+                anonymized_col = f"{col}_anonymized"
+                if col not in dfa_mct.columns and anonymized_col in dfa_mct.columns:
+                    dfa_mct = dfa_mct.rename(columns={anonymized_col: col})
+
             dfa_mct["document_batch_source"] = "mct"
             dfs.append(dfa_mct)
 
         if os.path.exists(textual_obs_files_path):
-            avail = pd.read_csv(textual_obs_files_path, nrows=0).columns
-            use_cols = [c for c in columns_to if c in avail] if columns_to else None
-            dfa_to = pd.read_csv(textual_obs_files_path, usecols=use_cols)
+            avail = set(pd.read_csv(textual_obs_files_path, nrows=0).columns)
+
+            use_cols = []
+            if columns_to:
+                for col in columns_to:
+                    if col in avail:
+                        use_cols.append(col)
+                    elif f"{col}_anonymized" in avail:
+                        use_cols.append(f"{col}_anonymized")
+
+            dfa_to = pd.read_csv(textual_obs_files_path, usecols=use_cols or None)
+
+            # Rename _anonymized columns back to original names
+            text_columns_map_to = [
+                "body_analysed",
+                "textualObs",
+                "free_text",
+                "basicobs_value_analysed",
+                "basicobs_itemname_analysed",
+            ]
+            for col in text_columns_map_to:
+                anonymized_col = f"{col}_anonymized"
+                if col not in dfa_to.columns and anonymized_col in dfa_to.columns:
+                    dfa_to = dfa_to.rename(columns={anonymized_col: col})
+
             dfa_to["document_batch_source"] = "textual_obs"
             dfs.append(dfa_to)
 
         if os.path.exists(report_file_path):
-            avail = pd.read_csv(report_file_path, nrows=0).columns
-            use_cols = (
-                [c for c in columns_report if c in avail] if columns_report else None
-            )
-            dfr = pd.read_csv(report_file_path, usecols=use_cols)
+            avail = set(pd.read_csv(report_file_path, nrows=0).columns)
+
+            use_cols = []
+            if columns_report:
+                for col in columns_report:
+                    if col in avail:
+                        use_cols.append(col)
+                    elif f"{col}_anonymized" in avail:
+                        use_cols.append(f"{col}_anonymized")
+
+            dfr = pd.read_csv(report_file_path, usecols=use_cols or None)
+
+            # Rename _anonymized columns back to original names
+            text_columns_map_report = [
+                "body_analysed",
+                "textualObs",
+                "basicobs_value_analysed",
+                "obscatalogmasteritem_displayname",
+            ]
+            for col in text_columns_map_report:
+                anonymized_col = f"{col}_anonymized"
+                if col not in dfr.columns and anonymized_col in dfr.columns:
+                    dfr = dfr.rename(columns={anonymized_col: col})
+
             dfr["document_batch_source"] = "report"
             dfs.append(dfr)
 
         if os.path.exists(epic_notes_file_path):
-            avail = pd.read_csv(epic_notes_file_path, nrows=0).columns
-            use_cols = (
-                [c for c in columns_epic_clinical_notes if c in avail]
-                if columns_epic_clinical_notes
-                else None
-            )
-            df_epic = pd.read_csv(epic_notes_file_path, usecols=use_cols)
+            avail = set(pd.read_csv(epic_notes_file_path, nrows=0).columns)
+
+            use_cols = []
+            if columns_epic_clinical_notes:
+                for col in columns_epic_clinical_notes:
+                    if col in avail:
+                        use_cols.append(col)
+                    elif f"{col}_anonymized" in avail:
+                        use_cols.append(f"{col}_anonymized")
+
+            df_epic = pd.read_csv(epic_notes_file_path, usecols=use_cols or None)
+
+            # Rename _anonymized columns back to original names
+            text_columns_map_epic_notes = [
+                "document_Content",
+                "body_analysed",
+                "document_Name",
+            ]
+            for col in text_columns_map_epic_notes:
+                anonymized_col = f"{col}_anonymized"
+                if col not in df_epic.columns and anonymized_col in df_epic.columns:
+                    df_epic = df_epic.rename(columns={anonymized_col: col})
+
             df_epic["document_batch_source"] = "epic_clinical_notes"
             dfs.append(df_epic)
 
         if os.path.exists(epic_med_hist_file_path):
-            avail = pd.read_csv(epic_med_hist_file_path, nrows=0).columns
-            use_cols = (
-                [c for c in columns_epic_medical_history if c in avail]
-                if columns_epic_medical_history
-                else None
-            )
-            df_med_hist = pd.read_csv(epic_med_hist_file_path, usecols=use_cols)
+            avail = set(pd.read_csv(epic_med_hist_file_path, nrows=0).columns)
+
+            use_cols = []
+            if columns_epic_medical_history:
+                for col in columns_epic_medical_history:
+                    if col in avail:
+                        use_cols.append(col)
+                    elif f"{col}_anonymized" in avail:
+                        use_cols.append(f"{col}_anonymized")
+
+            df_med_hist = pd.read_csv(epic_med_hist_file_path, usecols=use_cols or None)
+
+            # Rename _anonymized columns back to original names
+            text_columns_map_epic_med = ["document_Comment", "body_analysed"]
+            for col in text_columns_map_epic_med:
+                anonymized_col = f"{col}_anonymized"
+                if (
+                    col not in df_med_hist.columns
+                    and anonymized_col in df_med_hist.columns
+                ):
+                    df_med_hist = df_med_hist.rename(columns={anonymized_col: col})
+
             df_med_hist["document_batch_source"] = "epic_medical_history"
             dfs.append(df_med_hist)
 
         if os.path.exists(epic_appt_file_path):
-            avail = pd.read_csv(epic_appt_file_path, nrows=0).columns
-            use_cols = (
-                [c for c in columns_epic_clinical_notes_appointments if c in avail]
-                if columns_epic_clinical_notes_appointments
-                else None
-            )
-            df_epic_appt = pd.read_csv(epic_appt_file_path, usecols=use_cols)
+            avail = set(pd.read_csv(epic_appt_file_path, nrows=0).columns)
+
+            use_cols = []
+            if columns_epic_clinical_notes_appointments:
+                for col in columns_epic_clinical_notes_appointments:
+                    if col in avail:
+                        use_cols.append(col)
+                    elif f"{col}_anonymized" in avail:
+                        use_cols.append(f"{col}_anonymized")
+
+            df_epic_appt = pd.read_csv(epic_appt_file_path, usecols=use_cols or None)
+
+            # Rename _anonymized columns back to original names
+            text_columns_map_epic_appt = ["document_Content", "body_analysed"]
+            for col in text_columns_map_epic_appt:
+                anonymized_col = f"{col}_anonymized"
+                if (
+                    col not in df_epic_appt.columns
+                    and anonymized_col in df_epic_appt.columns
+                ):
+                    df_epic_appt = df_epic_appt.rename(columns={anonymized_col: col})
+
             df_epic_appt["document_batch_source"] = "epic_clinical_notes_appointments"
             dfs.append(df_epic_appt)
 
         if os.path.exists(epic_imaging_file_path):
-            avail = pd.read_csv(epic_imaging_file_path, nrows=0).columns
-            use_cols = (
-                [c for c in columns_epic_imaging_reports if c in avail]
-                if columns_epic_imaging_reports
-                else None
+            avail = set(pd.read_csv(epic_imaging_file_path, nrows=0).columns)
+
+            use_cols = []
+            if columns_epic_imaging_reports:
+                for col in columns_epic_imaging_reports:
+                    if col in avail:
+                        use_cols.append(col)
+                    elif f"{col}_anonymized" in avail:
+                        use_cols.append(f"{col}_anonymized")
+
+            df_epic_imaging = pd.read_csv(
+                epic_imaging_file_path,
+                usecols=use_cols or None,
             )
-            df_epic_imaging = pd.read_csv(epic_imaging_file_path, usecols=use_cols)
+
+            # Rename _anonymized columns back to original names
+            text_columns_map_epic_imaging = ["document_Content", "body_analysed"]
+            for col in text_columns_map_epic_imaging:
+                anonymized_col = f"{col}_anonymized"
+                if (
+                    col not in df_epic_imaging.columns
+                    and anonymized_col in df_epic_imaging.columns
+                ):
+                    df_epic_imaging = df_epic_imaging.rename(
+                        columns={anonymized_col: col},
+                    )
+
             df_epic_imaging["document_batch_source"] = "epic_imaging_reports"
             dfs.append(df_epic_imaging)
 
         if os.path.exists(epic_orders_file_path):
-            avail = pd.read_csv(epic_orders_file_path, nrows=0).columns
-            use_cols = (
-                [c for c in columns_epic_orders if c in avail]
-                if columns_epic_orders
-                else None
+            avail = set(pd.read_csv(epic_orders_file_path, nrows=0).columns)
+
+            use_cols = []
+            if columns_epic_orders:
+                for col in columns_epic_orders:
+                    if col in avail:
+                        use_cols.append(col)
+                    elif f"{col}_anonymized" in avail:
+                        use_cols.append(f"{col}_anonymized")
+
+            df_epic_orders = pd.read_csv(
+                epic_orders_file_path,
+                usecols=use_cols or None,
             )
-            df_epic_orders = pd.read_csv(epic_orders_file_path, usecols=use_cols)
+
+            # Rename _anonymized columns back to original names
+            text_columns_map_epic_orders = ["document_Content", "body_analysed"]
+            for col in text_columns_map_epic_orders:
+                anonymized_col = f"{col}_anonymized"
+                if (
+                    col not in df_epic_orders.columns
+                    and anonymized_col in df_epic_orders.columns
+                ):
+                    df_epic_orders = df_epic_orders.rename(
+                        columns={anonymized_col: col},
+                    )
+
             df_epic_orders["document_batch_source"] = "epic_orders"
             dfs.append(df_epic_orders)
 
         if os.path.exists(epic_lab_results_file_path):
-            avail = pd.read_csv(epic_lab_results_file_path, nrows=0).columns
-            use_cols = (
-                [c for c in columns_epic_lab_results if c in avail]
-                if columns_epic_lab_results
-                else None
+            avail = set(pd.read_csv(epic_lab_results_file_path, nrows=0).columns)
+
+            use_cols = []
+            if columns_epic_lab_results:
+                for col in columns_epic_lab_results:
+                    if col in avail:
+                        use_cols.append(col)
+                    elif f"{col}_anonymized" in avail:
+                        use_cols.append(f"{col}_anonymized")
+
+            df_epic_lab = pd.read_csv(
+                epic_lab_results_file_path,
+                usecols=use_cols or None,
             )
-            df_epic_lab = pd.read_csv(epic_lab_results_file_path, usecols=use_cols)
+
+            # Rename _anonymized columns back to original names
+            text_columns_map_epic_lab = [
+                "document_Content",
+                "body_analysed",
+                "document_Name",
+            ]
+            for col in text_columns_map_epic_lab:
+                anonymized_col = f"{col}_anonymized"
+                if (
+                    col not in df_epic_lab.columns
+                    and anonymized_col in df_epic_lab.columns
+                ):
+                    df_epic_lab = df_epic_lab.rename(columns={anonymized_col: col})
+
             df_epic_lab["document_batch_source"] = "epic_lab_results"
             dfs.append(df_epic_lab)
 
@@ -1214,6 +1499,76 @@ def retrieve_pat_docs_mct_epr(
             return pd.DataFrame()
 
         all_docs = pd.concat(dfs, ignore_index=True)
+
+        # Debug: log columns in merged data before rename
+        logger.info(
+            f"[CSV merge] BEFORE anonymized column renaming -Columns: {list(all_docs.columns)}",
+        )
+        for col in ["body_analysed", "body_analysed_anonymized"]:
+            if col in all_docs.columns:
+                nan_count = all_docs[col].isna().sum()
+                sample = str(all_docs[col].iloc[0])[:30] if len(all_docs) > 0 else None
+                logger.info(
+                    f"[CSV merge] Column '{col}': NaN={nan_count}, first='{sample}'",
+                )
+
+        # Rename _anonymized columns if originals don't exist (fallback for any missed renames)
+        text_columns_map_csv = {
+            "epr": ["body_analysed"],
+            "mct": ["body_analysed", "observation_valuetext_analysed"],
+            "textual_obs": [
+                "body_analysed",
+                "textualObs",
+                "free_text",
+                "basicobs_value_analysed",
+                "basicobs_itemname_analysed",
+            ],
+            "report": [
+                "body_analysed",
+                "textualObs",
+                "basicobs_value_analysed",
+                "obscatalogmasteritem_displayname",
+            ],
+            "epic_clinical_notes": [
+                "document_Content",
+                "body_analysed",
+                "document_Name",
+            ],
+            "epic_medical_history": ["document_Comment", "body_analysed"],
+            "epic_orders": ["document_Content", "body_analysed"],
+            "epic_imaging_reports": ["document_Content", "body_analysed"],
+            "epic_clinical_notes_appointments": ["document_Content", "body_analysed"],
+            "epic_lab_results": ["document_Content", "body_analysed", "document_Name"],
+        }
+
+        # Rename _anonymized columns if originals don't exist
+        for source_name, text_cols in text_columns_map_csv.items():
+            if "document_batch_source" not in all_docs.columns:
+                continue
+            df_for_source = all_docs[all_docs["document_batch_source"] == source_name]
+            if df_for_source.empty:
+                continue
+
+            # Build rename dict for this source
+            rename_dict = {}
+            cols_to_drop = []
+
+            for col in text_cols:
+                anonymized_col = f"{col}_anonymized"
+                if anonymized_col in all_docs.columns and col not in all_docs.columns:
+                    rename_dict[anonymized_col] = col
+                    cols_to_drop.append(anonymized_col)
+
+            # Apply renaming using a copy to avoid SettingWithCopyWarning
+            if rename_dict:
+                logger.info(
+                    f"[CSV merge] Renaming {source_name} columns: {rename_dict}",
+                )
+                mask = all_docs["document_batch_source"] == source_name
+                all_docs.loc[mask, list(rename_dict.keys())] = all_docs.loc[
+                    mask,
+                    list(rename_dict.values()),
+                ].values
 
     if merge_columns and not all_docs.empty:
         for col1, col2 in [
