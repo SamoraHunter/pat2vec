@@ -11,124 +11,71 @@ This document summarizes all changes made to the pat2vec repository since the la
 
 ### Added
 
-- Support for merged batch processing to optimize large cohort runs (`08e81301f`)
-- Add dummy data generation and options for height/weight features in batch processing (`e10b16329`, `0ca893f2e`)
-- Add UMLS API key support with environment variable fallbacks (`118d8e8`, SamoraHunter, 2026-10-02)
-- Add IPW validation skip flags and SNOMED API support to config_class (`caa1f0c`, SamoraHunter, 2026-10-02)
-- Add comprehensive validation methods to config_class for improved configuration management (`240bd8c`, SamoraHunter, 2026-10-02)
+- Add anonymization configuration parameters for selective document table anonymization (`ad3a8e40b`)
+- Integrate anonymization into annotation batch save workflow (`62ffbc59a`)
+- Integrate anonymization into Elasticsearch data fetch operations (`8d91a8e02`)
+- Support CSV mode for renaming anonymized columns in output files (`a4af2f942`)
+- Add DummyDeIdAnonymizer class for testing workflows and improved production flow (`e03899585`)
+- Add halt_if_production_credentials helper function to prevent accidental production operations during testing (`81412d55e`, `a15f29d0a`)
+- Track patient processing state in database with new workflow status fields (`ae6f670b2`)
+- Add progress bar support for annotation methods and fix save_annotations_to_db schema evolution (`9fca7196c`)
+- Implement LLM-based document classification and semantic clustering methods (`d4cdbc94c`, `acd81b238`, `2d81151f2`)
+- Add document type classification pipeline for automatic text categorization (`d2d8e407c`)
+- Support PyPI mirror installation with improved dependency management (`67acd9ca2`)
+- Validate DeIdModel file exists before processing raw documents (`96eb96162`)
+- Add comprehensive SQL identifier validation to prevent injection attacks (`3e8454e27`)
+- Implement selective document table anonymization via anonymize_before_save flag (`63bc5d516`)
+- Add database storage support for patient processing state tracking (`ae6f670b2`)
+- Expose LLM clustering methods in public API with enhanced documentation (`2d81151f2`)
 
 ### Changed
 
-- Update cache directory paths and model loading logic to be more robust (`522a33087`)
+- Promote column renaming log level from debug to info for better operational visibility (`21fb7e17d`)
+- Update semantic search demo notebooks with outputs for better clarity (`3a84b7b4e`, `f79341697`)
 - Use `Path.cwd()` instead of hardcoded `/workspaces/pat2vec` path in semantic search for better portability (`e59a6231b`)
-- Update semantic search demo notebooks with outputs for better clarity (`3a84b7b4e`)
+- Update cache directory paths and model loading logic to be more robust (`522a33087`)
+- Standardize datetime import alias across utility modules for consistency (`4484a06aa`)
+- Use tmp_path_factory for temporary directory management in tests with improved cleanup (`4aabee07b`)
+- Remove redundant results variable in pat2vec_get_methods module (`f62e636fc`)
+- Optimize bulk patient state initialization with efficient database operations (`e22cac60e`)
+- Standardize cohort profile export paths to use `/tmp` directory for test isolation (`98103f198`)
+- Reorder sections in live_example_usage.ipynb to match current production workflow (`10e81a297`)
+- Clarify notebook selection guidelines and testing vs production workflows in README (`38759ff3f`, `bdb3d5952`)
+- Consolidate filter value handling and logging in main_pat2vec module (`34ddf37de`)
+- Remove duplicate feature_list assignment in CLI module (`df962b5b1`)
+- Improve error handling with detailed debugging information for MedCAT operations (`af3e230b7`, `d264150f0`)
 
 ### Fixed
 
-- Add mock embeddings to document discovery and classification tests to remove sentence-transformers dependency during testing (`12e9aa098`, `99db5d120`)
-- Improve exception handling with explicit chaining in `get_prefetch_batches` (`a36ba3a`, SamoraHunter, 2026-10-02)
-...
-
-- Refactor test_get_methods_database.py with parameterized tests for improved coverage (`06b1e41`, SamoraHunter, 2026-10-02)
-- Align SQL text blocks to Black style in test files (`0983c10`, SamoraHunter, 2026-10-02)
-- Remove obsolete progress print test and commented imports (`3d4b7e8`, `488acbc`, SamoraHunter, 2026-10-02)
-- Add Elasticsearch client configuration and fix count() call (`3c28c70`, SamoraHunter, 2026-10-02)
-- Remove debug prints and fix test code (`df2e9a5`, SamoraHunter, 2026-10-02)
-
-### Removed
-
-### Deprecated
-
-### Security
-
----
-
-### Changed
-
-- Support Epic data sources and improve merging logic (`f50c5c5`, Samora Hunter, 2026-08-27)
-- Standardize time field naming across ES and DB schemas to `document_UpdatedWhen` (`7ba3674`, SamoraHunter, 2026-08-26)
-- Centralize Elasticsearch index configuration (`4c5c0fd`, Samora Hunter, 2026-08-27)
-
-### Fixed
-
-- Use dynamic port instead of hardcoded 9200 in `docker_elastic.py` (`f14b9b9`, SamoraHunter, 2026-09-28)
-- Add request_timeout=60 to CogStack Elasticsearch connections to prevent hangs (`f14b9b9`, SamoraHunter, 2026-09-28)
-- Increase streaming_bulk timeout to 2m for large data ingestion (`f14b9b9`, SamoraHunter, 2026-09-28)
-- Handle missing `client_dob` column in `demo_to_latest` (`b713e45`, SamoraHunter, 2026-09-11)
-- Handle remaining edge cases and `generate_date_list` (`aa117f9`, Samora Hunter, 2026-09-01)
-- Improve data handling and notebook stability (`effec1a`, Samora Hunter, 2026-08-28)
-- Correct default values and table names in config (`4190364`, SamoraHunter, 2026-08-18)
-- Correct indentation in `anonymisation_deid_documents.py` (`586c78f`, Samora Hunter, 2026-08-17)
-- Update MAPPINGS for epic tables to use `updatetime` instead of `document_CreatedWhen` (`16e47fe`, SamoraHunter, 2026-08-08)
-- Add UTC timezone to all datetime parsing (`e30a8da`, Samora Hunter, 2026-07-21)
+- Fix circular import between cli and __init__ modules by restructuring imports (`33e97c8a9`)
+- Address LLM classification index handling issues in clustering module (`aa5324c8a`)
+- Handle missing Elasticsearch connection parameters during testing mode (`d0d6ec89b`)
+- Fix flaky test skipped conditions in document discovery tests (`2fe86a98d`)
+- Remove debug prints and fix test code for reliable CI/CD execution (`df2e9a5`, `d0d6ec89b`)
+- Ensure FileNotFound error is properly caught during anonymization validation (`3e41f4b4a`)
+- Fix CSV mode support in column renaming functionality with comprehensive tests (`16553a50e`, `a4af2f942`)
+- Handle edge cases and annotation exclusion in raw document anonymization workflow (`7569a78b7`)
 
 ### Refactored
 
-- Remove debug print statements from production code and verbose logging in search_multiprocess.py (`f14b9b9`, `8ee405c`, SamoraHunter, 2026-09-28)
-- Remove redundant Elasticsearch container setup (`0d13383`, Samora Hunter, 2026-09-11)
-- Implement client_idcode ↔ NHS number conversion functions (`d419d1f`, `99f2c6b`, SamoraHunter, 2026-09-09)
-- Improve credential handling and test reliability (`a6d2afd`, Samora Hunter, 2026-09-09)
-- Reduce debug verbosity and consolidate tests (`d36088c`, SamoraHunter, 2026-09-08)
-- Add database caching support and fix data handling (`c120aee`, Samora Hunter, 2026-09-01)
-- Rename `basicobs_guid` to `observation_guid` with alias (`e4e72cc`, SamoraHunter, 2026-09-01)
-- Add temporary print statements for pat_maker debugging (`f5c9572`, Samora Hunter, 2026-09-01)
-- Fix duplicate `updatetime` column removal logic (`fd5dd37`, SamoraHunter, 2026-09-01)
-- Replace print debug statements with proper logger calls (`894551c`, Samora Hunter, 2026-08-27)
-- Normalize datetime handling and update annotation flags (`08c0881`, SamoraHunter, 2026-08-27)
-- Add epic clinical notes, imaging reports and medical history pipelines (`c1483bf`, Samora Hunter, 2026-08-27)
-- Simplify date range handling and improve test coverage (`f92dfb8`, SamoraHunter, 2026-08-27)
-- Adjust verbosity thresholds for debug logging (`e91bce0`, Samora Hunter, 2026-08-27)
-- Improve error handling with explicit exceptions (`cebda03`, SamoraHunter, 2026-08-27)
-- Standardize annotation method naming convention (`0dfd4c2`, Samora Hunter, 2026-08-06)
-- Extract problem list features from `epic_medical_history` (`1a5e865`, SamoraHunter, 2026-08-26)
-- Improve test isolation with dynamic temp directories (`39c62ba`, `b3911fc`, Samora Hunter, 2026-08-26)
-- Improve test infrastructure and fix get_method issues (`f336595`, SamoraHunter, 2026-08-25)
-- Improve feature validation and test infrastructure (`93823c0`, SamoraHunter, 2026-08-24)
-- Normalize smoking labels and fix NA handling (`37a7e91`, Samora Hunter, 2026-08-24)
-- Add vector validation and clean up debug code (`036818c`, SamoraHunter, 2026-08-24)
-- Update bloods test validation and config storage backend handling (`51dbf08`, Samora Hunter, 2026-08-23)
-- Improve table error detection and merge builder validation (`278e170`, SamoraHunter, 2026-08-22)
-- Standardize notebook test infrastructure with canonical merge builders (`794c8a9`, Samora Hunter, 2026-08-22)
-- Simplify core_02 test notebook merge logic (`bb539bb`, SamoraHunter, 2026-08-22)
-- Correct patient_id variable name in annotation methods (`addf9ee`, Samora Hunter, 2026-08-21)
-- Use shared merge functions and auto-sync annotation raw data options (`460173c`, SamoraHunter, 2026-08-21)
-- Correct OBS item names and standardize test notebook merges (`101ee50`, Samora Hunter, 2026-08-20)
-- Add database storage fallback and improve logging for annotation methods (`df33c2b`, SamoraHunter, 2026-08-20)
-- Replace local merge functions with shared post_processing_build_methods (`a83bdca`, `3e4b801`, Samora Hunter, 2026-08-20)
-- Add epic_medical_history_annotations support (`5281ca5`, SamoraHunter, 2026-08-20)
-- Migrate test infrastructure to fixture-based setup (`d3a6ada`, Samora Hunter, 2026-08-19)
-- Improve credential loading with multiple fallback paths (`9eb00af`, SamoraHunter, 2026-08-19)
-- Rename database tables for consistency (`be6aad7`, Samora Hunter, 2026-08-19)
-- Improve utility functions and configuration (`1afa37d`, SamoraHunter, 2026-08-18)
-- Add new get method functions (`4ce6419`, Samora Hunter, 2026-08-18)
-- Logging and pathlib modernization (`c5662d9`, `f8840fe`, SamoraHunter, 2026-08-17)
-- Apply ruff formatter fixes (`9046aca`, Samora Hunter, 2026-08-16)
-- Modernize Python codebase with trailing commas and cleanup docstrings (`ca4060f`, SamoraHunter, 2026-08-16)
-- Replace subprocess arguments with `capture_output=True` and `check=False` (`bc45454`, Samora Hunter, 2026-08-11)
-- Migrate Ruff config to `pyproject.toml` with comprehensive exclude patterns; clean up generate_init.py and list_functions.py (`11cbfb8`, SamoraHunter, 2026-08-16)
-- Modernize epic clinical notes annotations batch processing (`6b546aa`, `9826d8d`, `2e1afe0`, Samora Hunter, 2026-08-08)
-- Modernize notebook examples and utility modules (`bfe0a69`, `c244c74`, `4d33a2d`, `7927a1d`, SamoraHunter, 2026-08-08)
-- Modernize imports and type hints in `main_pat2vec.py` to PEP 604 syntax (`0693e96`, Samora Hunter, 2026-08-08)
-- Add automatic patient ID column detection fallback for Epic-style IDs (`c8414d7`, `7ce92f4`, SamoraHunter, 2026-08-06)
-- Handle None/empty fields_list with defaults in Epic data generators (`5d6ee15`, `c6427b2`, Samora Hunter, 2026-08-06)
-- Add Elasticsearch fallback for Epic data when not in database (`a635493`, SamoraHunter, 2026-08-06)
-- Add epic_medical_history and epic_imaging_reports annotation options (`cd28131`, Samora Hunter, 2026-08-06)
-- Replace direct raw fetches with annotation-based batch configs (`b3a7e54`, SamoraHunter, 2026-08-06)
-- Support column standardization and Epic data sources (`f3a4b1c`, Samora Hunter, 2026-08-05)
+- Implement comprehensive text column definitions for document anonymization (`76253f257`)
+- Extract text column mapping logic with improved code organization (`76253f257`)
+- Add docstrings and helper functions to annotation methods in post_processing module (`d264150f0`)
+- Standardize unit test infrastructure for clustering with comprehensive coverage (`cb494aa19`, `acd81b238`)
+- Add LLM document classification tests and memory-efficient clustering validation (`acd81b238`, `b0ce6b37e`)
+- Update formatting and configuration files to align with project style guide (`b0ce6b37e`)
+- Streamline CLI argument parsing by removing duplicate assignments (`df962b5b1`)
 
 ### Removed
 
-- Remove epic_clinical_notes_results.csv from commit (`b4697f9`, SamoraHunter, 2026-08-27)
-- Remove legacy test artifacts and reorganize structure (`5e1c32b`, Samora Hunter, 2026-08-18)
-- Remove test artifacts (`d38224a`, SamoraHunter, 2026-08-17)
+- Remove obsolete progress print statements from production code (`3d4b7e8`, `f14b9b9`)
+- Delete legacy test artifacts and deprecated test files (`5e1c32b`, `d38224a`)
 
 ### Deprecated
 
-- deleted e2e test, too slow to execute. (`2a4594e`, Samora Hunter, 2026-08-21)
+- None in this release cycle.
 
 ### Security
-
-- No security changes in this release.
 
 ---
 
@@ -303,3 +250,5 @@ This is the earliest tagged release in the repository. The following changes hav
 
 - Samora Hunter
 - SamoraHunter (git commits prior to 2026-03-20)
+
+(End of file - total 275 lines)

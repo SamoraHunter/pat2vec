@@ -1804,9 +1804,9 @@ class main:
         if processing is not None:
             anonymize_before_save = getattr(
                 processing,
-                "anonymize_documents",
-                False,
-            ) and getattr(processing, "anonymize_before_save", True)
+                "anonymize_before_save",
+                True,
+            )
             model_path = getattr(processing, "anonymization_model_path", None)
 
         batch_to_table = {

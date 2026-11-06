@@ -321,9 +321,9 @@ def get_pat_batch_epr_docs(
                     if processing is not None:
                         anonymize_before_save = getattr(
                             processing,
-                            "anonymize_documents",
+                            "anonymize_before_save",
                             False,
-                        ) and getattr(processing, "anonymize_before_save", True)
+                        )
                         model_path = getattr(
                             processing,
                             "anonymization_model_path",
