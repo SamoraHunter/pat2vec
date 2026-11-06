@@ -29,7 +29,8 @@ class TestAnonymizationCSVMergeBug:
         self.config_obj.include_text_sample_in_annots = False
         self.config_obj.pre_document_batch_path = os.path.join(self.test_dir, "docs")
         self.config_obj.pre_document_batch_path_reports = os.path.join(
-            self.test_dir, "reports"
+            self.test_dir,
+            "reports",
         )
         self.config_obj.pre_textual_obs_document_batch_path = os.path.join(
             self.test_dir,
@@ -54,14 +55,16 @@ class TestAnonymizationCSVMergeBug:
                 "document_guid": ["doc_001"],
                 "body_analysed_anonymized": ["Patient *** visited clinic on ***"],
                 "updatetime": ["2026-01-01T10:00:00"],
-            }
+            },
         )
 
         csv_path = os.path.join(anonymized_dir, f"{patient_id}.csv")
         df.to_csv(csv_path, index=False)
 
     def _create_anonymized_textual_obs_csv(
-        self, patient_id: str, anonymized_dir: str
+        self,
+        patient_id: str,
+        anonymized_dir: str,
     ) -> None:
         """Create a dummy textual obs CSV with anonymized columns."""
         os.makedirs(anonymized_dir, exist_ok=True)
@@ -72,7 +75,7 @@ class TestAnonymizationCSVMergeBug:
                 "textualObs_anonymized": ["Observation *** recorded"],
                 "body_analysed_anonymized": ["Text *** redacted"],
                 "updatetime": ["2026-01-01T11:00:00"],
-            }
+            },
         )
 
         csv_path = os.path.join(anonymized_dir, f"{patient_id}.csv")
@@ -87,11 +90,12 @@ class TestAnonymizationCSVMergeBug:
                 "client_idcode": [patient_id],
                 "body_analysed_anonymized": ["Report *** completed"],
                 "updatetime": ["2026-01-01T12:00:00"],
-            }
+            },
         )
 
         csv_path = os.path.join(
-            self.config_obj.pre_document_batch_path_reports, f"{patient_id}.csv"
+            self.config_obj.pre_document_batch_path_reports,
+            f"{patient_id}.csv",
         )
         df.to_csv(csv_path, index=False)
 
