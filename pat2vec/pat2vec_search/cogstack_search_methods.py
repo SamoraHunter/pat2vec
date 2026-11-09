@@ -27,6 +27,8 @@ from pat2vec.util.get_method_index_map import get_index_for_method
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)  # Keep this line
 
+from pat2vec.util.error_handling import DataNotAvailableError, ElasticsearchError
+
 # Suppress Elasticsearch logger
 logging.getLogger("elasticsearch").setLevel(logging.WARNING)
 logging.getLogger("elastic_transport").setLevel(logging.WARNING)
@@ -356,12 +358,38 @@ class CogStack:
 
         except elasticsearch.exceptions.NotFoundError:
             _logger.error(f"Index or pattern '{index_name}' not found.")
-            return []
+            index_msg = f"Elasticsearch index '{index_name}' does not exist"
+            raise DataNotAvailableError(
+                index_msg,
+                data_source="Elasticsearch",
+                context={
+                    "index_name": index_name,
+                    "solutions": [
+                        "Verify the index name is correct (case-sensitive)",
+                        "Check that the index has been created in Elasticsearch",
+                        "For time-based indices, verify the date pattern matches existing indices",
+                    ],
+                },
+                url="https://pat2vec.readthedocs.io/en/latest/errors/elasticsearch_errors.html#index-not-found",
+            )
         except Exception as e:
             _logger.error(
                 f"An error occurred while fetching fields for index '{index_name}': {e}",
             )
-            return []
+            msg = "Failed to retrieve field mappings from Elasticsearch"
+            raise ElasticsearchError(
+                msg,
+                context={
+                    "index_name": index_name,
+                    "error_details": str(e),
+                    "solutions": [
+                        "Verify Elasticsearch connection credentials are correct",
+                        "Check that the user has appropriate permissions to read index mappings",
+                        "Ensure Elasticsearch is running and accessible",
+                    ],
+                },
+                url="https://pat2vec.readthedocs.io/en/latest/errors/elasticsearch_errors.html#field-mapping-error",
+            )
 
     def get_available_indices(self) -> list[str]:
         """Retrieves a list of all available index names from Elasticsearch.
@@ -386,7 +414,18 @@ class CogStack:
 
         except Exception as e:
             _logger.error(f"An error occurred while fetching indices: {e}")
-            return []
+            msg = "Failed to retrieve available indices from Elasticsearch"
+            raise ElasticsearchError(
+                msg,
+                context={
+                    "solutions": [
+                        "Verify Elasticsearch connection credentials are correct",
+                        "Check that the user has cluster monitor or read permissions",
+                        "Ensure Elasticsearch is running and accessible at configured hosts",
+                    ],
+                },
+                url="https://pat2vec.readthedocs.io/en/latest/errors/elasticsearch_errors.html#indices-retrieval-error",
+            )
 
     def DataFrame(self, index: str) -> ed.DataFrame:
         """Returns an Eland DataFrame for the specified index.
@@ -548,17 +587,45 @@ def cohort_searcher_with_terms_and_search(
         try:
             merged_df = [df.set_index("_id") for df in results]
         except Exception as e:
-            _logger.error(e)
-            raise
-            return results
+            _logger.error(f"Failed to set index on DataFrames: {e}")
+            msg = "Failed to process search results - could not set DataFrame index"
+            raise ElasticsearchError(
+                msg,
+                context={
+                    "index_name": index_name,
+                    "term_name": term_name,
+                    "num_results": len(results),
+                    "error_details": str(e),
+                    "solutions": [
+                        "Verify all result DataFrames have an '_id' column available",
+                        "Check that Elasticsearch query includes metadata fields (_id, _index)",
+                        "Ensure DataFrame has not been modified before index setting",
+                    ],
+                },
+            )
 
         try:
             # Concatenate DataFrames using the generator
             merged_df = pd.concat(dataframe_generator(results), ignore_index=True)
             merged_df = merged_df.set_index("_id")
         except Exception as e:
-            _logger.error(e)
-            raise
+            _logger.error(f"Failed to concatenate search results: {e}")
+            msg = "Failed to merge and process search results"
+            raise ElasticsearchError(
+                msg,
+                context={
+                    "index_name": index_name,
+                    "term_name": term_name,
+                    "num_results": len(results),
+                    "error_details": str(e),
+                    "solutions": [
+                        "Verify all result DataFrames have compatible schemas",
+                        "Check that _id column exists in all DataFrames",
+                        "Try increasing memory allocation for pandas operations",
+                    ],
+                },
+                url="https://pat2vec.readthedocs.io/en/latest/errors/elasticsearch_errors.html#merge-failure",
+            )
 
         return merged_df
     query = {

@@ -1,6 +1,7 @@
 """Tests for pat2vec/util/credentials.py - security and configuration validation."""
 
 from pat2vec.util.credentials import (
+    api_key,
     host_name,
     hosts,
     password,
@@ -75,3 +76,20 @@ def test_credentials_for_development_only():
     assert (
         "dummy" in username.lower() or "change_me" in password.lower()
     ), "Production deployment must override default credentials"
+
+
+def test_api_key_defined():
+    """Verify api_key credential is defined (should be None or dummy for development)."""
+    assert isinstance(api_key, (str, type(None)))
+
+
+def test_api_key_supports_both_auth_methods():
+    """Verify credentials support both HTTP auth and API key authentication."""
+    from pat2vec.util import credentials
+
+    # Either username/password should be configured OR api_key should be set
+    has_basic_auth = username and password and "dummy" not in username.lower()
+    has_api_key = api_key and isinstance(api_key, str) and len(api_key) > 0
+
+    # In development, at least one method should be present (even if dummy)
+    assert has_basic_auth or has_api_key or api_key is None

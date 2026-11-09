@@ -34,10 +34,10 @@ random.seed(random_seed_value)
 class TestPatAnnotationsGet:
     """Stage-mirroring pytest for pat_annotations get method."""
 
+    @classmethod
     @pytest.fixture(autouse=True, scope="class")
-    def _start_elastic(self, elastic_container):
+    def _start_elastic(cls, elastic_container):
         """Run all setup that depends on the shared ES container."""
-        cls = type(self)
         cls.cred_path = elastic_container
         cls.creds_filename = elastic_container
 

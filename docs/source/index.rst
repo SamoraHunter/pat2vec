@@ -1,7 +1,5 @@
 .. pat2vec documentation master file, created by
    sphinx-quickstart.
-   You can adapt this file completely to your liking, but it should at least
-   contain the root `toctree` directive.
 
 Welcome to pat2vec's documentation!
 ====================================
@@ -17,17 +15,30 @@ Welcome to pat2vec's documentation!
 
 .. toctree::
    :maxdepth: 2
-   :caption: Guides & Examples
+   :caption: Tutorials
 
-   Searches
+   tutorials/first-steps
+   tutorials/data-extraction/01-cohort-definition
+   tutorials/data-extraction/02-feature-engineering
+   tutorials/data-extraction/03-batch-processing
+   tutorials/data-extraction/04-longitudinal
+   tutorials/data-science/01-ml-dataset-preparation
 
 .. toctree::
    :maxdepth: 2
-   :caption: Project Information
+   :caption: Data Quality & Troubleshooting
 
+   tutorials/data-quality/01-validation-guide
+   tutorials/TROUBLESHOOTING
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Architecture & Overview
+
+   Architecture-and-Pipeline
    Architecture-and-Diagrams
-   Frequently-Asked-Questions
-   Contributing
+   Documentation-Gap-Analysis
+   Documentation-Implementation-Plan
 
 .. toctree::
    :maxdepth: 2

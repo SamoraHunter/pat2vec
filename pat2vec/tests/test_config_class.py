@@ -7,6 +7,7 @@ from dateutil.relativedelta import relativedelta
 
 # The class to be tested
 from pat2vec.util.config_pat2vec import config_class
+from pat2vec.util.error_handling import ConfigValidationError
 
 
 class TestConfigClass(unittest.TestCase):
@@ -201,10 +202,10 @@ class TestConfigClass(unittest.TestCase):
         self.assertIsNotNone(config.sftp_obj)
 
     def test_ipw_true_without_dataframe_raises_error(self):
-        """Test ValueError is raised if IPW is True but no DataFrame is provided."""
+        """Test ConfigValidationError is raised if IPW is True but no DataFrame is provided."""
         with self.assertRaisesRegex(
-            ValueError,
-            "individual_patient_window_df must be provided when individual_patient_window is True.",
+            ConfigValidationError,
+            "Individual Patient Window.*requires a valid DataFrame",
         ):
             with patch("builtins.print"):
                 config_class(
@@ -231,8 +232,8 @@ class TestConfigClass(unittest.TestCase):
             )
 
     def test_invalid_main_options_raises_error(self):
-        """Test that invalid main_options keys raise ValueError with suggestions."""
-        with self.assertRaisesRegex(ValueError, "Invalid main_options key"):
+        """Test that invalid main_options keys raise ConfigValidationError with suggestions."""
+        with self.assertRaisesRegex(ConfigValidationError, "Invalid main_options key"):
             with patch("builtins.print"):
                 config_class(
                     proj_name="test",
@@ -242,7 +243,7 @@ class TestConfigClass(unittest.TestCase):
 
     def test_invalid_main_options_with_suggestions(self):
         """Test that close typos suggest correct options."""
-        with self.assertRaisesRegex(ValueError, "Did you mean: demo"):
+        with self.assertRaisesRegex(ConfigValidationError, "Did you mean: demo"):
             with patch("builtins.print"):
                 config_class(
                     proj_name="test",
@@ -254,7 +255,7 @@ class TestConfigClass(unittest.TestCase):
         """Test validation reports multiple invalid keys."""
         with (
             self.assertRaisesRegex(
-                ValueError,
+                ConfigValidationError,
                 "Invalid main_options key.*demo1, demo2",
             ),
             patch("builtins.print"),

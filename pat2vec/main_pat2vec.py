@@ -315,15 +315,16 @@ class main:
                 with open(self.json_filter_path) as f:
                     json_data = json.load(f)
             except FileNotFoundError:
+                msg = f"Filter file not found: {self.json_filter_path}"
                 _logger.error(
-                    f"Filter file not found: {self.json_filter_path}. Skipping CUI filtering.",
+                    f"{msg}. \n\nPROBLEM: Cannot apply CUI filtering without filter configuration.\nLIKELY CAUSES:\n  - Filter path is incorrect or file doesn't exist\n  - Working directory changed after setting the filter path\nRESOLUTION STEPS:\n  - Verify the path '{self.json_filter_path}' exists and is accessible\n  - Update json_filter_path in main_pat2vec.py initialization\n  - See docs: https://pat2vec.readthedocs.io/en/latest/configuration.html#filter-configuration",
                 )
                 return
             except json.JSONDecodeError as e:
+                msg = f"Invalid JSON in filter file {self.json_filter_path}"
                 _logger.error(
-                    f"Invalid JSON in filter file {self.json_filter_path}: {e}. Skipping CUI filtering.",
+                    f"{msg}: {e}. \n\nPROBLEM: Filter configuration file contains malformed JSON.\nLIKELY CAUSES:\n  - Missing or extra commas in JSON array/object\n  - Unescaped special characters\n  - Trailing whitespace after closing braces\nRESOLUTION STEPS:\n  - Use a JSON validator (like jsonlint.com) to check {self.json_filter_path}\n  - Ensure the file follows proper JSON syntax with matching brackets\n  - See docs: https://pat2vec.readthedocs.io/en/latest/configuration.html#filter-configuration",
                 )
-                return
 
             projects = json_data.get("projects", [])
             if not projects:
@@ -2032,7 +2033,10 @@ class main:
                     id_column="client_idcode",
                 )
             except Exception as e:
-                _logger.error(f"Failed to save annotations to table {table_name}: {e}")
+                msg = f"Failed to save annotations to table {table_name}"
+                _logger.error(
+                    f"{msg}: {e}. \n\nPROBLEM: Unable to persist annotation data to the configured database.\nLIKELY CAUSES:\n  - Database connection lost during write operation\n  - Insufficient permissions to write to table '{table_name}'\n  - Table schema mismatch with provided data columns\nRESOLUTION STEPS:\n  - Check database connectivity and credentials\n  - Verify database user has INSERT/SELECT privileges on {table_name}\n  - Compare DataFrame columns with expected table schema\n  - See docs: https://pat2vec.readthedocs.io/en/latest/configuration.html#database-configuration",
+                )
                 raise
 
     def _setup_patient_time_window(
@@ -2088,8 +2092,9 @@ class main:
                 # Select a random treatment's time window for application.
                 patient_ids = list(self.config_obj.patient_dict.keys())
                 if not patient_ids:
+                    msg = "Cannot use 'random' control method with empty patient_dict"
                     _logger.warning(
-                        "Warning: Cannot use 'random' control method with an empty patient_dict. Skipping.",
+                        f"{msg}. \n\nPROBLEM: Random control selection requires treatment patients.\nLIKELY CAUSES:\n  - Treatment cohort is empty or failed to load\n  - Individual_patient_window_df contains no valid treatment rows\nRESOLUTION STEPS:\n  - Verify 'sample_treatment_docs' config parameter\n  - Check that treatment document加载 successfully in extract_treatment_id_list_from_docs()\n  - Ensure patient list contains valid IDs before control generation",
                     )
                     return None
                 random_pat_id = random.choice(patient_ids)
@@ -2097,13 +2102,13 @@ class main:
                 current_pat_start_date, current_pat_end_date = pat_dates
             else:
                 _logger.error(
-                    f"Unknown control method: {self.config_obj.individual_patient_window_controls_method}",
+                    f"Unknown control method: {self.config_obj.individual_patient_window_controls_method}. \n\nPROBLEM: Invalid value for individual_patient_window_controls_method.\nLIKELY CAUSES:\n  - Configuration parameter set to unsupported value\nRESOLUTION STEPS:\n  - Set 'individual_patient_window_controls_method' to 'full' or 'random'\n  - See docs: https://pat2vec.readthedocs.io/en/latest/configuration.html#ipw-control-method",
                 )
                 return None
         else:  # It's a treatment patient
             if len(pat_dates) != 2:
                 _logger.warning(
-                    f"Warning: Invalid dates for patient {current_pat_client_id_code}. Skipping.",
+                    f"Warning: Invalid dates for patient {current_pat_client_id_code}. Skipping. \n\nPROBLEM: Patient time window does not have exactly 2 dates (start and end).\nLIKELY CAUSES:\n  - Date parsing failed during individual_patient_window_df processing\n  - Missing date values in the DataFrame\nRESOLUTION STEPS:\n  - Verify all rows in individual_patient_window_df have valid datetime values\n  - Check that start_date < end_date for each patient",
                 )
                 return None
             current_pat_start_date, current_pat_end_date = pat_dates
@@ -2116,7 +2121,7 @@ class main:
             or not isinstance(current_pat_end_date, datetime)
         ):
             _logger.warning(
-                f"Warning: Dates for patient {current_pat_client_id_code} are invalid. Skipping.",
+                f"Warning: Dates for patient {current_pat_client_id_code} are invalid. Skipping. \n\nPROBLEM: Patient date values could not be validated as datetime objects.\nLIKELY CAUSES:\n  - DataFrame contains non-datetime values in date columns\n  - Timezone-aware datetimes requiring special handling\nRESOLUTION STEPS:\n  - Convert all dates to pandas.Timestamp with timezone set to None\n  - Ensure date columns are of datetime64[ns] dtype before processing",
             )
             return None
 

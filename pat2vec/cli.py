@@ -2,6 +2,7 @@ import json
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import click
@@ -16,16 +17,12 @@ except ImportError:
     try:
         from pat2vec.__init__ import __version__
     except ImportError:
-        if sys.version_info >= (3, 9):
-            from importlib.metadata import version as _version
+        from importlib.metadata import version as _version
 
-            __version__ = _version("pat2vec")
-        else:
-            from pkg_resources import get_distribution
-
-            __version__ = get_distribution("pat2vec").version
+        __version__ = _version("pat2vec")
 
 from pat2vec.util.config_schema import ConfigSchema, validate_config
+from pat2vec.util.config_validator import validate_config_before_run
 from pat2vec.util.error_handling import ConfigValidationError
 
 console = Console()
@@ -160,13 +157,30 @@ def validate(config: str) -> None:
     try:
         config_dict = _load_config(config)
 
-        with Progress(
-            SpinnerColumn(),
-            TextColumn("[progress.description]{task.description}"),
-            console=console,
-        ) as progress:
-            progress.add_task("Validating configuration...", total=None)
-            validated_config = validate_config(config_dict)
+        errors, warnings = validate_config_before_run(config_dict)
+
+        if errors or warnings:
+            if errors:
+                error_msg = "\n".join(f"[red]✗ {e}[/red]" for e in errors)
+                console.print(
+                    Panel(
+                        f"[red]✗ Configuration validation failed:[/red]\n\n{error_msg}\n",
+                        title="Validation Failed",
+                        border_style="red",
+                    ),
+                )
+            if warnings:
+                warning_msg = "\n".join(f"[yellow]⚠ {w}[/yellow]" for w in warnings)
+                console.print(
+                    Panel(
+                        f"[yellow]⚠ Configuration contains warnings:[/yellow]\n\n{warning_msg}\n",
+                        title="Validation Warnings",
+                        border_style="yellow",
+                    ),
+                )
+            sys.exit(1)
+
+        validated_config = validate_config(config_dict)
 
         console.print(
             Panel(
@@ -348,6 +362,30 @@ def dry_run(config: str) -> None:
 
     try:
         config_dict = _load_config(config)
+
+        errors, warnings = validate_config_before_run(config_dict)
+
+        if errors or warnings:
+            if errors:
+                error_msg = "\n".join(f"[red]✗ {e}[/red]" for e in errors)
+                console.print(
+                    Panel(
+                        f"[red]✗ Cannot preview invalid configuration:[/red]\n\n{error_msg}\n",
+                        title="Error",
+                        border_style="red",
+                    ),
+                )
+            if warnings:
+                warning_msg = "\n".join(f"[yellow]⚠ {w}[/yellow]" for w in warnings)
+                console.print(
+                    Panel(
+                        f"[yellow]⚠ Configuration contains warnings:[/yellow]\n\n{warning_msg}\n",
+                        title="Validation Warnings",
+                        border_style="yellow",
+                    ),
+                )
+            sys.exit(1)
+
         validated_config = validate_config(config_dict)
 
         table = Table(title="Workflow Plan")
@@ -488,6 +526,160 @@ def changelog(output: str | None) -> None:
             ),
         )
         sys.exit(2)
+
+
+@cli.command()
+@click.option("--path", "-p", default=".", help="Project directory path")
+def setup(path: str) -> None:
+    """Interactive setup wizard for pat2vec configuration."""
+    project_dir = Path(path).resolve()
+
+    console.print(
+        Panel(
+            "[bold blue]pat2vec Setup Wizard[/bold blue]",
+            title="Configuration",
+            border_style="blue",
+        ),
+    )
+
+    # 1. Deployment mode
+    mode = (
+        console.input(
+            "\n[b]Deployment mode?[/b]\n"
+            "  [1] development  - Use dummy data, no real connections\n"
+            "  [2] staging      - Connect to test databases\n"
+            "  [3] production   - Real clinical data (requires credentials)\n"
+            "[bold green]Enter choice (1-3) [default: 1]:[/bold green] ",
+        )
+        or "1"
+    )
+
+    mode_map = {"1": "mock", "2": "test", "3": "production"}
+    deployment_mode = mode_map.get(mode, "mock")
+
+    # 2. Database backend
+    db_choice = (
+        console.input(
+            "\n[b]Database backend?[/b]\n"
+            "  [1] SQLite      - Simple file-based (development)\n"
+            "  [2] PostgreSQL  - Production-grade server\n"
+            "[bold green]Enter choice (1-2) [default: 1]:[/bold green] ",
+        )
+        or "1"
+    )
+
+    db_type = "sqlite" if db_choice == "1" else "postgresql"
+
+    # 3. Enable NLP features
+    enable_nlp = (
+        console.input(
+            "\n[b]Enable MedCAT NLP features?[/b]\n"
+            "  Requires downloading medical concept annotation model (~2GB)\n"
+            "[bold green]Y/n [default: Y]:[/bold green] ",
+        ).lower()
+        or "y"
+    )
+
+    use_medcat = enable_nlp in ("", "y", "yes")
+
+    # Create configuration
+    config_content = f"""# pat2vec Configuration
+# Generated by setup wizard on {datetime.now().isoformat()}
+
+from datetime import datetime
+
+config = {{
+    "deployment_mode": "{deployment_mode}",
+    "database_backend": "{db_type}",
+    "use_medcat": {str(use_medcat).lower()},
+
+    # Default time window (override in specific workflows)
+    "start_date": datetime(2020, 1, 1),
+    "years": 5,
+    "months": 0,
+
+    # Feature selection
+    "features": {{
+        "demo": True,
+        "bmi": False,
+        "bloods": False,
+        "drugs": False,
+        "diagnostics": False,
+    }},
+}}
+"""
+
+    config_file = project_dir / "pat2vec_config.py"
+    config_file.write_text(config_content)
+
+    console.print(
+        Panel(
+            f"[green]✓ Configuration saved to:[/green]\n{config_file}",
+            title="Success",
+            border_style="green",
+        ),
+    )
+
+    # Provide next steps
+    console.print("\n[b]Next Steps:[/b]")
+    console.print("  1. Edit the configuration file with your specific settings")
+    console.print("  2. For production use, set up credentials.py")
+    console.print("  3. See https://pat2vec.readthedocs.io for examples")
+
+
+@cli.command()
+@click.option("--path", "-p", default=".", help="Project directory path")
+def cli_validate_config(path: str) -> None:
+    """Validate pat2vec configuration without running processing."""
+    project_dir = Path(path).resolve()
+
+    config_file = project_dir / "pat2vec_config.py"
+
+    if not config_file.exists():
+        console.print(
+            Panel(
+                f"[red]✗ Configuration file not found:[/red]\n{config_file}\n\n"
+                "Run 'pat2vec setup' to create a configuration.",
+                title="Error",
+                border_style="red",
+            ),
+        )
+        sys.exit(1)
+
+    try:
+        # Try to validate
+        with console.status(
+            "[bold green]Validating configuration...",
+        ):
+            import importlib.util
+
+            spec = importlib.util.spec_from_file_location("config", config_file)
+            if spec and spec.loader:
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+
+        console.print(
+            Panel(
+                "[green]✓ Configuration is valid![/green]\n"
+                f"  Project: {project_dir.name}\n"
+                "See https://pat2vec.readthedocs.io for usage examples.",
+                title="Success",
+                border_style="green",
+            ),
+        )
+
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[red]✗ Configuration validation failed:[/red]\n{e!s}\n\n"
+                "See error details above and https://pat2vec.readthedocs.io/errors/",
+                title="Validation Error",
+                border_style="red",
+            ),
+        )
+        sys.exit(1)
+
+    return 0
 
 
 if __name__ == "__main__":

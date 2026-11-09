@@ -29,6 +29,8 @@ username: str = (
 # getpass.getpass(prompt='Enter your password for username:{}'.format(username))
 password: str = "dummy_password"
 
+api_key: str | None = None
+
 host_name: str = "localhost"
 
 port: str = "19200"

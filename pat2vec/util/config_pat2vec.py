@@ -12,7 +12,12 @@ from IPython.display import display
 from sqlalchemy import create_engine
 
 from pat2vec.util.calculate_interval import calculate_interval
+from pat2vec.util.config_enums import (
+    DeploymentMode,
+    StorageBackend,
+)
 from pat2vec.util.current_pat_batch_path_methods import PathsClass
+from pat2vec.util.error_handling import ConfigValidationError
 from pat2vec.util.generate_date_list import generate_date_list
 from pat2vec.util.methods_get import (
     add_offset_column,
@@ -83,6 +88,7 @@ class config_class:
         gpu_mem_threshold: int = 4000,
         testing: bool = False,
         dummy_medcat_model: bool = False,
+        mode: str | None = None,
         use_controls: bool = False,
         medcat: bool = False,
         global_start_year: int | str | None = None,
@@ -260,18 +266,55 @@ class config_class:
                 Defaults to `True`.
             testing_elastic: If `True`, testing mode will interact with a real (mocked/test)
                 Elasticsearch instance instead of using dummy data generators.
+            mode: Deployment mode. Can be 'development', 'staging', or 'production'.
+                When provided, this overrides the testing/testing_elastic/dummy_medcat_model
+                flags. Development uses dummy data (testing=True, testing_elastic=False),
+                staging uses test DB (testing=True, testing_elastic=True), production uses
+                real clinical data (testing=False, testing_elastic=False).
             all_patient_list: An optional list of patient IDs to process.
 
         """
         #: Unique identifier for this config instance (for tracking across log entries).
         self.config_id = str(uuid.uuid4())[:8]
 
+        if mode is not None:
+            try:
+                deployment_mode = DeploymentMode(mode)
+            except ValueError:
+                msg = f"Invalid mode value '{mode}'. Must be one of: development, staging, production"
+                raise ConfigValidationError(
+                    msg,
+                    config_field="mode",
+                    context={
+                        "provided_value": mode,
+                        "valid_values": ["development", "staging", "production"],
+                    },
+                    url="https://pat2vec.readthedocs.io/en/latest/configuration.html#deployment-mode-configuration",
+                )
+            if deployment_mode == DeploymentMode.DEVELOPMENT:
+                testing = True
+                testing_elastic = False
+                dummy_medcat_model = True
+            elif deployment_mode == DeploymentMode.STAGING:
+                testing = True
+                testing_elastic = True
+                dummy_medcat_model = True
+            else:
+                testing = False
+                testing_elastic = False
+
         if testing and remote_dump:
-            error_msg = (
-                "Cannot enable both `testing` and `remote_dump`. "
-                "Testing mode uses dummy data generators and does not support remote dumping."
+            msg = "Testing mode and remote_dump cannot be enabled simultaneously."
+            raise ConfigValidationError(
+                msg,
+                config_field="testing and remote_dump",
+                context={
+                    "testing": testing,
+                    "remote_dump": remote_dump,
+                    "reason": "Testing uses dummy data generators which don't support SFTP",
+                },
+                url="https://pat2vec.readthedocs.io/en/latest/configuration.html#test-mode-configuration",
             )
-            raise ValueError(error_msg)
 
         if prefetch_pat_batches and individual_patient_window:
             logger.warning(
@@ -303,9 +346,15 @@ class config_class:
         #: Validate IPW configuration early to prevent TypeErrors
         if individual_patient_window:
             if individual_patient_window_df is None:
-                msg = "individual_patient_window_df must be provided when individual_patient_window is True."
-                raise ValueError(
+                msg = "Individual Patient Window (IPW) mode requires a valid DataFrame with patient windows."
+                raise ConfigValidationError(
                     msg,
+                    config_field="individual_patient_window_df",
+                    context={
+                        "individual_patient_window": True,
+                        "issue": "DataFrame is missing when IPW mode is enabled",
+                    },
+                    url="https://pat2vec.readthedocs.io/en/latest/configuration.html#individual-patient-window-configuration",
                 )
             # Resolve and set the ID column name early to satisfy downstream checks
             if individual_patient_id_column_name is None:
@@ -317,6 +366,19 @@ class config_class:
 
         #: Verbosity level for logging (0-9).
         self.verbosity = verbosity
+
+        #: Validate storage backend parameter against StorageBackend enum
+        if not StorageBackend.has_value(storage_backend):
+            msg = f"Invalid storage_backend value '{storage_backend}'. Must be one of: database, filesystem"
+            raise ConfigValidationError(
+                msg,
+                config_field="storage_backend",
+                context={
+                    "provided_value": storage_backend,
+                    "valid_values": ["database", "filesystem"],
+                },
+                url="https://pat2vec.readthedocs.io/en/latest/configuration.html#storage-backend-configuration",
+            )
 
         #: The backend for storing intermediate data ('database' or 'file').
         self.storage_backend = storage_backend
@@ -346,11 +408,16 @@ class config_class:
         elif anonymize_documents and anonymization_model_path is not None:
             model_path = Path(anonymization_model_path)
             if not model_path.exists():
-                error_msg = (
-                    f"anonymization_model_path does not exist: {model_path}. "
-                    "Please provide a valid path to the MedCAT DeIdModel pack."
+                msg = f"Anonymization model path does not exist: {model_path}"
+                raise ConfigValidationError(
+                    msg,
+                    config_field="anonymization_model_path",
+                    context={
+                        "provided_path": str(model_path),
+                        "working_directory": os.getcwd(),
+                    },
+                    url="https://pat2vec.readthedocs.io/en/latest/configuration.html#anonymization-configuration",
                 )
-                raise FileNotFoundError(error_msg)
 
         #: If `True`, includes the 'text_sample' column in annotation outputs.
         self.include_text_sample_in_annots = include_text_sample_in_annots
@@ -1784,7 +1851,7 @@ class config_class:
 
         Raises:
         ------
-            ValueError: If any user-provided option is not in the valid options list.
+            ConfigValidationError: If any user-provided option is not in the valid options list.
 
         """
         valid_keys = set(valid_options.keys())
@@ -1818,7 +1885,15 @@ class config_class:
             error_lines.append(f"\nValid options are: {', '.join(sorted_valid)}")
 
             msg = "\n".join(error_lines)
-            raise ValueError(msg)
+            raise ConfigValidationError(
+                msg,
+                config_field="main_options",
+                context={
+                    "invalid_keys": sorted_invalid,
+                    "valid_keys": sorted_valid,
+                },
+                url="https://pat2vec.readthedocs.io/en/latest/configuration.html#feature-extraction-options",
+            )
 
     def _levenshtein_distance(self, s1: str, s2: str) -> int:
         """Calculates the Levenshtein distance between two strings.

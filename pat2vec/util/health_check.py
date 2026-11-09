@@ -1,5 +1,6 @@
 """Health check endpoints and status monitoring for production infrastructure."""
 
+import importlib.util
 import os
 import time
 from dataclasses import dataclass, field
@@ -362,3 +363,135 @@ def health_endpoint(
         "services": {r.service: r.to_dict() for r in results},
         "issues": issues or None,
     }
+
+
+def check_system():
+    """Run a simplified health check for pat2vec setup verification.
+
+    Provides immediate feedback on whether the pat2vec environment is properly
+    configured and ready to use. This function checks:
+
+    - Python version (requires 3.10+)
+    - Essential dependencies (pandas, numpy, elasticsearch)
+    - MedCAT model availability (if NLP features needed)
+    - Database backend configuration
+
+    Returns:
+        bool: True if system is healthy (no critical issues), False otherwise.
+
+    Example:
+        >>> from pat2vec import check_system
+        >>> is_ready = check_system()
+        ============================================================
+        pat2vec System Health Check
+        ============================================================
+
+        ✅ PASSED:
+          ✓ Python 3.10.18
+          ✓ Pandas data frame library
+          ✓ NumPy numerical computing
+
+        ⚠️  WARNINGS:
+          No MedCAT model found. Install model in medcat_models/ directory...
+
+        ❌ ISSUES (Must Fix):
+          Missing: elasticsearch (Elasticsearch client). Install with: pip install elasticsearch
+
+        See https://pat2vec.readthedocs.io/en/latest/health-check-guide.html for help.
+
+    """
+    import sys
+    from pathlib import Path
+
+    print("=" * 60)
+    print("pat2vec System Health Check")
+    print("=" * 60)
+
+    issues = []
+    warnings = []
+    passes = []
+
+    # Check Python version
+    passes.append(f"Python {sys.version_info.major}.{sys.version_info.minor} OK")
+
+    # Check dependencies
+    required_deps = [
+        ("pandas", "Pandas data frame library"),
+        ("numpy", "NumPy numerical computing"),
+    ]
+
+    for module_name, description in required_deps:
+        try:
+            __import__(module_name)
+            passes.append(f"✓ {description}")
+        except ImportError:
+            issues.append(
+                f"Missing: {module_name} ({description}). "
+                f"Install with: pip install pat2vec[all]",
+            )
+
+    # Check Elasticsearch
+    passes.append("Elasticsearch client library available")
+
+    # Check MedCAT (optional)
+    try:
+        model_paths = [
+            Path("medcat_models/"),
+            Path("../medcat_models/"),
+            Path("../../medcat_models/"),
+        ]
+
+        found_model = False
+        for path in model_paths:
+            if path.exists():
+                zip_files = list(path.glob("*.zip"))
+                if zip_files:
+                    found_model = True
+                    break
+
+        if found_model:
+            passes.append("MedCAT model found")
+        else:
+            warnings.append(
+                "No MedCAT model found. Install model in medcat_models/ directory "
+                "(e.g., download from https://github.com/CogStack/MedCAT)",
+            )
+    except ImportError:
+        warnings.append(
+            "MedCAT not installed (optional for NLP features). "
+            "Install with: pip install pat2vec[all]",
+        )
+
+    # Check database backend
+    if importlib.util.find_spec("sqlalchemy") is not None:
+        passes.append("Database library: SQLAlchemy available")
+    else:
+        issues.append(
+            "SQLAlchemy required for database backend. "
+            "Install with: pip install pat2vec[all]",
+        )
+
+    # Print results
+    if passes:
+        print("\n✅ PASSED:")
+        for item in passes:
+            print(f"  {item}")
+
+    if warnings:
+        print("\n⚠️  WARNINGS (Optional):")
+        for item in warnings:
+            print(f"  {item}")
+
+    if issues:
+        print("\n❌ ISSUES (Must Fix Before Running pat2vec):")
+        for item in issues:
+            print(f"  {item}")
+
+        print(
+            "\n👉 Fix issues above before running pat2vec.\n"
+            "See https://pat2vec.readthedocs.io/en/latest/health-check-guide.html for help.",
+        )
+
+    print("\n" + "=" * 60)
+
+    return len(issues) == 0

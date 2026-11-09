@@ -38,8 +38,8 @@ class TestBMIGet:
     """Stage-mirroring pytest for test_bmi_get.ipynb."""
 
     @pytest.fixture(autouse=True, scope="class")
-    def _start_elastic(self, elastic_container, tmp_path_factory):
-        cls = type(self)
+    @classmethod
+    def _start_elastic(cls, elastic_container, tmp_path_factory):
         cls.cred_path = elastic_container
         cls.creds_filename = elastic_container
 

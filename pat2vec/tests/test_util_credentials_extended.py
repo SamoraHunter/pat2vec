@@ -4,6 +4,7 @@ import os
 from unittest.mock import patch
 
 from pat2vec.util.credentials import (
+    api_key,
     host_name,
     hosts,
     password,
@@ -194,3 +195,14 @@ class TestCredentialsIntegration:
 
         # Values should still be accessible
         assert hosts is not None
+
+    def test_api_key_can_be_none_or_string(self):
+        """Verify api_key is either None or a string value."""
+        assert isinstance(api_key, (str, type(None)))
+
+    def test_credentials_support_api_key_auth(self):
+        """Verify credentials structure supports API key authentication."""
+        # The credentials module should have an api_key field
+        import pat2vec.util.credentials as cred_module
+
+        assert hasattr(cred_module, "api_key")

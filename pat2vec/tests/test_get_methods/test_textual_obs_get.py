@@ -28,9 +28,9 @@ class TestTextualObsGet:
     """Stage-mirroring pytest for test_textual_obs_get.ipynb."""
 
     @pytest.fixture(autouse=True, scope="class")
-    def _start_elastic(self, elastic_container):
+    @classmethod
+    def _start_elastic(cls, elastic_container):
         """Run all setup that depends on the shared ES container."""
-        cls = type(self)
         cls.cred_path = elastic_container
         cls.creds_filename = elastic_container
 

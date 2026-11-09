@@ -7,9 +7,9 @@ path so tests can explicitly change into it using ``os.chdir(temp_dir)`` if need
 Usage (uniform first fixture for every test class):
 
     @pytest.fixture(autouse=True, scope="class")
-    def _setup_tempdir(self):
+    @classmethod
+    def _setup_tempdir(cls):
         from temp_setup import setup_test_temp_dir, cleanup_test_temp_dir
-        cls = type(self)
         cls.temp_dir, cls.repo_root = setup_test_temp_dir()
 
         # Optionally change to temp directory for relative path handling:

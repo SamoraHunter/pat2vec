@@ -59,15 +59,21 @@ The time series spans up to 25 years retrospectively, aligned to each patient's 
 
 | Your Need | Recommended Notebook |
 |-----------|---------------------|
-| **Learning the pipeline with synthetic data** | `example_usage.ipynb` (developer-focused) |
-| **Running with real clinical data & credentials** | `live_example_usage.ipynb` (production-ready) |
-| **Quick template for custom workflows** | Any `example_usage_*.ipynb` as base |
-| **Testing/debugging specific methods** | `notebooks/test/*.ipynb` |
+| **First time using pat2vec** | `quickstart_minimal.ipynb` (5-minute guide) |
+| **Production pipeline setup** | `live_example_usage.ipynb` (full clinical data) |
+| **Learning the pipeline with synthetic data** | `example_usage.ipynb` (developer reference) |
+| **Debugging specific extraction methods** | `notebooks/test/*.ipynb` (method-specific tests) |
 
-### important Notes
-- **`example_usage.ipynb`**: Internal developer testing only. Generates synthetic data automatically. NOT for live clusters or real credentials.
-- **`live_example_usage.ipynb`**: For actual users. Connects to Elasticsearch with user-provided credentials. Supports production workloads.
-- All notebooks default to `testing=True`. Set `testing=False` to use real data.
+### Important Notes
+- **`quickstart_minimal.ipynb`**: Ideal for first-time users. Provides a complete 5-minute workflow.
+- **`live_example_usage.ipynb`**: For production use with real clinical data and Elasticsearch credentials.
+- **`example_usage.ipynb`**: Internal developer reference using synthetic dummy data only.
+- All notebooks default to `testing=True`. Set `testing=False` when ready for production data.
+
+For more workflows, see:
+- [Semantic Search Examples](notebooks/semantic/)
+- [Cookbook](notebooks/cookbook/) - Longitudinal cohorts, survival analysis, case-control studies
+- [Documentation](https://pat2vec.readthedocs.io/en/latest/examples/)
 
 ## Requirements
 
@@ -80,6 +86,91 @@ The time series spans up to 25 years retrospectively, aligned to each patient's 
 - **Python**: Version 3.10 or higher.
 - **Virtual Environment**: Requires the `python3-venv` package (or equivalent for your OS).
 - For all other Python packages, see `requirements.txt`.
+
+## Quick Start (5 minutes)
+
+### Step 1: Install pat2vec
+
+#### Option A: Full Installation (Recommended)
+```bash
+pip install pat2vec[all]
+```
+
+#### Option B: Minimal Installation
+```bash
+pip install pat2vec
+# Add optional features later:
+pip install "pat2vec[bloods,drugs]"  # Specific feature groups
+```
+
+### Step 2: Verify Your Setup
+
+Run the health check to verify everything is configured:
+
+```python
+from pat2vec import check_system
+check_system()
+```
+
+Expected output should show ✅ for all required items.
+
+### Step 3: Configure Patient Cohort
+
+Create a CSV file with patient IDs (required column: `client_idcode`):
+
+```csv
+client_idcode,dx_date
+patient_001,2020-01-15
+patient_002,2020-02-20
+patient_003,2020-03-25
+```
+
+### Step 4: Extract Features
+
+```python
+from datetime import datetime
+from dateutil.relativedelta import relativedelta
+
+from pat2vec import config_class, main
+
+# Configure extraction
+config = config_class(
+    treatment_doc_filename="cohort.csv",  # Your patient list
+    proj_name="my_analysis",
+
+    # Select data sources
+    demo=True,
+    bmi=True,
+    bloods=True,
+
+    # Time window: 5 years looking back from start_date
+    start_date=datetime(2020, 1, 1),
+    years=5,
+    lookback=True,
+
+    # Use dummy data during setup/testing
+    testing=True,  # Set to False when ready for production data
+)
+
+# Run extraction
+pipeline = main(config_obj=config, cogstack=True)
+
+print(f"Processed {len(pipeline.all_patient_list)} patients")
+```
+
+### Step 5: Retrieve Results
+
+```python
+from pat2vec.util.helper_functions import get_all_features
+import pandas as pd
+
+# Get aggregated features
+df = get_all_features(config)
+
+# Save to CSV
+df.to_csv("my_analysis_results.csv", index=False)
+print(f"Results saved. Shape: {df.shape}")
+```
 
 ## Features
 

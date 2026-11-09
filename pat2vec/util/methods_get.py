@@ -15,9 +15,18 @@ import pandas as pd
 import paramiko
 from colorama import Fore, Style
 from dateutil.parser import parse
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    TextColumn,
+    TimeRemainingColumn,
+)
 from tqdm import tqdm
 
 from pat2vec.util.generate_date_list import generate_date_list
+
+RICH_AVAILABLE = True
 
 logger = logging.getLogger(__name__)
 # Configure basic logging
@@ -224,6 +233,127 @@ class ProgressBarPhase(Enum):
     ANNOTATING_DOCS = ("annotating_docs", "Annotating documents", "magenta")
     SAVE_ANNOTATIONS = ("save_annotations", "Saving annotations", "magenta")
     COMPLETED = ("completed", "Completed", "green")
+
+
+class BatchProgressManager:
+    """Rich-based progress manager for batch patient processing.
+
+    Provides detailed progress feedback during batch operations with:
+    - Current patient being processed
+    - Total patients in batch
+    - Estimated time remaining
+    - Progress percentage
+
+    Example:
+        >>> config = type('Config', (), {'verbosity': 1})()
+        >>> manager = BatchProgressManager(total_patients=100, config_obj=config)
+        >>> with manager:
+        ...     for patient_id in patient_list:
+        ...         manager.update(patient_id, current_index)
+
+    """
+
+    def __init__(
+        self,
+        total_patients: int,
+        config_obj: Any | None = None,
+        description: str = "Processing patients",
+    ):
+        """Initialize batch progress manager.
+
+        Args:
+            total_patients: Total number of patients to process
+            config_obj: Configuration object with verbosity setting
+            description: Progress bar description text
+
+        """
+        self.total_patients = total_patients
+        self.config_obj = config_obj
+        self.description = description
+        self._progress = None
+        self._task_id = None
+
+    def __enter__(self):
+        """Start the progress bar context."""
+        verbosity = getattr(self.config_obj, "verbosity", 3) if self.config_obj else 3
+
+        if RICH_AVAILABLE and verbosity > 0:
+            self._progress = Progress(
+                TextColumn("[progress.description]{task.description}"),
+                BarColumn(),
+                MofNCompleteColumn(),
+                TimeRemainingColumn(),
+                TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+                transient=True,
+            )
+            self._progress.start()
+            self._task_id = self._progress.add_task(
+                self.description,
+                total=self.total_patients,
+            )
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        """Stop the progress bar context."""
+        if self._progress:
+            self._progress.stop()
+
+    def update(self, patient_id: str | None = None, current_index: int | None = None):
+        """Update progress bar with current state.
+
+        Args:
+            patient_id: Current patient ID being processed
+            current_index: Current position (0-indexed)
+
+        """
+        verbosity = getattr(self.config_obj, "verbosity", 3) if self.config_obj else 3
+
+        if not self._progress or verbosity == 0:
+            return
+
+        update_data = {}
+
+        if patient_id and current_index is not None and current_index >= 0:
+            progress_text = (
+                f"Processing patient {current_index + 1}/{self.total_patients}"
+            )
+            update_data["description"] = f"[cyan]{patient_id}[/cyan] [{progress_text}]"
+        elif patient_id:
+            update_data["description"] = f"[cyan]{patient_id}[/cyan]"
+        elif current_index is not None and current_index >= 0:
+            progress_text = (
+                f"Processing patient {current_index + 1}/{self.total_patients}"
+            )
+            update_data["description"] = f"{progress_text}"
+
+        if current_index is not None and current_index >= 0:
+            self._progress.update(
+                self._task_id,
+                completed=current_index,
+                **update_data,
+            )
+
+    def finish(self, patient_id: str | None = None):
+        """Mark final patient as complete.
+
+        Args:
+            patient_id: Final patient ID that completed
+
+        """
+        verbosity = getattr(self.config_obj, "verbosity", 3) if self.config_obj else 3
+
+        if not self._progress or verbosity == 0:
+            return
+
+        update_data = {}
+        if patient_id:
+            update_data["description"] = f"[green]{patient_id}[/green]"
+
+        self._progress.update(
+            self._task_id,
+            completed=self.total_patients,
+            **update_data,
+        )
 
 
 def update_pbar(

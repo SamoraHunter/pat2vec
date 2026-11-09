@@ -1,21 +1,56 @@
-# Welcome to the pat2vec Wiki!
+# Welcome to pat2vec Documentation
 
-This wiki contains comprehensive documentation for `pat2vec`.
+## Getting Started (New Users)
 
-## Overview
+**Start here if you're new to pat2vec:**
 
-`pat2vec` is a Python-based tool designed to transform raw electronic health records (EHR) into structured, time-series feature vectors. This process makes the data suitable for machine learning tasks, particularly binary classification. It can aggregate data at the patient level or construct detailed longitudinal timelines.
+1. 🚀 **[Installation](./Installation.md)**: Quick 5-minute install guide
+2. ⏱️ **[Getting Started](./getting-started/index.md)**: Your first 5 minutes with code samples
+3. 📖 **[First Steps](./getting-started/first-steps.md)**: Learn key concepts
 
-## Example Use Cases
+---
 
-### 1. Patient-Level Aggregation
-Compute summary statistics (e.g., the mean of *n* variables) for each unique patient, resulting in one row per patient. This is ideal for models requiring a single representation per individual.
+## Reference Documentation
 
-### 2. Longitudinal Time Series Construction
-Generate a monthly time series for each patient that includes:
+| Topic | Description |
+|-------|-------------|
+| ⚙️ **[Configuration](./configuration/index.md)** | All configuration options, quick references, and patterns |
+| 🔧 **[Installation](./Installation.md)** | Complete installation instructions with verification |
+| 📊 **[Architecture Overview](./Architecture-Overview.md)** | System design and component architecture |
 
-- Biochemistry results
-- Demographic attributes
-- MedCat-derived clinical text annotations
+---
 
-The time series spans up to 25 years retrospectively, aligned to each patient's diagnosis date, enabling a consistent retrospective view across varying start times.
+## By Use Case
+
+| Need | Recommended Docs |
+|------|------------------|
+| Quick test/dummy data | [Getting Started](./getting-started/index.md) |
+| Production use with real data | [Installation](./Installation.md) + [Configuration](./configuration/index.md) |
+| Understanding concepts | [First Steps](./getting-started/first-steps.md) |
+| Specific cohort patterns | [Common Configs](./configuration/common-configs.md) |
+
+---
+
+## What is pat2vec?
+
+pat2vec transforms raw electronic health records (EHR) into structured feature vectors for machine learning.
+
+**What it does:**
+- Converts patient data to analysis-ready format
+- Supports both single-patient and cohort-level analysis
+- Generates time-series features aligned to clinical events
+
+**Common uses:**
+- Diabetes research cohorts
+- Cardiology case-control studies
+- Population health analytics
+
+---
+
+## Need Help?
+
+- 📘 **Examples**: Check the [README Example Notebooks section](../README.md#example-notebooks)
+- ❓ **FAQ**: See [Frequently-Ask ed Questions](./Frequently-Ask ed-Questions.md)
+- 🛠️ **Troubleshooting**: See [Installation Troubleshooting](./Installation.md#troubleshooting)
+
+---

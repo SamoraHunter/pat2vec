@@ -36,9 +36,9 @@ random.seed(random_seed_value)
 class TestEpicClinicalNotesAppointmentsAnnotationsGet:
     """Stage-mirroring pytest for test_epic_clinical_notes_appointments_annotations_get.ipynb."""
 
+    @classmethod
     @pytest.fixture(autouse=True, scope="class")
-    def _start_elastic(self, elastic_container):
-        cls = type(self)
+    def _start_elastic(cls, elastic_container):
         cls.cred_path = elastic_container
         cls.creds_filename = elastic_container
 
