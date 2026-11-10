@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import re
+import warnings
 
 try:
     from tqdm import tqdm
@@ -147,25 +148,8 @@ def cluster_docs_with_llm_classification(
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
         else:
-            logger.info(
-                f"Model not found locally, loading from HuggingFace: {model_name}",
-            )
-            # Use local_files_only to prevent network access
-            try:
-                embedding_model = SentenceTransformer(model_name, local_files_only=True)
-            except Exception as e:
-                logger.warning(
-                    f"local_files_only failed ({e}), attempting without restriction",
-                )
-                # Use local_files_only first to prevent network access
-                try:
-                    embedding_model = SentenceTransformer(
-                        model_name,
-                        local_files_only=True,
-                    )
-                except Exception as e:
-                    logger.warning(f"local_files_only failed ({e}), falling back")
-                    embedding_model = SentenceTransformer(model_name)
+            msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
+            raise FileNotFoundError(msg)
 
     query_embeddings = embedding_model.encode(
         queries,
@@ -617,15 +601,8 @@ def cluster_docs_batched(
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
         else:
-            logger.info(
-                f"Model not found locally, loading from HuggingFace: {model_name}",
-            )
-            # Use local_files_only first to prevent network access
-            try:
-                embedding_model = SentenceTransformer(model_name, local_files_only=True)
-            except Exception as e:
-                logger.warning(f"local_files_only failed ({e}), falling back")
-                embedding_model = SentenceTransformer(model_name)
+            msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
+            raise FileNotFoundError(msg)
 
     embeddings = embedding_model.encode(
         result_df["body_analysed"].fillna("").tolist(),
@@ -725,15 +702,8 @@ def cluster_docs_approximate(
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
         else:
-            logger.info(
-                f"Model not found locally, loading from HuggingFace: {model_name}",
-            )
-            # Use local_files_only first to prevent network access
-            try:
-                embedding_model = SentenceTransformer(model_name, local_files_only=True)
-            except Exception as e:
-                logger.warning(f"local_files_only failed ({e}), falling back")
-                embedding_model = SentenceTransformer(model_name)
+            msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
+            raise FileNotFoundError(msg)
 
     documents = result_df["body_analysed"].fillna("").tolist()
     doc_embeddings = embedding_model.encode(
@@ -817,15 +787,8 @@ def cluster_docs_streaming(
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
         else:
-            logger.info(
-                f"Model not found locally, loading from HuggingFace: {model_name}",
-            )
-            # Use local_files_only first to prevent network access
-            try:
-                embedding_model = SentenceTransformer(model_name, local_files_only=True)
-            except Exception as e:
-                logger.warning(f"local_files_only failed ({e}), falling back")
-                embedding_model = SentenceTransformer(model_name)
+            msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
+            raise FileNotFoundError(msg)
 
     texts = result_df["body_analysed"].fillna("").tolist()
     embeddings = []
@@ -961,15 +924,8 @@ def cluster_docs_all(
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
         else:
-            logger.info(
-                f"Model not found locally, loading from HuggingFace: {model_name}",
-            )
-            # Use local_files_only first to prevent network access
-            try:
-                embedding_model = SentenceTransformer(model_name, local_files_only=True)
-            except Exception as e:
-                logger.warning(f"local_files_only failed ({e}), falling back")
-                embedding_model = SentenceTransformer(model_name)
+            msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
+            raise FileNotFoundError(msg)
 
     embeddings = embedding_model.encode(
         texts,
@@ -1007,10 +963,15 @@ def cluster_docs_all(
     if run_hdbscan:
         try:
             import hdbscan
-        except ImportError as e:
-            msg = "hdbscan not installed. Install with: pip install hdbscan"
-            raise ImportError(msg) from e
+        except ImportError:
+            warnings.warn(
+                "HDBSCAN not installed. Install with: pip install hdbscan. Skipping HDBSCAN clustering.",
+                UserWarning,
+                stacklevel=2,
+            )
+            run_hdbscan = False
 
+    if run_hdbscan:
         clusterer = hdbscan.HDBSCAN(min_cluster_size=2)
         labels = clusterer.fit_predict(embeddings)
         result_df["hdbscan_cluster"] = labels
@@ -1152,15 +1113,8 @@ def cluster_docs_by_queries(
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
         else:
-            logger.info(
-                f"Model not found locally, loading from HuggingFace: {model_name}",
-            )
-            # Use local_files_only first to prevent network access
-            try:
-                embedding_model = SentenceTransformer(model_name, local_files_only=True)
-            except Exception as e:
-                logger.warning(f"local_files_only failed ({e}), falling back")
-                embedding_model = SentenceTransformer(model_name)
+            msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
+            raise FileNotFoundError(msg)
 
     embeddings = embedding_model.encode(
         texts,
@@ -1191,15 +1145,22 @@ def cluster_docs_by_queries(
             result_df.at[result_df.index[pos], "best_query"] = queries[best_query_idx]
 
     if method in ("hdbscan", "all"):
+        has_hdbscan = False
         try:
             import hdbscan
-        except ImportError as e:
-            msg = "hdbscan not installed. Install with: pip install hdbscan"
-            raise ImportError(msg) from e
 
-        clusterer = hdbscan.HDBSCAN(min_cluster_size=2)
-        labels = clusterer.fit_predict(embeddings)
-        result_df["hdbscan_cluster"] = labels
+            has_hdbscan = True
+        except ImportError:
+            warnings.warn(
+                "HDBSCAN not installed. Install with: pip install hdbscan. Skipping HDBSCAN clustering.",
+                UserWarning,
+                stacklevel=2,
+            )
+
+        if has_hdbscan:
+            clusterer = hdbscan.HDBSCAN(min_cluster_size=2)
+            labels = clusterer.fit_predict(embeddings)
+            result_df["hdbscan_cluster"] = labels
         if method != "all":
             query_matches = cosine_similarity(embeddings, query_embeddings)
             for pos in range(len(query_matches)):
@@ -1580,7 +1541,7 @@ def plot_semantic_query_breakdown(
 
     ax.set_xlabel("Number of Documents")
     ax.set_title(
-        title or "Documents Matched to Query Descriptions (Semantic Similarity)"
+        title or "Documents Matched to Query Descriptions (Semantic Similarity)",
     )
 
     for bar, count in zip(bars, match_counts.values, strict=False):
