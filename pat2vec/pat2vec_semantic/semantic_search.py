@@ -150,13 +150,21 @@ class SemanticSearch:
             self._text_to_idx[text] = idx
 
     def _get_cache_key(self, texts: list[str]) -> str:
-        """Generate cache key based on text fingerprints."""
+        """Generate cache key based on text fingerprints.
+
+        Args:
+            texts: List of document texts to include in cache key
+
+        Returns:
+            SHA256 hash fingerprint for cache lookup
+
+        """
         import hashlib
 
-        combined = "\n".join(texts[:10])
+        combined = "\n".join(texts[: min(10, len(texts))])
         fingerprint = hashlib.sha256(combined.encode()).hexdigest()[:12]
 
-        return f"embeddings_{fingerprint}"
+        return f"embeddings_{fingerprint}_{len(texts)}"
 
     def search(
         self,
@@ -235,9 +243,8 @@ class SemanticSearch:
         results_df["similarity"] = similarities
 
         for idx in doc_indices:
-            if idx in results_df.index:
-                results_df.loc[idx, "similarity"] = -1.0
-
+            if 0 <= idx < len(results_df):
+                results_df.iloc[idx, results_df.columns.get_loc("similarity")] = -1.0
         return results_df.nlargest(top_k, "similarity")
 
     def _cosine_similarity(

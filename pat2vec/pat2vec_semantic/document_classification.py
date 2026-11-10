@@ -293,15 +293,22 @@ class DocumentClassifier:
         )
 
         similarities = np.dot(embeddings, class_embeddings.T)
+
+        min_sim = similarities.min(axis=1, keepdims=True)
+        max_sim = similarities.max(axis=1, keepdims=True)
+        range_sim = max_sim - min_sim
+        range_sim[range_sim == 0] = 1.0
+        normalized_sims = (similarities - min_sim) / range_sim
+
         predictions = np.argmax(similarities, axis=1)
-        confidences = np.max(similarities, axis=1)
+        confidences = np.max(normalized_sims, axis=1)
 
         results_df = documents_df.copy()
         results_df["predicted_class"] = [self.classes_[p] for p in predictions]
         results_df["confidence"] = confidences
 
         for idx, class_name in enumerate(self.classes_):
-            results_df[f"similarity_{class_name}"] = similarities[:, idx]
+            results_df[f"similarity_{class_name}"] = normalized_sims[:, idx]
 
         return results_df
 
@@ -324,15 +331,24 @@ class DocumentClassifier:
             embedding.reshape(1, -1),
             class_embeddings.T,
         ).flatten()
-        best_idx = int(np.argmax(similarity_scores))
+
+        min_score = similarity_scores.min()
+        max_score = similarity_scores.max()
+        score_range = max_score - min_score
+        if score_range == 0:
+            score_range = 1.0
+
+        normalized_scores = (similarity_scores - min_score) / score_range
+
+        best_idx = int(np.argmax(normalized_scores))
         predicted_class = self.classes_[best_idx]
-        confidence = float(similarity_scores[best_idx])
+        confidence = float(normalized_scores[best_idx])
 
         return {
             "predicted_class": predicted_class,
             "confidence": confidence,
             "class_similarities": dict(
-                zip(self.classes_, similarity_scores.tolist(), strict=True),
+                zip(self.classes_, normalized_scores.tolist(), strict=True),
             ),
         }
 
