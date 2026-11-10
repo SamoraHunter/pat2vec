@@ -3,13 +3,16 @@ import os
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import pandas as pd
 import paramiko
 from dateutil.relativedelta import relativedelta
 from IPython.display import display
 from sqlalchemy import create_engine
+
+if TYPE_CHECKING:
+    from sqlalchemy import Engine
 
 from pat2vec.util.calculate_interval import calculate_interval
 from pat2vec.util.config_enums import (
@@ -433,7 +436,7 @@ class config_class:
         # Ensure root_path exists early
         os.makedirs(self.root_path, exist_ok=True)
 
-        self.db_engine = None
+        self.db_engine: Engine | None = None
         if self.storage_backend == "database":
             if not self.db_connection_string:
                 if testing:

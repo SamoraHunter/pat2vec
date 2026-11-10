@@ -218,7 +218,9 @@ def elastic_container(tmp_path_factory):
     container.stop()
 
     if not container.start():
-        pytest.fail("Failed to start Elasticsearch container. Is Docker running?")
+        pytest.fail(
+            "Failed to start Elasticsearch container. Check Docker is running and sufficient resources available.",
+        )
 
     host, username, password = container.get_credentials()
 
