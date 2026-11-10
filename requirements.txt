@@ -19,13 +19,14 @@ peft
 polars
 psycopg2-binary
 python-pptx
+rank-bm25
 rapidfuzz
 scikit-learn
 seaborn
+sentence-transformers
 sqlalchemy
 torch
 transformers
-sentence-transformers
 
 # Optional features ('all' group)
 bokeh
