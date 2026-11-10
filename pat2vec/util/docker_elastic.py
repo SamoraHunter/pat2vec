@@ -323,7 +323,7 @@ class ElasticContainer:
             pass
         return "127.0.0.1"
 
-    def start(self, timeout: int = 180) -> bool:
+    def start(self, timeout: int = 300) -> bool:
         """Starts an Elasticsearch container. Returns True if successful."""
         # First, clean up any containers from previous failed runs
         self.cleanup_orphans()
@@ -378,9 +378,31 @@ class ElasticContainer:
             "-e",
             "discovery.type=single-node",
             "-e",
-            "xpack.security.enabled=true",
+            "xpack.security.enabled=false",
             "-e",
-            "xpack.security.http.ssl.enabled=false",
+            f"ELASTIC_PASSWORD={self.password}",
+            "-e",
+            f"ELASTICSEARCH_PASSWORD={self.password}",  # Compatibility with Bitnami images
+            "-e",
+            "ES_JAVA_OPTS=-Xms512m -Xmx512m",
+            "-e",
+            "cluster.routing.allocation.disk.threshold_enabled=false",  # Prevent disk watermark from blocking shard allocation
+            self.image,
+        ]
+
+        cmd = [
+            "docker",
+            "run",
+            "-d",
+            "--name",
+            self.container_name,
+            "-p",
+            port_mapping,
+            "--add-host=host.docker.internal:host-gateway",
+            "-e",
+            "discovery.type=single-node",
+            "-e",
+            "xpack.security.enabled=false",
             "-e",
             f"ELASTIC_PASSWORD={self.password}",
             "-e",
@@ -490,7 +512,11 @@ class ElasticContainer:
 
             time.sleep(5)
 
-        msg = "Elasticsearch container failed to start within timeout."
+        msg = (
+            f"Elasticsearch container failed to start within {timeout}s timeout. "
+            f"Target ports: {[f'{h}:{p}' for h, p in targets]}. "
+            "Check Docker is running and ES logs with: docker logs --tail 50"
+        )
         raise TimeoutError(msg)
 
     def get_credentials(self) -> tuple[str, str, str]:
