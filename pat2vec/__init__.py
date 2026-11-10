@@ -7,7 +7,9 @@ Internal Modules:
     Submodules for advanced/custom workflows (not guaranteed stable).
 """
 
-__version__ = "0.4.0"
+from __future__ import annotations
+
+__version__: str = "0.4.0"
 
 # ============ CORE ENTRY POINTS (STABLE) ============
 from .main_pat2vec import main

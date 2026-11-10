@@ -12,6 +12,11 @@ from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
 try:
+    from pat2vec.util.generate_changelog import generate_changelog
+except ImportError:
+    generate_changelog = None  # type: ignore
+
+try:
     from pat2vec import __version__
 except ImportError:
     try:
