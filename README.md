@@ -717,6 +717,14 @@ If you use `pat2vec` in your research, please cite it. This helps to credit the 
 }
 ```
 
+
+## Running Benchmarks
+
+For performance testing and validation of document classification methods, see the dedicated [Benchmarking Guide](./docs/source/BENCHMARKING-README.md).
+
+Benchmarks verify that methods achieve minimum accuracy thresholds (≥80% supervised, ≥70% zero-shot) before merging changes.
+
+
 ## Contributing
 
 Contributions are welcome! Please see the contributing guidelines for more information.

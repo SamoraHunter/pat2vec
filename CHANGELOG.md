@@ -26,6 +26,7 @@ This document summarizes all changes made to the pat2vec repository since the la
 - Add comprehensive SQL identifier validation to prevent injection attacks (`3e8454e27`)
 - Implement selective document table anonymization via anonymize_before_save flag (`63bc5d516`)
 - Add database storage support for patient processing state tracking (`ae6f670b2`)
+- Add comprehensive documentation structure with updated guides and tutorials (`cb0d9e1c1`)
 - Expose LLM clustering methods in public API with enhanced documentation (`2d81151f2`)
 
 ### Changed
@@ -44,10 +45,10 @@ This document summarizes all changes made to the pat2vec repository since the la
 - Consolidate filter value handling and logging in main_pat2vec module (`34ddf37de`)
 - Remove duplicate feature_list assignment in CLI module (`df962b5b1`)
 - Improve error handling with detailed debugging information for MedCAT operations (`af3e230b7`, `d264150f0`)
+- Simplify anonymize_before_save configuration across modules (`31b37c09e`)
 
 ### Fixed
 
-- Fix circular import between cli and __init__ modules by restructuring imports (`33e97c8a9`)
 - Address LLM classification index handling issues in clustering module (`aa5324c8a`)
 - Handle missing Elasticsearch connection parameters during testing mode (`d0d6ec89b`)
 - Fix flaky test skipped conditions in document discovery tests (`2fe86a98d`)
@@ -63,7 +64,7 @@ This document summarizes all changes made to the pat2vec repository since the la
 - Add docstrings and helper functions to annotation methods in post_processing module (`d264150f0`)
 - Standardize unit test infrastructure for clustering with comprehensive coverage (`cb494aa19`, `acd81b238`)
 - Add LLM document classification tests and memory-efficient clustering validation (`acd81b238`, `b0ce6b37e`)
-- Update formatting and configuration files to align with project style guide (`b0ce6b37e`)
+- Update formatting and configuration files to align with project style guide (`b0ce6b37e`, `ec7091aa1`)
 - Streamline CLI argument parsing by removing duplicate assignments (`df962b5b1`)
 
 ### Removed
