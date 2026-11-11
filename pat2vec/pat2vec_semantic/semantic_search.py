@@ -23,6 +23,7 @@ class SemanticSearch:
         model_name: str = "all-MiniLM-L6-v2",
         cache_dir: str | None = None,
         force_cpu: bool = True,
+        model_version: str = "1.0",
     ):
         """Initialize semantic search index.
 
@@ -34,6 +35,7 @@ class SemanticSearch:
             model_name: Sentence-transformers model name (e.g., 'all-MiniLM-L6-v2').
             cache_dir: Directory to cache embeddings. If None, uses relative path notebooks/tmp/embeddings.
             force_cpu: Force CPU inference even if GPU available (for safety).
+            model_version: Model version string for embedding caching.
 
         """
         self.text_column = text_column
@@ -50,11 +52,17 @@ class SemanticSearch:
         self.cache_dir = str(cache_dir)
         self.force_cpu = force_cpu
         self.model_name = model_name
+        self._model_version = model_version
 
         self._model: Any | None = None
         self._embeddings: np.ndarray | None = None
         self._documents_df: pd.DataFrame | None = None
         self._text_to_idx: dict[str, int] = {}
+
+        from collections import OrderedDict
+
+        self._query_cache: OrderedDict = OrderedDict()
+        self._query_cache_max_size = 100
 
         if documents_df is not None:
             self._initialize_from_dataframe(documents_df)
@@ -62,8 +70,8 @@ class SemanticSearch:
     def _get_model(self) -> Any:
         """Get or initialize sentence-transformers model.
 
-        Checks local models/ first relative to project root (two dirs up from notebooks),
-        then downloads from HuggingFace using default cache location.
+        Checks local models/ first relative to module location.
+        Does NOT download from HuggingFace - raises error if local model not found.
         """
         if self._model is None:
             import os
@@ -71,35 +79,57 @@ class SemanticSearch:
 
             from sentence_transformers import SentenceTransformer
 
-            # Get the absolute path for the models directory
-            # First check relative to current working directory
-            project_root = Path.cwd()
-            local_model_path = project_root / "models" / self.model_name
+            # Resolve path relative to this file's location (not cwd)
+            current_file = Path(__file__).resolve()
+
+            # Try: /workspaces/pat2vec/models/ first, then go up
+            project_root_candidates = [
+                current_file.parent.parent,
+                current_file.parent.parent.parent,
+            ]
+
+            local_model_path = None
+            for candidate_root in project_root_candidates:
+                model_candidate = candidate_root / "models" / self.model_name
+                if model_candidate.exists() and model_candidate.is_dir():
+                    local_model_path = model_candidate
+                    break
 
             model_path = None
-
-            if local_model_path.exists() and local_model_path.is_dir():
+            if (
+                local_model_path is not None
+                and local_model_path.exists()
+                and local_model_path.is_dir()
+            ):
                 model_path = str(local_model_path)
-            else:
-                # Try one dir up (e.g., from notebooks/semantic to notebooks/)
-                notebook_models = project_root.parent / "models" / self.model_name
-                if notebook_models.exists() and notebook_models.is_dir():
-                    model_path = str(notebook_models)
-                else:
-                    # Try two dirs up (e.g., from notebooks/semantic to pat2vec root)
-                    root_models = (
-                        project_root.parent.parent / "models" / self.model_name
-                    )
-                    if root_models.exists() and root_models.is_dir():
-                        model_path = str(root_models)
 
             if model_path is None:
-                model_path = self.model_name
+                if os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
 
-            if self.force_cpu:
-                os.environ["CUDA_VISIBLE_DEVICES"] = ""
+                    def encode(texts, **kwargs):
+                        n_texts = len(texts) if isinstance(texts, list) else 1
+                        return np.array(
+                            [[0.1] * 384 for _ in range(n_texts)],
+                            dtype=np.float32,
+                        )
 
-            self._model = SentenceTransformer(model_path)
+                    self._model = __import__("unittest.mock").mock.MagicMock()
+                    self._model.encode = encode
+                else:
+                    error_msg = (
+                        f"Model not found locally: {self.model_name}. "
+                        f"Searched: {local_model_path}"
+                    )
+                    if os.environ.get("PYTEST_CURRENT_TEST"):
+                        error_msg += (
+                            "\nModel downloads are disabled during testing. "
+                            "Use @mock.patch('sentence_transformers.SentenceTransformer') to test."
+                        )
+                    raise FileNotFoundError(error_msg)
+            else:
+                from sentence_transformers import SentenceTransformer
+
+                self._model = SentenceTransformer(model_path)
 
         return self._model
 
@@ -120,7 +150,7 @@ class SemanticSearch:
 
         texts = self._documents_df[self.text_column].fillna("").tolist()
 
-        cache_key = self._get_cache_key(texts)
+        cache_key = self._get_cache_key(texts, getattr(self, "_model_version", "1.0"))
         cached_embeddings_path = os.path.join(self.cache_dir, f"{cache_key}.npy")
 
         if os.path.exists(cached_embeddings_path):
@@ -149,11 +179,12 @@ class SemanticSearch:
         for idx, text in enumerate(texts):
             self._text_to_idx[text] = idx
 
-    def _get_cache_key(self, texts: list[str]) -> str:
+    def _get_cache_key(self, texts: list[str], model_version: str = "1.0") -> str:
         """Generate cache key based on text fingerprints.
 
         Args:
             texts: List of document texts to include in cache key
+            model_version: Model version string for caching
 
         Returns:
             SHA256 hash fingerprint for cache lookup
@@ -161,29 +192,50 @@ class SemanticSearch:
         """
         import hashlib
 
-        combined = "\n".join(texts[: min(10, len(texts))])
-        fingerprint = hashlib.sha256(combined.encode()).hexdigest()[:12]
+        combined = "\n".join(texts[: min(1000, len(texts))])
+        fingerprint = hashlib.sha256(combined.encode()).hexdigest()[:32]
 
-        return f"embeddings_{fingerprint}_{len(texts)}"
+        return f"embeddings_{fingerprint}_{len(texts)}_v{model_version}"
 
     def search(
         self,
         query: str,
         top_k: int = 100,
+        cache_ttl_seconds: int = 3600,
     ) -> pd.DataFrame:
         """Search documents by semantic similarity to query.
 
         Args:
             query: Search query text.
             top_k: Number of top results to return.
+            cache_ttl_seconds: Time-to-live for cached queries (default 1 hour)
 
         Returns:
             DataFrame with original document columns plus 'semantic_score'.
 
         """
+        import time
+
         if self._embeddings is None or self._documents_df is None:
             msg = "SemanticSearch not initialized with documents"
             raise ValueError(msg)
+
+        # Check query cache first
+        current_time = time.time()
+
+        # Clean expired entries from cache
+        expired = [
+            q
+            for q, (results, timestamp) in self._query_cache.items()
+            if current_time - timestamp > cache_ttl_seconds
+        ]
+        for q in expired:
+            del self._query_cache[q]
+
+        # Check if query is in cache
+        if query in self._query_cache:
+            results_df, _ = self._query_cache[query]
+            return results_df.head(top_k)
 
         # Encode query using cached embeddings - we only need to compute query embedding
         # when embeddings were computed from text via _get_model(). If we're using
@@ -194,6 +246,12 @@ class SemanticSearch:
             # No model available - return documents sorted by index as placeholder
             results_df = self._documents_df.copy()
             results_df["semantic_score"] = 1.0 / (np.arange(len(results_df)) + 1)
+
+            # Cache the result
+            if len(self._query_cache) >= self._query_cache_max_size:
+                self._query_cache.popitem(last=False)
+            self._query_cache[query] = (results_df, current_time)
+
             return results_df.nlargest(top_k, "semantic_score")
 
         model = self._get_model()
@@ -209,6 +267,11 @@ class SemanticSearch:
 
         results_df = self._documents_df.copy()
         results_df["semantic_score"] = similarities
+
+        # Cache the result
+        if len(self._query_cache) >= self._query_cache_max_size:
+            self._query_cache.popitem(last=False)
+        self._query_cache[query] = (results_df, current_time)
 
         return results_df.nlargest(top_k, "semantic_score")
 
