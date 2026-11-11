@@ -749,6 +749,28 @@ def save_raw_patient_batch(
                         ),
                     )
 
+            # Convert NaN/None/NaT values to SQLite-compatible defaults
+            for col in df.columns:
+                # For datetime columns, convert to string or empty string if NaT
+                if "datetime" in str(df[col].dtype) or "timer" in str(df[col].dtype):
+                    df[col] = df[col].apply(
+                        lambda x: ("" if pd.isna(x) or x is pd.NaT else str(x)),
+                    )
+                # For numeric columns (int/float dtype), replace NaN with 0
+                elif df[col].dtype.name.startswith(("int", "float")):
+                    df[col] = df[col].fillna(0)
+                # For object columns, replace None/NaN with empty string (or keep as NULL if all are None)
+                elif df[col].dtype == "object":
+                    sample_values = df[col].dropna()
+                    has_non_null_values = len(sample_values) > 0
+                    if not has_non_null_values:
+                        # All values are None - keep as NULL for proper NaN handling in SQLite
+                        pass
+                    else:
+                        # For object columns with actual data, replace None/NaN with empty string
+                        df[col] = df[col].apply(
+                            lambda x: "" if pd.isna(x) or x is None else x,
+                        )
             # Create table if it doesn't exist (even with empty DataFrame to ensure schema)
             if not inspector.has_table(target_table, schema=target_schema):
                 # Use an empty DataFrame with expected columns to create the table
@@ -999,6 +1021,28 @@ def save_annotations_to_db(
                         ),
                     )
 
+            # Convert NaN/None/NaT values to SQLite-compatible defaults
+            for col in df.columns:
+                # For datetime columns, convert to string or empty string if NaT
+                if "datetime" in str(df[col].dtype) or "timer" in str(df[col].dtype):
+                    df[col] = df[col].apply(
+                        lambda x: ("" if pd.isna(x) or x is pd.NaT else str(x)),
+                    )
+                # For numeric columns (int/float dtype), replace NaN with 0
+                elif df[col].dtype.name.startswith(("int", "float")):
+                    df[col] = df[col].fillna(0)
+                # For object columns, replace None/NaN with empty string (or keep as NULL if all are None)
+                elif df[col].dtype == "object":
+                    sample_values = df[col].dropna()
+                    has_non_null_values = len(sample_values) > 0
+                    if not has_non_null_values:
+                        # All values are None - keep as NULL for proper NaN handling in SQLite
+                        pass
+                    else:
+                        # For object columns with actual data, replace None/NaN with empty string
+                        df[col] = df[col].apply(
+                            lambda x: "" if pd.isna(x) or x is None else x,
+                        )
             # Create table if it doesn't exist (even with empty DataFrame to ensure schema)
             if not inspector.has_table(target_table, schema=target_schema):
                 # Use an empty DataFrame with expected columns to create the table
