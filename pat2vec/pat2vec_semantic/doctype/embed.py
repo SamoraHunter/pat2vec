@@ -64,6 +64,23 @@ class DenseEmbedder:
         if self._model is not None:
             return self._model
 
+        import os
+
+        if os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
+            logger.info(
+                f"PAT2VEC_SKIP_MODEL_CHECK enabled - using mock model for '{self.model_name}'",
+            )
+            mock_model = __import__("unittest.mock").mock.MagicMock()
+            mock_model.encode = lambda texts, **kwargs: np.array(
+                [
+                    [0.1] * 384
+                    for _ in range(len(texts) if isinstance(texts, list) else 1)
+                ],
+                dtype=np.float32,
+            )
+            self._model = mock_model
+            return self._model
+
         from sentence_transformers import SentenceTransformer
 
         project_root = Path.cwd()
