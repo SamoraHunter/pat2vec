@@ -18,6 +18,18 @@ except ImportError as e:
 from pat2vec.util.get_dummy_data_medcat_annotation import dummy_CAT
 
 
+def _detect_cuda_failure(error_msg: str) -> bool:
+    """Check if error indicates CUDA device issue."""
+    error_lower = str(error_msg).lower()
+    cuda_patterns = [
+        "torch.cuda.device_count",
+        "deserialize object on cuda",
+        "device but torch.cuda",
+        "gpu",
+    ]
+    return any(kw in error_lower for kw in cuda_patterns)
+
+
 def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
     """Loads and returns a MedCAT model instance based on configuration.
 
@@ -163,7 +175,7 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
                     warnings.simplefilter("ignore")
                     return CAT.load_model_pack(model_path)
             except Exception as e:
-                error_msg = (
+                error_msg_full = (
                     f"CRITICAL [Config-{config_obj.config_id}]: Failed to load MedCAT model from '{model_path}'.\n"
                     f"  - Error type: {type(e).__name__}\n"
                     f"  - Error message: {e}\n"
@@ -171,11 +183,30 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
                     f"  - testing: {config_obj.testing}\n"
                     f"  - medcat: {config_obj.medcat}\n"
                     f"  - dummy_medcat_model: {config_obj.dummy_medcat_model}\n"
+                )
+
+                if _detect_cuda_failure(e):
+                    backup_env = os.environ.get("CUDA_VISIBLE_DEVICES", None)
+
+                    logger.warning(
+                        f"[Config-{config_obj.config_id}] Detected GPU-related error during MedCAT model loading. "
+                        "The model package may have been saved with CUDA-specific metadata that cannot be loaded in CPU-only mode.",
+                    )
+
+                    if backup_env is not None:
+                        os.environ["CUDA_VISIBLE_DEVICES"] = backup_env
+                    logger.warning(
+                        f"[Config-{config_obj.config_id}] Continuing without MedCAT. "
+                        "NLP annotation features will not be available. "
+                        "Set dummy_medcat_model=True to use a dummy model for testing.",
+                    )
+                    return None
+                error_msg_full += (
                     "  - This is a hard failure - program cannot continue.\n"
                     "  - Solution: Ensure MedCAT model pack exists and is valid, or use dummy_medcat_model=True for testing."
                 )
-                logger.critical(error_msg)
-                raise RuntimeError(error_msg) from e
+                logger.critical(error_msg_full)
+                raise RuntimeError(error_msg_full) from e
             finally:
                 medcat_logger.setLevel(original_level)
         # Handle the case where none of the conditions matched

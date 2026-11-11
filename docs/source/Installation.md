@@ -19,54 +19,6 @@ That's it! This installs:
 
 ---
 
-## Command-Line Interface (CLI)
-
-pat2vec includes a comprehensive CLI with the following commands:
-
-| Command | Description |
-|---------|-------------|
-| `run` | Execute a feature extraction workflow from a configuration file |
-| `validate` | Validate configuration without executing workflow |
-| `migrate` | Apply pending database migrations |
-| `status` | Display current system status including database schema version |
-| `dry_run` | Preview execution plan without running extraction |
-| `changelog` | Generate changelog from git commits since last tag |
-| `setup` | Interactive setup wizard for pat2vec configuration |
-
-### CLI Usage Examples
-
-```bash
-# Run workflow from JSON/YAML config file
-pat2vec run -c path/to/config.json
-
-# Validate configuration only
-pat2vec validate -c path/to/config.json
-
-# Check system status
-pat2vec status
-
-# Preview execution without running
-pat2vec dry_run -c path/to/config.json
-
-# Interactive setup wizard
-pat2vec setup --path /path/to/project
-```
-
-### CLI Options Reference
-
-#### `run` command options:
-- `-c, --config`: Path to configuration file (JSON/YAML) **[required]**
-- `-o, --output`: Output path for results
-- `-q, --quiet`: Suppress non-critical output
-
-#### `validate` command options:
-- `-c, --config`: Path to configuration file (JSON/YAML) **[required]**
-
-#### `migrate` command options:
-- `-e, --engine-url`: Database engine URL (default: from environment or config)
-
----
-
 ## Detailed Install (Step-by-Step)
 
 ### Prerequisites
@@ -110,30 +62,16 @@ pip install --upgrade pip
 pip install pat2vec[all]
 ```
 
-**What's included in `[all]`:**
-- Core package dependencies
-- **JupyterLab** - Web-based notebook interface
-- **Lifelines** - Survival analysis methods
-- **Bokeh** - Interactive visualization
-- **Dask** - Parallel computing
-- **StatsModels** - Statistical modeling
-- **WordCloud** - Text visualization
-- And more...
+Includes all optional features:
+- Blood tests, drugs, diagnostics
+- MedCAT for clinical text mining
+- Advanced analytics and NLP
 
 #### Minimal Installation
 
 ```bash
 pip install pat2vec
 ```
-
-Add feature groups later:
-
-```bash
-# Add development tools
-pip install "pat2vec[dev]"
-
-# Add doctype classification (sentence-transformers, hdbscan)
-pip install "pat2vec[doctype]"
 ```
 
 ### Step 4: Verify Installation
@@ -147,188 +85,6 @@ check_system()
 ```
 
 Expected output shows all checks passing with ✅.
-
----
----
-
-## Python API: config_class
-
-For programmatic configuration (e.g., in notebooks or custom scripts), use the `config_class` object:
-
-### Basic Usage
-
-```python
-from datetime import datetime
-from pat2vec.util.config_pat2vec import config_class
-from pat2vec.main_pat2vec import main
-
-# Create configuration
-config = config_class(
-    treatment_doc_filename="cohort.csv",
-    proj_name="my_analysis",
-
-    # Time window settings
-    start_date=datetime(2020, 1, 1),
-    years=5,
-    lookback=True,
-
-    # Feature selection
-    main_options={
-        "demo": True,
-        "bmi": True,
-        "bloods": True,
-        "drugs": False,
-    },
-
-    # Execution mode
-    testing=True,  # Use dummy data for testing
-    storage_backend="database",
-)
-
-# Run extraction
-pipeline = main(config_obj=config, cogstack=True)
-```
-
-### config_class Parameters
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `treatment_doc_filename` | str | `"treatment_docs.csv"` | Patient cohort CSV file path |
-| `proj_name` | str | `"new_project"` | Project name for output directories |
-| `start_date` | datetime | `datetime(1995, 1, 1)` | Anchor date for time windows |
-| `years`, `months`, `days` | int | `0`, `0`, `1` | Time window duration components |
-| `lookback` | bool | `True` | If true, look backward from start_date |
-| `main_options` | dict | See notes | Feature flags (demo, bmi, bloods, etc.) |
-| `testing` | bool | `False` | Use dummy data instead of Elasticsearch |
-| `storage_backend` | str | `"database"` | Storage: `'database'` or `'filesystem'` |
-| `db_connection_string` | str | auto-generated | Database connection string |
-| `sample_treatment_docs` | int | `0` | Sample N patients (0 = all) |
-| `batch_mode` | bool | `True` | Enable batch processing mode |
-| `prefetch_pat_batches` | bool | `False` | Pre-fetch all data into memory |
-| `check_patient_existence` | bool | `True` | Verify patients exist in data sources |
-
-### Advanced Configuration Options
-
-```python
-config = config_class(
-    # Individual Patient Windows (IPW) for variable start dates
-    individual_patient_window=True,
-    individual_patient_window_df=pd.DataFrame({
-        "client_idcode": ["p1", "p2"],
-        "start_date": [datetime(2020, 1, 1), datetime(2021, 6, 1)]
-    }),
-
-    # Time window interval for feature vectors
-    time_window_interval_delta=relativedelta(years=1),
-
-    # MedCAT NLP configuration
-    medcat=True,
-    override_medcat_model_path="/path/to/medcat/model.zip",
-
-    # Document anonymization
-    anonymize_documents=True,
-    anonymization_model_path="/path/to/deid/model.zip",
-
-    # Data filtering
-    sample_treatment_docs=100,  # Limit to first 100 patients
-
-    # Database settings
-    storage_backend="database",
-    db_connection_string="postgresql://user:pass@localhost/dbname",
-)
-```
-
-For a complete list of parameters, see `pat2vec/util/config_pat2vec.py`.
-
-### Feature Extraction Options (main_options)
-
-Enable features by setting them to `True` in the `main_options` dictionary:
-
-```python
-main_options={
-    "demo": True,                              # Demographics
-    "bmi": True,                               # Body Mass Index measurements
-    "bloods": True,                            # Lab blood test results
-    "drugs": True,                             # Medication prescriptions
-    "diagnostics": True,                       # Diagnostic codes/orders
-    "appointments": True,                      # Clinic appointments
-    "height": True,                            # Height measurements
-    "weight": True,                            # Weight measurements
-    "smoking": True,                           # Smoking status
-    "vte_status": True,                        # VTE (blood clot) status
-    "epic_clinical_notes": True,               # Epic clinical notes
-    "epic_imaging_reports": True,              # Imaging reports
-    "epic_orders": True,                       # Orders/orders history
-    "annotations": True,                       # MedCAT annotations
-}
-```
-
----
-
-## Configuration File Support
-
-pat2vec supports both JSON and YAML configuration files for the CLI `run` command.
-
-### Example JSON Configuration
-
-```json
-{
-  "proj_name": "my_analysis",
-  "treatment_doc_filename": "cohort.csv",
-  "start_date": {"year": 2020, "month": 1, "day": 1},
-  "years": 5,
-  "months": 0,
-  "days": 1,
-  "lookback": true,
-  "main_options": {
-    "demo": true,
-    "bmi": true,
-    "bloods": true,
-    "drugs": false,
-    "diagnostics": true
-  },
-  "testing": true,
-  "storage_backend": "database"
-}
-```
-
-### Example YAML Configuration
-
-```yaml
-proj_name: my_analysis
-treatment_doc_filename: cohort.csv
-start_date:
-  year: 2020
-  month: 1
-  day: 1
-years: 5
-months: 0
-days: 1
-lookback: true
-main_options:
-  demo: true
-  bmi: true
-  bloods: true
-  drugs: false
-  diagnostics: true
-testing: true
-storage_backend: database
-```
-
-### Configuration Parameters
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `proj_name` | str | Project name for output directories |
-| `treatment_doc_filename` | str | Path to patient cohort CSV file |
-| `start_date` | datetime | Anchor date for time windows |
-| `years`, `months`, `days` | int | Time window duration components |
-| `lookback` | bool | If true, time window looks backward from start_date |
-| `main_options` | dict | Feature extraction flags (demo, bmi, bloods, etc.) |
-| `testing` | bool | Use dummy data instead of real Elasticsearch |
-| `storage_backend` | str | Storage backend: 'database' or 'filesystem' |
-| `db_connection_string` | str | Optional database connection string |
-| `sample_treatment_docs` | int | Sample N patients from cohort (0 for all) |
 
 ---
 

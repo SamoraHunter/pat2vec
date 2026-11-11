@@ -99,8 +99,7 @@ pip install pat2vec[all]
 #### Option B: Minimal Installation
 ```bash
 pip install pat2vec
-# Add optional features later:
-pip install "pat2vec[bloods,drugs]"  # Specific feature groups
+
 ```
 
 ### Step 2: Verify Your Setup
@@ -716,14 +715,6 @@ If you use `pat2vec` in your research, please cite it. This helps to credit the 
   howpublished = {\url{https://github.com/SamoraHunter/pat2vec}}
 }
 ```
-
-
-## Running Benchmarks
-
-For performance testing and validation of document classification methods, see the dedicated [Benchmarking Guide](./docs/source/BENCHMARKING-README.md).
-
-Benchmarks verify that methods achieve minimum accuracy thresholds (≥80% supervised, ≥70% zero-shot) before merging changes.
-
 
 ## Contributing
 

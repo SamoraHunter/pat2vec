@@ -225,7 +225,7 @@ jobs:
             exit 0
           fi
           # Run unit tests first
-          pytest pat2vec/tests
+          pytest pat2vec/tests --ignore=notebooks/test/
           # Then run notebook tests
           pytest --nbmake --nbmake-timeout=1200 --exitfirst notebooks/test_notebook.py
 
