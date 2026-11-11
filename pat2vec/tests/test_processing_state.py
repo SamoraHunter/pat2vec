@@ -806,3 +806,60 @@ class TestInitializeExistingPatientStateBatch:
         assert summary["total_patients"] == 1076
         assert summary["total_features"] == expected_records
         assert summary["by_status"]["completed"] == expected_records
+
+    def test_initialize_batch_duplicate_safety(self, engine):
+        """Test that duplicate initialization doesn't fail or create duplicates.
+
+        This regression test covers the bug where re-initializing existing patients
+        with completed state would cause a UNIQUE constraint violation.
+        """
+        create_state_tables(engine)
+
+        patient_ids = ["PAT001", "PAT002"]
+        feature_types = ["bloods", "drugs"]
+
+        # First initialization - should work
+        initialize_existing_patient_state_batch(
+            engine,
+            patient_ids=patient_ids,
+            feature_types=feature_types,
+        )
+
+        summary1 = get_processing_summary(engine)
+        assert summary1["total_patients"] == 2
+        assert summary1["total_features"] == 4
+
+        # Second initialization with same patients - should not fail (idempotent)
+        initialize_existing_patient_state_batch(
+            engine,
+            patient_ids=patient_ids,
+            feature_types=feature_types,
+        )
+
+        # Record count should remain the same (no duplicates created)
+        summary2 = get_processing_summary(engine)
+        assert summary2["total_patients"] == 2
+        assert summary2["total_features"] == 4
+
+    def test_initialize_batch_mixed_existing_new(self, engine):
+        """Test batch initialization with mix of existing and new patients."""
+        create_state_tables(engine)
+
+        # Pre-seed with one patient's state
+        set_processing_state(engine, "EXISTING_PAT", "bloods", "completed")
+        set_processing_state(engine, "EXISTING_PAT", "drugs", "completed")
+
+        # Initialize batch including the existing patient and a new one
+        initialize_existing_patient_state_batch(
+            engine,
+            patient_ids=["EXISTING_PAT", "NEW_PAT"],
+            feature_types=["bloods", "drugs"],
+        )
+
+        summary = get_processing_summary(engine)
+        assert summary["total_patients"] == 2
+        assert summary["total_features"] == 4
+
+        # Existing patient should still have completed status (not overwritten)
+        existing_bloods = get_processing_state(engine, "EXISTING_PAT", "bloods")
+        assert existing_bloods == "completed"
