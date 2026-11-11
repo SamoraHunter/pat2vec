@@ -69,12 +69,17 @@ def ensure_safe_db_access(db_path: str) -> str:
     return db_path
 
 
-def get_config_for_db(db_path: str, proj_name: str = "project"):
+def get_config_for_db(
+    db_path: str,
+    proj_name: str = "project",
+    root_path: str | None = None,
+):
     """Create minimal config object for database backend using just a db path.
 
     Args:
         db_path: Path to SQLite database file
         proj_name: Project name (used for output directory paths)
+        root_path: Project root directory. If None, uses default project structure
 
     Returns:
         Config object with db_engine and root_path attributes set
@@ -92,5 +97,7 @@ def get_config_for_db(db_path: str, proj_name: str = "project"):
         "storage_backend": "database",
         "db_connection_string": f"sqlite:///{db_path}",
     }
+    if root_path is not None:
+        config_dict["root_path"] = root_path
 
     return config_class(**config_dict)

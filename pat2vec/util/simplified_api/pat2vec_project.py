@@ -90,6 +90,106 @@ class Pat2VecProject:
 
         return get_all_features_simple(self.db_path, self.proj_name)
 
+    def get_patient_list(self) -> list[str]:
+        """Get a list of unique patient IDs from the database.
+
+        This method efficiently retrieves patient IDs without loading large tables
+        like epr_documents (which can have millions of rows). It checks multiple
+        tables in order of preference, prioritizing smaller tables first:
+        1. features_features (smallest)
+        2. raw_demographics
+        3. raw_bloods
+        4. raw_drugs
+        5. raw_epr_docs (last resort, largest)
+
+        Returns:
+            List of unique patient IDs (client_idcode values)
+
+        Raises:
+            RuntimeError: If no patient data found in any accessible table
+
+        Examples:
+            >>> p2v = Pat2VecProject.load_project("project/outputs/db.sqlite")
+            >>> patient_ids = p2v.get_patient_list()
+            >>> print(f"Found {len(patient_ids)} patients")
+
+        """
+        import logging
+        from pathlib import Path
+
+        import pandas as pd
+        from sqlalchemy import text
+
+        from pat2vec.util.simplified_api.database import get_config_for_db
+
+        logger = logging.getLogger(__name__)
+
+        parts = Path(self.db_path).parts
+        try:
+            idx = parts.index("outputs")
+            proj_root = str(Path(*parts[:idx]))
+        except ValueError:
+            proj_root = None
+
+        config_obj = get_config_for_db(
+            self.db_path,
+            self.proj_name,
+            root_path=proj_root,
+        )
+
+        with config_obj.db_engine.connect() as connection:
+            id_column = (
+                getattr(config_obj, "patient_id_column_name", "client_idcode")
+                or "client_idcode"
+            )
+
+            tables = self.list_tables()
+
+            for table_pattern, description in [
+                ("features_features", "Features"),
+                ("raw_demographics", "Demographics"),
+                ("raw_bloods", "Bloods"),
+                ("raw_drugs", "Drugs"),
+                ("raw_epr_docs", "EPR Documents"),
+            ]:
+                table_matches = [
+                    t
+                    for t in tables
+                    if t == table_pattern
+                    or t.startswith(
+                        ("raw_data_" + table_pattern, "annotations_" + table_pattern),
+                    )
+                ]
+
+                if not table_matches:
+                    continue
+
+                logger.info(f"Checking {description} table for patient list")
+
+                table_name = table_matches[0]
+                sql = text(
+                    f'SELECT DISTINCT "{id_column}" FROM "{table_name}" WHERE "{id_column}" IS NOT NULL',
+                )
+
+                try:
+                    result = pd.read_sql(sql, connection)
+                    patient_list = result[id_column].dropna().tolist()
+
+                    if patient_list:
+                        logger.info(
+                            f"Got {len(patient_list)} patients from {description} table",
+                        )
+                        return patient_list
+                except Exception:
+                    continue
+
+            error_msg = (
+                f"No patient data found in database. "
+                f"Checked tables: {tables}. "
+                f"Ensure the database contains patient records."
+            )
+            raise RuntimeError(error_msg)
+
     def get_epr_docs(self) -> "pd.DataFrame":
         """Load epr_documents table into a DataFrame.
 
@@ -704,7 +804,9 @@ class Pat2VecProject:
         Args:
             overwrite: If True, rebuild even if output file exists
             chunk_size: Number of patients per chunk
-            deduplicate: If True, removes duplicate rows based on body_analysed column with detailed logging
+            deduplicate:
+                If True, removes duplicate rows based on body_analysed column
+                with detailed logging
 
         Returns:
             Path to output CSV file containing merged documents
@@ -729,7 +831,9 @@ class Pat2VecProject:
 
         Args:
             overwrite: If True, rebuild even if output file exists
-            deduplicate: If True, removes duplicate rows based on identifier columns with detailed logging
+            deduplicate:
+                If True, removes duplicate rows based on identifier columns
+                with detailed logging
 
         Returns:
             Path to output CSV file containing merged annotations
@@ -770,3 +874,28 @@ class Pat2VecProject:
         )
 
         return extract_all_features_simple(self.db_path, self.proj_name)
+
+    def get_config(self):
+        """Get configuration object for the project.
+
+        Returns:
+            Config object with db_engine and root_path attributes set
+            for use with post-processing methods
+
+        """
+        from pathlib import Path
+
+        from pat2vec.util.simplified_api import database
+
+        parts = Path(self.db_path).parts
+        try:
+            idx = parts.index("outputs")
+            proj_root = str(Path(*parts[:idx]))
+        except ValueError:
+            proj_root = None
+
+        return database.get_config_for_db(
+            self.db_path,
+            self.proj_name,
+            root_path=proj_root,
+        )
