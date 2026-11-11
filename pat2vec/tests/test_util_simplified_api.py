@@ -239,6 +239,69 @@ class TestSimplifiedAPI(unittest.TestCase):
         assert isinstance(result, int)
         assert result == 1
 
+    def test_pat2vec_project_get_patient_list(self):
+        """Test Pat2VecProject.get_patient_list retrieves patient IDs."""
+        from pat2vec.util.simplified_api import Pat2VecProject
+
+        project_dir = os.path.join(self.test_dir, "test_project", "outputs")
+        os.makedirs(project_dir)
+        db_path = os.path.join(project_dir, "db.sqlite")
+
+        engine = create_engine(f"sqlite:///{db_path}")
+        df = pd.DataFrame({"client_idcode": ["P1", "P2", "P3"]})
+        df.to_sql("features_features", engine, index=False)
+        engine.dispose()
+
+        p2v = Pat2VecProject(proj_name="test_project", db_path=db_path)
+
+        patient_list = p2v.get_patient_list()
+        assert isinstance(patient_list, list)
+        assert len(patient_list) == 3
+        assert "P1" in patient_list
+        assert "P2" in patient_list
+        assert "P3" in patient_list
+
+    def test_pat2vec_project_get_patient_list_from_demographics(self):
+        """Test Pat2VecProject.get_patient_list falls back to raw_demographics."""
+        from pat2vec.util.simplified_api import Pat2VecProject
+
+        project_dir = os.path.join(self.test_dir, "test_project", "outputs")
+        os.makedirs(project_dir)
+        db_path = os.path.join(project_dir, "db.sqlite")
+
+        engine = create_engine(f"sqlite:///{db_path}")
+        # Only demographics table (not features)
+        df = pd.DataFrame({"client_idcode": ["P4", "P5"]})
+        df.to_sql("raw_data_raw_demographics", engine, index=False)
+        engine.dispose()
+
+        p2v = Pat2VecProject(proj_name="test_project", db_path=db_path)
+
+        patient_list = p2v.get_patient_list()
+        assert isinstance(patient_list, list)
+        assert len(patient_list) == 2
+        assert "P4" in patient_list
+        assert "P5" in patient_list
+
+    def test_pat2vec_project_get_patient_list_no_data(self):
+        """Test Pat2VecProject.get_patient_list raises RuntimeError for empty db."""
+        from pat2vec.util.simplified_api import Pat2VecProject
+
+        project_dir = os.path.join(self.test_dir, "test_project", "outputs")
+        os.makedirs(project_dir)
+        db_path = os.path.join(project_dir, "db.sqlite")
+
+        engine = create_engine(f"sqlite:///{db_path}")
+        # Empty database with no patient data
+        df = pd.DataFrame({"other_col": ["value"]})
+        df.to_sql("some_table", engine, index=False)
+        engine.dispose()
+
+        p2v = Pat2VecProject(proj_name="test_project", db_path=db_path)
+
+        with pytest.raises(RuntimeError):
+            _ = p2v.get_patient_list()
+
 
 if __name__ == "__main__":
     unittest.main()
