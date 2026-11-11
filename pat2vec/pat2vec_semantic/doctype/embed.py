@@ -71,13 +71,14 @@ class DenseEmbedder:
                 f"PAT2VEC_SKIP_MODEL_CHECK enabled - using mock model for '{self.model_name}'",
             )
             mock_model = __import__("unittest.mock").mock.MagicMock()
-            mock_model.encode = lambda texts, **kwargs: np.array(
-                [
-                    [0.1] * 384
-                    for _ in range(len(texts) if isinstance(texts, list) else 1)
-                ],
-                dtype=np.float32,
-            )
+
+            def mock_encode(texts, **kwargs):
+                n_texts = len(texts) if isinstance(texts, list) else 1
+                if n_texts == 0:
+                    return np.empty((0, 384), dtype=np.float32)
+                return np.array([[0.1] * 384 for _ in range(n_texts)], dtype=np.float32)
+
+            mock_model.encode = mock_encode
             self._model = mock_model
             return self._model
 
@@ -219,6 +220,9 @@ class DenseEmbedder:
             embeddings.extend(batch_embs)
 
         logger.debug(f"Encoding complete: {len(embeddings)} embeddings")
+
+        if len(embeddings) == 0:
+            return np.empty((0, 384), dtype=np.float32)
 
         return np.array(embeddings).astype(np.float32)
 
