@@ -147,9 +147,12 @@ def cluster_docs_with_llm_classification(
         if local_model_path.exists() and local_model_path.is_dir():
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
-        else:
+        elif not os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
             msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
             raise FileNotFoundError(msg)
+        else:
+            # When tests skip model check, use model_name directly (will be mocked)
+            embedding_model = SentenceTransformer(model_name)
 
     query_embeddings = embedding_model.encode(
         queries,
@@ -600,9 +603,12 @@ def cluster_docs_batched(
         if local_model_path.exists() and local_model_path.is_dir():
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
-        else:
+        elif not os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
             msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
             raise FileNotFoundError(msg)
+        else:
+            # When tests skip model check, use model_name directly (will be mocked)
+            embedding_model = SentenceTransformer(model_name)
 
     embeddings = embedding_model.encode(
         result_df["body_analysed"].fillna("").tolist(),
@@ -701,9 +707,12 @@ def cluster_docs_approximate(
         if local_model_path.exists() and local_model_path.is_dir():
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
-        else:
+        elif not os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
             msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
             raise FileNotFoundError(msg)
+        else:
+            # When tests skip model check, use model_name directly (will be mocked)
+            embedding_model = SentenceTransformer(model_name)
 
     documents = result_df["body_analysed"].fillna("").tolist()
     doc_embeddings = embedding_model.encode(
@@ -786,9 +795,12 @@ def cluster_docs_streaming(
         if local_model_path.exists() and local_model_path.is_dir():
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
-        else:
+        elif not os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
             msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
             raise FileNotFoundError(msg)
+        else:
+            # When tests skip model check, use model_name directly (will be mocked)
+            embedding_model = SentenceTransformer(model_name)
 
     texts = result_df["body_analysed"].fillna("").tolist()
     embeddings = []
@@ -923,9 +935,12 @@ def cluster_docs_all(
         if local_model_path.exists() and local_model_path.is_dir():
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
-        else:
+        elif not os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
             msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
             raise FileNotFoundError(msg)
+        else:
+            # When tests skip model check, use model_name directly (will be mocked)
+            embedding_model = SentenceTransformer(model_name)
 
     embeddings = embedding_model.encode(
         texts,
@@ -1112,9 +1127,12 @@ def cluster_docs_by_queries(
         if local_model_path.exists() and local_model_path.is_dir():
             logger.info(f"Loading model from local path: {local_model_path}")
             embedding_model = SentenceTransformer(str(local_model_path))
-        else:
+        elif not os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
             msg = f"Model not found locally: {model_name}. Use model_path or install the model to models/{model_name}"
             raise FileNotFoundError(msg)
+        else:
+            # When tests skip model check, use model_name directly (will be mocked)
+            embedding_model = SentenceTransformer(model_name)
 
     embeddings = embedding_model.encode(
         texts,

@@ -35,7 +35,37 @@ class ChunkRetriever:
         self.overlap = overlap
 
         os.environ["CUDA_VISIBLE_DEVICES"] = ""
-        self.model = SentenceTransformer(model_name)
+
+        # Check local models first, don't download from HuggingFace
+        project_root = Path.cwd()
+        local_model_path = project_root / "models" / model_name
+
+        if not (local_model_path.exists() and local_model_path.is_dir()):
+            # Try one dir up
+            parent_models = project_root.parent / "models" / model_name
+            if not (parent_models.exists() and parent_models.is_dir()):
+                # Try two dirs up
+                root_models = project_root.parent.parent / "models" / model_name
+                if not (root_models.exists() and root_models.is_dir()):
+                    error_msg = (
+                        f"Model not found locally: {model_name}. "
+                        f"Searched: models/{model_name}, "
+                        f"{project_root.parent}/models/{model_name}, "
+                        f"{project_root.parent.parent}/models/{model_name}"
+                    )
+                    if os.environ.get("PYTEST_CURRENT_TEST"):
+                        error_msg += (
+                            "\nModel downloads are disabled during testing. "
+                            "Use @mock.patch('sentence_transformers.SentenceTransformer') to test."
+                        )
+                    raise FileNotFoundError(error_msg)
+                model_path = str(root_models)
+            else:
+                model_path = str(parent_models)
+        else:
+            model_path = str(local_model_path)
+
+        self.model = SentenceTransformer(model_path)
 
     def split_into_chunks(
         self,
