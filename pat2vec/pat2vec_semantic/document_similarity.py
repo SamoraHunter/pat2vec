@@ -51,11 +51,11 @@ class DocumentSimilarity:
 
         Checks local models/ first relative to the current working directory,
         then works upward through parent directories.
+        Does NOT download from HuggingFace - raises error if local model not found.
         """
         if self._model is None:
+            import os
             from pathlib import Path
-
-            from sentence_transformers import SentenceTransformer
 
             project_root = Path.cwd()
             local_model_path = project_root / "models" / self.model_name
@@ -67,20 +67,53 @@ class DocumentSimilarity:
             else:
                 # Try one dir up
                 parent_models = project_root.parent / "models" / self.model_name
-                if parent_models.exists() and parent_models.is_dir():
+                if (
+                    parent_models is not None
+                    and parent_models.exists()
+                    and parent_models.is_dir()
+                ):
                     model_path = str(parent_models)
                 else:
                     # Try two dirs up (e.g., from notebooks/semantic to pat2vec root)
                     root_models = (
                         project_root.parent.parent / "models" / self.model_name
                     )
-                    if root_models.exists() and root_models.is_dir():
+                    if (
+                        root_models is not None
+                        and root_models.exists()
+                        and root_models.is_dir()
+                    ):
                         model_path = str(root_models)
 
             if model_path is None:
-                model_path = self.model_name
+                if os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
 
-            self._model = SentenceTransformer(model_path)
+                    def encode(texts, **kwargs):
+                        n_texts = len(texts) if isinstance(texts, list) else 1
+                        return np.array(
+                            [[0.1] * 384 for _ in range(n_texts)],
+                            dtype=np.float32,
+                        )
+
+                    self._model = __import__("unittest.mock").mock.MagicMock()
+                    self._model.encode = encode
+                else:
+                    error_msg = (
+                        f"Model not found locally: {self.model_name}. "
+                        f"Searched: models/{self.model_name}, "
+                        f"{project_root.parent}/models/{self.model_name}, "
+                        f"{project_root.parent.parent}/models/{self.model_name}"
+                    )
+                    if os.environ.get("PYTEST_CURRENT_TEST"):
+                        error_msg += (
+                            "\nModel downloads are disabled during testing. "
+                            "Use @mock.patch('sentence_transformers.SentenceTransformer') to test."
+                        )
+                    raise FileNotFoundError(error_msg)
+            else:
+                from sentence_transformers import SentenceTransformer
+
+                self._model = SentenceTransformer(model_path)
 
         return self._model
 

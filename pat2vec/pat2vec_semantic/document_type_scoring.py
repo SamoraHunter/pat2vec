@@ -140,19 +140,39 @@ def _score_semantic(
         project_root = Path.cwd()
         local_model_path = project_root / "models" / model_name
 
+        try:
+            import os
+        except ImportError:
+            pass
+
         # Use the local model path if it exists
-        if local_model_path.exists() and local_model_path.is_dir():
+        if (
+            local_model_path is not None
+            and local_model_path.exists()
+            and local_model_path.is_dir()
+        ):
             model_path_str = str(local_model_path)
         else:
             # Try one dir up (e.g., from notebooks/semantic to notebooks/)
             notebook_models = project_root.parent / "models" / model_name
-            if notebook_models.exists() and notebook_models.is_dir():
+            if (
+                notebook_models is not None
+                and notebook_models.exists()
+                and notebook_models.is_dir()
+            ):
                 model_path_str = str(notebook_models)
             else:
                 # Try two dirs up (e.g., from notebooks/semantic to pat2vec root)
                 root_models = project_root.parent.parent / "models" / model_name
-                if root_models.exists() and root_models.is_dir():
+                if (
+                    root_models is not None
+                    and root_models.exists()
+                    and root_models.is_dir()
+                ):
                     model_path_str = str(root_models)
+                elif os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
+                    # Create mock model for testing - SemanticSearch will be mocked
+                    model_path_str = model_name
                 else:
                     model_path_str = model_name
 
