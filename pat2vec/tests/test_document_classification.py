@@ -1,6 +1,7 @@
 """Unit tests for document classification module."""
 
 import unittest
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -301,9 +302,47 @@ class TestDocumentClassifierEdgeCases(unittest.TestCase):
 class TestClassifyDocumentsFunction(unittest.TestCase):
     """Test the convenience classify_documents function."""
 
-    def test_supervised_convenience_function(self):
+    def setUp(self):
+        """Set up with mocked model for embeddings."""
+        from pat2vec.pat2vec_semantic.document_classification import DocumentClassifier
+
+        self.classifier = DocumentClassifier(model_name="mock-model")
+
+        class MockModel:
+            def encode(self, texts, **kwargs):
+                results = []
+                for text in texts:
+                    if "diagnosis" in text.lower():
+                        results.append(np.array([1.0, 0.0, 0.0], dtype=np.float32))
+                    elif "treatment" in text.lower():
+                        results.append(np.array([0.0, 1.0, 0.0], dtype=np.float32))
+                    else:
+                        results.append(np.array([0.0, 0.0, 1.0], dtype=np.float32))
+                return np.vstack(results).astype(np.float32)
+
+        self.classifier._model = MockModel()
+
+    @mock.patch("sentence_transformers.SentenceTransformer")
+    def test_supervised_convenience_function(self, mock_st):
         """Test supervised classification via convenience function."""
         from pat2vec.pat2vec_semantic.document_classification import classify_documents
+
+        # Setup mock to return fake embeddings
+        mock_model_instance = mock.MagicMock()
+        mock_st.return_value = mock_model_instance
+
+        def mock_encode(texts, **kwargs):
+            results = []
+            for text in texts:
+                if "diagnosis" in str(text).lower():
+                    results.append(np.array([1.0, 0.0, 0.0], dtype=np.float32))
+                elif "treatment" in str(text).lower():
+                    results.append(np.array([0.0, 1.0, 0.0], dtype=np.float32))
+                else:
+                    results.append(np.array([0.0, 0.0, 1.0], dtype=np.float32))
+            return np.vstack(results).astype(np.float32)
+
+        mock_model_instance.encode = mock_encode
 
         df = pd.DataFrame(
             {
@@ -316,9 +355,25 @@ class TestClassifyDocumentsFunction(unittest.TestCase):
 
         assert "predicted_class" in result.columns
 
-    def test_zero_shot_convenience_function(self):
+    @mock.patch("sentence_transformers.SentenceTransformer")
+    def test_zero_shot_convenience_function(self, mock_st):
         """Test zero-shot classification via convenience function."""
         from pat2vec.pat2vec_semantic.document_classification import classify_documents
+
+        # Setup mock to return fake embeddings
+        mock_model_instance = mock.MagicMock()
+        mock_st.return_value = mock_model_instance
+
+        def mock_encode(texts, **kwargs):
+            results = []
+            for text in texts:
+                if "test" in str(text).lower():
+                    results.append(np.array([1.0, 0.0, 0.0], dtype=np.float32))
+                else:
+                    results.append(np.array([0.0, 0.0, 1.0], dtype=np.float32))
+            return np.vstack(results).astype(np.float32)
+
+        mock_model_instance.encode = mock_encode
 
         df = pd.DataFrame({"body_analysed": ["test document"]})
 

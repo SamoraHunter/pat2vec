@@ -1,5 +1,6 @@
 """Unit tests for memory-efficient clustering methods."""
 
+import os
 import unittest
 from unittest import mock
 
@@ -10,13 +11,19 @@ import pandas as pd
 class TestClusterDocsBatched(unittest.TestCase):
     """Test cluster_docs_batched() function."""
 
-    def setUp(self):
-        """Set up test fixtures."""
+    @classmethod
+    def setUpClass(cls):
+        """Set up test fixtures and skip local model check."""
+        os.environ["PAT2VEC_SKIP_MODEL_CHECK"] = "1"
         from pat2vec.pat2vec_clustering.cluster_by_queries import (
             cluster_docs_batched,
         )
 
-        self.cluster_docs_batched = cluster_docs_batched
+        cls.cluster_docs_batched = cluster_docs_batched
+
+    def setUp(self):
+        """Set up test fixtures per-test."""
+        self.cluster_docs_batched = self.__class__.cluster_docs_batched
 
     @mock.patch("sentence_transformers.SentenceTransformer")
     def test_happy_path_with_kmeans(self, mock_model_class):
@@ -152,13 +159,19 @@ class TestClusterDocsBatched(unittest.TestCase):
 class TestClusterDocsApproximate(unittest.TestCase):
     """Test cluster_docs_approximate() function."""
 
-    def setUp(self):
-        """Set up test fixtures."""
+    @classmethod
+    def setUpClass(cls):
+        """Set up test fixtures and skip local model check."""
+        os.environ["PAT2VEC_SKIP_MODEL_CHECK"] = "1"
         from pat2vec.pat2vec_clustering.cluster_by_queries import (
             cluster_docs_approximate,
         )
 
-        self.cluster_docs_approximate = cluster_docs_approximate
+        cls.cluster_docs_approximate = cluster_docs_approximate
+
+    def setUp(self):
+        """Set up test fixtures per-test."""
+        self.cluster_docs_approximate = self.__class__.cluster_docs_approximate
 
     @unittest.skip("hnswlib not installed in test environment")
     @mock.patch("hnswlib.Index")
@@ -231,13 +244,19 @@ class TestClusterDocsApproximate(unittest.TestCase):
 class TestClusterDocsStreaming(unittest.TestCase):
     """Test cluster_docs_streaming() function."""
 
-    def setUp(self):
-        """Set up test fixtures."""
+    @classmethod
+    def setUpClass(cls):
+        """Set up test fixtures and skip local model check."""
+        os.environ["PAT2VEC_SKIP_MODEL_CHECK"] = "1"
         from pat2vec.pat2vec_clustering.cluster_by_queries import (
             cluster_docs_streaming,
         )
 
-        self.cluster_docs_streaming = cluster_docs_streaming
+        cls.cluster_docs_streaming = cluster_docs_streaming
+
+    def setUp(self):
+        """Set up test fixtures per-test."""
+        self.cluster_docs_streaming = self.__class__.cluster_docs_streaming
 
     @mock.patch("sentence_transformers.SentenceTransformer")
     @mock.patch("sklearn.cluster.MiniBatchKMeans")

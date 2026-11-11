@@ -2,6 +2,7 @@
 
 import sys
 import unittest
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -250,7 +251,8 @@ class TestMockHDBSCAN(unittest.TestCase):
 class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
     """Test the discover_document_families convenience function."""
 
-    def test_default_hdbscan_method(self):
+    @mock.patch("sentence_transformers.SentenceTransformer")
+    def test_default_hdbscan_method(self, mock_st):
         """Test default method selection with mock hdbscan to avoid ImportError."""
         from pat2vec.pat2vec_semantic.document_discovery import (
             discover_document_families,
@@ -280,6 +282,18 @@ class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
         mock_module.HDBSCAN = MockHDBSCAN
         sys.modules["hdbscan"] = mock_module
 
+        # Setup mock for sentence-transformers model
+        mock_model_instance = mock.MagicMock()
+        mock_st.return_value = mock_model_instance
+
+        def mock_encode(texts, **kwargs):
+            results = []
+            for _ in texts:
+                results.append(np.array([1.0, 0.0, 0.0], dtype=np.float32))
+            return np.vstack(results).astype(np.float32)
+
+        mock_model_instance.encode = mock_encode
+
         try:
             result = discover_document_families(df)
         finally:
@@ -288,7 +302,8 @@ class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
 
         self.assertEqual(result.get("n_clusters"), 1)
 
-    def test_method_selection(self):
+    @mock.patch("sentence_transformers.SentenceTransformer")
+    def test_method_selection(self, mock_st):
         """Test method parameter selection."""
         from pat2vec.pat2vec_semantic.document_discovery import (
             discover_document_families,
@@ -303,6 +318,23 @@ class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
                 ],
             },
         )
+
+        # Setup mock for sentence-transformers model
+        mock_model_instance = mock.MagicMock()
+        mock_st.return_value = mock_model_instance
+
+        def mock_encode(texts, **kwargs):
+            results = []
+            for text in texts:
+                if "medical" in str(text).lower():
+                    results.append(np.array([1.0, 0.0, 0.0], dtype=np.float32))
+                elif "financial" in str(text).lower():
+                    results.append(np.array([0.0, 1.0, 0.0], dtype=np.float32))
+                else:
+                    results.append(np.array([0.0, 0.0, 1.0], dtype=np.float32))
+            return np.vstack(results).astype(np.float32)
+
+        mock_model_instance.encode = mock_encode
 
         result = discover_document_families(df, method="kmeans", n_clusters=2)
 
