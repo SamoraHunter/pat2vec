@@ -475,16 +475,29 @@ def initialize_existing_patient_state_batch(
                 )
 
         if records:
-            conn.execute(
-                text(
-                    """
-                    INSERT INTO processing_state
-                    (patient_id, feature_type, status, created_at, updated_at, completed_at)
- VALUES (:patient_id, :feature_type, :status, :created_at, :updated_at, :completed_at)
-                """,
-                ),
-                records,
-            )
+            if engine.name == "sqlite":
+                conn.execute(
+                    text(
+                        """
+                        INSERT OR IGNORE INTO processing_state
+                        (patient_id, feature_type, status, created_at, updated_at, completed_at)
+  VALUES (:patient_id, :feature_type, :status, :created_at, :updated_at, :completed_at)
+                    """,
+                    ),
+                    records,
+                )
+            else:
+                conn.execute(
+                    text(
+                        """
+                        INSERT INTO processing_state
+                        (patient_id, feature_type, status, created_at, updated_at, completed_at)
+  VALUES (:patient_id, :feature_type, :status, :created_at, :updated_at, :completed_at)
+                        ON CONFLICT (patient_id, feature_type) DO NOTHING
+                    """,
+                    ),
+                    records,
+                )
             logger.info(
                 f"Initialized {len(records)} processing state records for {len(patient_ids)} patients and {len(feature_types)} feature types",
             )
