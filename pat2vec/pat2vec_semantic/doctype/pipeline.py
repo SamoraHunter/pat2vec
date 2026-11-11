@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+from .queries import DocTypeQuery, get_standard_query, register_standard_query
+
 
 def classify_documents(
     df: pd.DataFrame,
@@ -67,7 +69,6 @@ def classify_documents(
     # Import modules after config is processed
     from .embed import DenseEmbedder
     from .preprocessing import DeduplicationManager, EmbeddingCache
-    from .queries import DocTypeQuery, get_standard_query
 
     if verbosity >= 1:
         logger.info(f"Classifying {len(df):,} documents against {len(queries)} queries")
@@ -119,6 +120,7 @@ def classify_documents(
                 raise ValueError(msg)
             query_objects.append(q_obj)
         elif isinstance(q, DocTypeQuery):
+            register_standard_query(q)  # Register query for rule/embed scoring
             query_objects.append(q)
 
     for query in query_objects:

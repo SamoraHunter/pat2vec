@@ -51,6 +51,8 @@ class LLMJudge:
             return self._cross_encoder
 
         try:
+            import os
+
             from sentence_transformers import CrossEncoder
 
             project_root = os.getcwd()
@@ -59,7 +61,16 @@ class LLMJudge:
             if os.path.exists(local_path) and os.path.isdir(local_path):
                 self._cross_encoder = CrossEncoder(local_path)
             else:
-                self._cross_encoder = CrossEncoder(self.model_name)
+                error_msg = (
+                    f"Cross-encoder model not found locally: {self.model_name}. "
+                    f"Searched: models/{self.model_name}"
+                )
+                if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("CI"):
+                    error_msg += (
+                        "\nModel downloads are disabled during testing. "
+                        "Use @mock.patch('sentence_transformers.CrossEncoder') to test."
+                    )
+                raise FileNotFoundError(error_msg)
         except Exception as e:
             msg = f"Failed to load cross-encoder: {e}"
             raise RuntimeError(msg) from e

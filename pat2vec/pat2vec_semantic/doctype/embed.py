@@ -67,17 +67,34 @@ class DenseEmbedder:
         from sentence_transformers import SentenceTransformer
 
         project_root = Path.cwd()
-        local_paths = [
-            project_root / "models" / self.model_name,
-            project_root.parent / "models" / self.model_name,
-            project_root.parent.parent / "models" / self.model_name,
-        ]
 
+        # Try full path first
         model_path = None
-        for path in local_paths:
+        for base_path in [
+            project_root,
+            project_root.parent,
+            project_root.parent.parent,
+        ]:
+            path = base_path / "models" / self.model_name
             if path.exists() and path.is_dir():
                 model_path = str(path)
                 break
+
+        # If full path fails, try basename match (handles sentence-transformers/all-MiniLM-L6-v2 -> all-MiniLM-L6-v2)
+        if model_path is None:
+            model_basename = self.model_name.split("/")[-1]
+            for base_path in [
+                project_root,
+                project_root.parent,
+                project_root.parent.parent,
+            ]:
+                path = base_path / "models" / model_basename
+                if path.exists() and path.is_dir():
+                    model_path = str(path)
+                    logger.info(
+                        f"Using basename match: '{self.model_name}' -> '{model_path}'",
+                    )
+                    break
 
         try:
             if model_path is None:
