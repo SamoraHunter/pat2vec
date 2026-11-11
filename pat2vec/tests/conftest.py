@@ -3,6 +3,7 @@ import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import requests
 
@@ -22,6 +23,7 @@ class MockPipeline:
 
 
 _original_pipeline = None
+_original_sentence_transformer_class = None
 
 
 def _make_use_gpt_default_false(func):
@@ -64,11 +66,7 @@ requires_huggingface = pytest.mark.skipif(
 
 
 def pytest_configure(config):
-    """Setup mocks to block transformers.pipeline() usage during tests.
-
-    This blocks only the pipeline() function, preserving all other transformers
-    functionality including sentence-transformers imports.
-    """
+    """Setup mocks to block transformers.pipeline() usage during tests."""
     global _original_pipeline
 
     try:
@@ -77,6 +75,30 @@ def pytest_configure(config):
         if hasattr(transformers, "pipeline"):
             _original_pipeline = transformers.pipeline
             transformers.pipeline = MockPipeline(transformers.pipeline)
+    except ImportError:
+        pass
+
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["HF_TOKEN"] = ""
+    os.environ["TRANSFORMERS_CACHE"] = "/tmp/hf_cache_test"
+    os.environ["PAT2VEC_SKIP_MODEL_CHECK"] = "1"
+
+    global _original_sentence_transformer_class
+    try:
+        import sentence_transformers
+
+        def mock_constructor(*args, **kwargs):
+            mock_model = __import__("unittest.mock").mock.MagicMock()
+
+            def encode(texts, **kwargs):
+                n_texts = len(texts) if isinstance(texts, list) else 1
+                return np.array([[0.1] * 384 for _ in range(n_texts)], dtype=np.float32)
+
+            mock_model.encode = encode
+            return mock_model
+
+        _original_sentence_transformer_class = sentence_transformers.SentenceTransformer
+        sentence_transformers.SentenceTransformer = mock_constructor
     except ImportError:
         pass
 
@@ -107,6 +129,17 @@ def pytest_unconfigure(config):
             import transformers
 
             transformers.pipeline = _original_pipeline
+        except ImportError:
+            pass
+
+    global _original_sentence_transformer_class
+    if _original_sentence_transformer_class is not None:
+        try:
+            import sentence_transformers
+
+            sentence_transformers.SentenceTransformer = (
+                _original_sentence_transformer_class
+            )
         except ImportError:
             pass
 
