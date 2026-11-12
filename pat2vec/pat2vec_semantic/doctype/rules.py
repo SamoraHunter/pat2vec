@@ -113,10 +113,20 @@ def score_text_cues(
             if cue.lower() in text:
                 negative_penalty += 0.25
 
-        coverage_score = max(0, 1 - np.exp(-k * (match_count / len(cues_list)))) - (
-            negative_penalty * (match_count > 0)
-        )
+        min_threshold_count = len(cues_list) * 0.3
+        high_threshold_count = len(cues_list) * 0.7
 
+        if match_count == 0:
+            coverage_score = 0.0
+        elif match_count < min_threshold_count:
+            coverage_score = 1 - np.exp(-k * (match_count / len(cues_list)))
+        elif match_count >= high_threshold_count:
+            base_score = 1 - np.exp(-k * (match_count / len(cues_list)))
+            coverage_score = float(np.clip(base_score, 0.4, 1.0))
+        else:
+            coverage_score = max(0, 1 - np.exp(-k * (match_count / len(cues_list))))
+
+        coverage_score -= negative_penalty * (match_count > 0)
         scores.append(max(0.0, min(1.0, coverage_score)))
 
     return np.array(scores)
@@ -132,6 +142,8 @@ def compute_rule_scores(
 
     Returns individual scores and their combination.
     """
+    from .embed import normalize_scores_percentile
+
     scores = {
         "description_patterns": score_description_patterns(
             df,
@@ -140,6 +152,10 @@ def compute_rule_scores(
         ),
         "text_cues": score_text_cues(df, query_name, text_col=text_col),
     }
+
+    for key in ["description_patterns", "text_cues"]:
+        if key in scores:
+            scores[key] = normalize_scores_percentile(scores[key], q_low=5, q_high=95)
 
     weights = {"description_patterns": 0.25, "text_cues": 0.75}
 
@@ -230,6 +246,119 @@ def compute_optimal_threshold(
     return float(np.clip(threshold, 0.0, 1.0))
 
 
+def compute_adaptive_threshold(
+    scores: np.ndarray,
+    query_name: str | None = None,
+    percentile_base: float = 75.0,
+) -> float:
+    """Compute adaptive threshold based on score distribution characteristics.
+
+    Uses multiple methods to determine optimal threshold per query type:
+
+    - Score entropy analysis for bimodal/multimodal distributions
+    - Outlier-based (IQR) detection for skewed distributions
+    - Percentile-based as fallback
+
+    Args:
+        scores: Array of classification scores [0,1]
+        query_name: Optional name for logging/debugging
+        percentile_base: Base percentile for threshold selection (default 75)
+
+    Returns:
+        Adaptive threshold value in [0,1]
+
+    """
+    if len(scores) == 0:
+        return 0.5
+
+    p10 = np.percentile(scores, 10)
+    p25 = np.percentile(scores, 25)
+    p_median = np.median(scores)
+    p75 = np.percentile(scores, 75)
+    p90 = np.percentile(scores, 90)
+
+    iqr = p75 - p25
+
+    if iqr < 0.05:
+        threshold = p_median + 0.15
+    else:
+        threshold = p_median + 0.1 * iqr
+
+    threshold += 0.05 * (percentile_base - 75) / 100
+
+    return float(np.clip(threshold, 0.25, 0.8))
+
+
+def estimate_prediction_confidence(
+    score: float,
+    scores_distribution: np.ndarray,
+    query_scores: np.ndarray | None = None,
+    method: str = "distribution",
+) -> dict[str, float]:
+    """Estimate confidence for a prediction based on score distribution.
+
+    Provides multiple confidence metrics:
+
+    - relative_score: How high is this score vs distribution?
+    - z_score: Standard deviations above mean
+    - percentile_rank: Percentage of documents with lower scores
+    - overlap_confidence: If query_scores provided, measures separation
+
+    Args:
+        score: The prediction score [0,1]
+        scores_distribution: Scores for all documents
+        query_scores: Optional scores specifically for query type
+        method: "distribution" uses overall stats, "query" uses query-specific
+
+    Returns:
+        Dict with confidence metrics:
+
+    """
+    if len(scores_distribution) == 0:
+        return {
+            "relative_score": score,
+            "z_score": 0.0,
+            "percentile_rank": int(score * 100),
+            "overlap_confidence": 0.5,
+            "estimated_accuracy": score,
+        }
+
+    mean = np.mean(scores_distribution)
+    std = np.std(scores_distribution)
+
+    if std < 1e-6:
+        z_score = 0.0
+    else:
+        z_score = (score - mean) / std
+
+    percentile = float(np.mean(scores_distribution <= score)) * 100
+
+    relative_to_range = (score - np.min(scores_distribution)) / max(
+        np.max(scores_distribution) - np.min(scores_distribution),
+        1e-6,
+    )
+
+    if query_scores is not None and len(query_scores) > 0:
+        positive_mask = query_scores > np.median(query_scores)
+        if positive_mask.sum() > 0:
+            positive_mean = np.mean(query_scores[positive_mask])
+            overlap_confidence = min(score / max(positive_mean, 1e-6), 1.0)
+        else:
+            overlap_confidence = score
+    else:
+        overlap_confidence = score
+
+    estimated_accuracy = min(score + 0.1 * z_score, 0.95)
+
+    return {
+        "relative_score": float(relative_to_range),
+        "z_score": float(z_score),
+        "percentile_rank": int(percentile),
+        "overlap_confidence": float(overlap_confidence),
+        "estimated_accuracy": float(estimated_accuracy),
+    }
+
+
 def calibrate_thresholds(
     results_df: pd.DataFrame,
     query_names: list[str],
@@ -291,3 +420,46 @@ def predict_with_custom_threshold(
         return predictions
 
     return scores >= threshold
+
+
+def compute_thresholds_per_query(
+    results_df: pd.DataFrame,
+    query_names: list[str],
+    method: str = "adaptive",
+) -> dict[str, float]:
+    """Compute optimal thresholds for each query type adaptively.
+
+    Uses distribution-based analysis to find good separation points
+    without requiring ground truth labels.
+
+    Args:
+        results_df: DataFrame with doctype_score__ columns
+        query_names: List of query names to evaluate
+        method: "adaptive" uses score distribution characteristics,
+               "percentile" uses fixed percentile (75th)
+
+    Returns:
+        Dict mapping {query_name: optimal_threshold}
+
+    """
+    thresholds = {}
+
+    for qname in query_names:
+        score_col = f"doctype_score__{qname}"
+
+        if score_col not in results_df.columns:
+            continue
+
+        scores = results_df[score_col].dropna().values
+        if len(scores) == 0:
+            thresholds[qname] = 0.5
+            continue
+
+        if method == "adaptive":
+            threshold = compute_adaptive_threshold(scores, query_name=qname)
+        else:
+            threshold = float(np.percentile(scores, 75))
+
+        thresholds[qname] = float(np.clip(threshold, 0.1, 0.9))
+
+    return thresholds

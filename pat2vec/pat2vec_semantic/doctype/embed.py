@@ -340,12 +340,14 @@ def compute_embed_scores(
 
     if len(query_emb) > 1:
         sim_matrix = cosine_similarity_matrix(query_emb, doc_embeddings)
-        scores = sim_matrix.max(axis=1)
+        scores_raw = sim_matrix.max(axis=1)
     else:
         sim_matrix = cosine_similarity_matrix(query_emb, doc_embeddings)
-        scores = sim_matrix.flatten()
+        scores_raw = sim_matrix.flatten()
 
-    return {"embed_score": np.clip(scores, 0.0, 1.0)}
+    normalized_scores = normalize_scores_percentile(scores_raw, q_low=5, q_high=95)
+
+    return {"embed_score": np.clip(normalized_scores, 0.0, 1.0)}
 
 
 def normalize_scores_percentile(
