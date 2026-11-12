@@ -2,10 +2,67 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import warnings
 from typing import Any
+
+import requests
+
+logger = logging.getLogger(__name__)
+
+
+def _load_ollama_config() -> tuple[str, str]:
+    """Load Ollama configuration from .env file.
+
+    Returns:
+        Tuple of (OLLAMA_URL, OLLAMA_MODEL)
+
+    """
+    env_path = None
+
+    # Try to find .env in multiple locations
+    possible_paths = [
+        "pat2vec/.env",
+        ".env",
+        os.path.join(os.getcwd(), ".env"),
+    ]
+
+    for path in possible_paths:
+        if os.path.exists(path):
+            env_path = path
+            break
+
+    ollama_url = None
+    ollama_model = None
+
+    if env_path:
+        try:
+            with open(env_path) as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#"):
+                        continue
+
+                    if "=" in line:
+                        key, value = line.split("=", 1)
+                        key = key.strip()
+                        value = value.strip().strip("\"'")
+
+                        if key == "OLLAMA_URL" and ollama_url is None:
+                            ollama_url = value
+                        elif key == "OLLAMA_MODEL" and ollama_model is None:
+                            ollama_model = value
+        except Exception:
+            pass
+
+    # Return defaults or loaded values
+    url = ollama_url or os.environ.get("OLLAMA_URL", "http://localhost:11434")
+
+    model = ollama_model or os.environ.get("OLLAMA_MODEL", "gemma4-12b-q8-256k:latest")
+
+    return url, model
 
 
 class LLMJudge:
@@ -23,7 +80,7 @@ class LLMJudge:
         mode: str = "cross_encoder",
         local_url: str | None = None,
         model_name: str = "BAAI/bge-reranker-base",
-        ollama_model: str = "llama2",
+        ollama_model: str | None = None,
     ):
         """Initialize LLM judge.
 
@@ -31,16 +88,25 @@ class LLMJudge:
             mode: Scoring mode - "none", "cross_encoder", or "llm".
             local_url: URL for local vLLM/Ollama endpoint.
             model_name: Model name for cross-encoder.
-            ollama_model: Model name for Ollama endpoint.
+            ollama_model: Model name for Ollama endpoint (reads from .env if not provided).
 
         """
         self.mode = mode
-        self.local_url = local_url or os.environ.get(
-            "OLLAMA_BASE_URL",
-            "http://localhost:11434",
+
+        # Load config from .env file
+        # Load config from .env file (only model needed)
+        _, env_model = _load_ollama_config()
+
+        # Use provided URL, fall back to environment, then .env config
+        self.local_url = (
+            local_url
+            or os.environ.get("OLLAMA_BASE_URL")
+            or os.environ.get("OLLAMA_URL")
+            or "http://localhost:11434"
         )
+
         self.model_name = model_name
-        self.ollama_model = ollama_model
+        self.ollama_model = ollama_model or env_model or "gemma4-12b-q8-256k:latest"
 
         self._cross_encoder: Any | None = None
         self._llm_client: Any | None = None
@@ -87,6 +153,7 @@ class LLMJudge:
         class OllamaClient:
             def __init__(self, url: str):
                 self.url = url.rstrip("/")
+                self.timeout = 180  # Increased from 120s to handle slow model loads
 
             def generate(
                 self,
@@ -100,7 +167,7 @@ class LLMJudge:
                         "prompt": prompt,
                         "stream": False,
                     },
-                    timeout=30,
+                    timeout=self.timeout,
                 )
                 return response.json()
 
@@ -154,7 +221,16 @@ class LLMJudge:
         query_definition: str,
     ) -> tuple[float, str | None]:
         """Score using local LLM via constrained Yes/No prompt."""
+        import time
+
+        max_retries = 2
+        base_timeout = 120
+
         client = self._get_llm_client()
+
+        # Warm-up check before first use
+        if not hasattr(self, "_warming_done"):
+            self._warmup_llm(client)
 
         prompt = f"""Document Classification Task
 
@@ -169,32 +245,144 @@ Instructions:
 
 Response:"""
 
+        for attempt in range(1, max_retries + 1):
+            try:
+                result = client.generate(prompt, model=self.ollama_model)
+                response_text = result.get("response", "").strip().lower()
+
+                has_yes = bool(re.search(r"\byes\b", response_text))
+                has_no = bool(re.search(r"\bno\b", response_text))
+
+                if has_yes and not has_no:
+                    score = 0.9
+                    evidence = self._extract_evidence(response_text)
+                elif has_no and not has_yes:
+                    score = 0.1
+                    evidence = self._extract_evidence(response_text)
+                else:
+                    score = 0.5
+                    evidence = None
+
+                # Success - return early
+                return score, evidence
+
+            except requests.exceptions.ReadTimeout as e:
+                print(
+                    f"[LLM Judge {query_name}] Read timeout on attempt {attempt}: {e}",
+                )
+                if attempt < max_retries:
+                    delay = base_timeout * (2 ** (attempt - 1))
+                    print(f"   Retrying in {delay}s...")
+                    time.sleep(delay)
+
+            except requests.exceptions.ConnectionError as e:
+                print(
+                    f"[LLM Judge {query_name}] Connection error on attempt {attempt}: {e}",
+                )
+                if attempt < max_retries:
+                    delay = base_timeout * (2 ** (attempt - 1))
+                    print(f"   Retrying in {delay}s...")
+                    time.sleep(delay)
+
+            except Exception as e:
+                warnings.warn(
+                    f"[LLM Judge {query_name}] Scoring failed on attempt {attempt}: {e}",
+                    stacklevel=2,
+                )
+                if attempt >= max_retries:
+                    return 0.5, None
+                time.sleep(base_timeout)
+
+        # All retries exhausted - return neutral score
+        print(
+            f"[LLM Judge {query_name}] All {max_retries} attempts exhausted, returning neutral score",
+        )
+        return 0.5, None
+
+    def _warmup_llm(self, client) -> None:
+        """Warm up LLM by checking API availability before scoring.
+
+        Tests that Ollama is running and model is loaded.
+        Sets flag to avoid re-warming on subsequent calls.
+        Includes retry logic with exponential backoff for transient timeout errors.
+        """
+        import time
+
+        max_retries = 3
+        base_timeout = 120
+        base_delay = 5
+
+        print(f"Warming up Ollama at {self.local_url}...")
+
+        # Check API health first (short timeout)
         try:
-            result = client.generate(prompt, model=self.ollama_model)
-            response_text = result.get("response", "").strip().lower()
-
-            has_yes = bool(re.search(r"\byes\b", response_text))
-            has_no = bool(re.search(r"\bno\b", response_text))
-
-            if has_yes and not has_no:
-                score = 0.9
-                evidence = self._extract_evidence(response_text)
-            elif has_no and not has_yes:
-                score = 0.1
-                evidence = self._extract_evidence(response_text)
-            else:
-                score = 0.5
-                evidence = None
-
-        except Exception as e:
-            warnings.warn(
-                f"LLM scoring failed: {e}",
-                stacklevel=2,
+            response = requests.get(
+                f"{self.local_url}/",
+                timeout=10,
             )
-            score = 0.5
-            evidence = None
 
-        return score, evidence
+            if response.status_code != 200:
+                print(f"⚠ Ollama API responded with status: {response.status_code}")
+                print("   Will still attempt model warmup...")
+            else:
+                print("✓ Ollama API healthy")
+        except requests.exceptions.ConnectionError as e:
+            print(f"✗ Cannot connect to Ollama at {self.local_url}: {e}")
+            print("  LLM scoring will be skipped")
+            self._warming_done = True
+            return
+        except Exception as e:
+            print(f"⚠ Health check failed: {e}")
+            print("  Will still attempt model warmup...")
+
+        # Try loading/model warmup with retries and exponential backoff
+        for attempt in range(1, max_retries + 1):
+            try:
+                print(
+                    f"Warming up model '{self.ollama_model}' (attempt {attempt}/{max_retries})...",
+                )
+
+                result = requests.post(
+                    f"{self.local_url}/api/generate",
+                    json={
+                        "model": self.ollama_model,
+                        "prompt": ".",
+                        "stream": False,
+                        "options": {"num_predict": 1},
+                    },
+                    timeout=base_timeout * attempt,  # Exponential backoff on timeout
+                )
+
+                if result.status_code == 200:
+                    print(f"✓ Model '{self.ollama_model}' warmed up successfully")
+                    break
+                print(
+                    f"⚠ Model warmup incomplete (status: {result.status_code}, response: {result.text[:100]})",
+                )
+
+            except requests.exceptions.ReadTimeout as e:
+                print(f"⚠ Warmup read timeout on attempt {attempt}: {e}")
+                if attempt < max_retries:
+                    delay = base_delay * (2 ** (attempt - 1))
+                    print(f"   Retrying in {delay}s...")
+                    time.sleep(delay)
+
+            except requests.exceptions.ConnectionError as e:
+                print(f"✗ Connection error on attempt {attempt}: {e}")
+                if attempt < max_retries:
+                    delay = base_delay * (2 ** (attempt - 1))
+                    print(f"   Retrying in {delay}s...")
+                    time.sleep(delay)
+
+            except Exception as e:
+                print(f"⚠ Unexpected warmup error on attempt {attempt}: {e}")
+                if attempt < max_retries:
+                    delay = base_delay * (2 ** (attempt - 1))
+                    print(f"   Retrying in {delay}s...")
+                    time.sleep(delay)
+
+        # Mark as warmed regardless of outcome to avoid infinite retry loops
+        self._warming_done = True
 
     def _extract_evidence(self, response: str) -> str | None:
         """Extract evidence quote from LLM response."""

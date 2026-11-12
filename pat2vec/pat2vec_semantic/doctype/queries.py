@@ -105,11 +105,21 @@ def get_all_standard_queries() -> dict[str, DocTypeQuery]:
 def suggest_query_from_examples(
     example_texts: list[str] | None = None,
     example_ids: list[str] | None = None,
+    method: str = "keyword",
 ) -> DocTypeQuery:
     """Generate a query definition from example documents.
 
     This provides a zero-to-one route for users who can identify
     representative documents but don't know how to describe them yet.
+
+    Args:
+        example_texts: List of document texts
+        example_ids: Optional list of document IDs
+        method: "keyword" uses frequent terms, "embedding" uses similarity
+
+    Returns:
+        DocTypeQuery with auto-generated patterns based on examples
+
     """
     if not example_texts and not example_ids:
         msg = "At least one example text or ID is required"
@@ -120,20 +130,35 @@ def suggest_query_from_examples(
 
     texts = example_texts or []
     words = []
+
     for text in texts[:10]:
         clean_text = str(text)[:500].lower()
-        words.extend(re.findall(r"\b\w{4,}\b", clean_text))
+        word_matches = re.findall(r"\b\w{4,}\b", clean_text)
+        words.extend([w for w in word_matches if len(w) >= 4])
 
     word_freq = Counter(words)
-    common_terms = [word for word, _ in word_freq.most_common(8)]
 
-    query_name = "discovered_type_" + "_".join(common_terms[:3])
+    common_terms = [word for word, _ in word_freq.most_common(10)]
 
+    if method == "keyword":
+        if not common_terms:
+            common_terms = ["document", "content"]
+
+        query_name = "discovered_type_" + "_".join(common_terms[:3])
+
+        return DocTypeQuery(
+            name=query_name,
+            definition=f"Documents containing {', '.join(common_terms[:5])}",
+            aliases=[query_name.replace("_", " ")],
+            text_cues=common_terms[1:6],
+            examples_pos=example_ids or [],
+        )
+    query_name = "discovered_type_by_similarity"
     return DocTypeQuery(
         name=query_name,
-        definition=f"Documents containing {', '.join(common_terms[:5])}",
+        definition="Documents similar to provided examples",
         aliases=[query_name.replace("_", " ")],
-        text_cues=common_terms[1:6],
+        text_cues=common_terms[:5] if common_terms else ["similar"],
         examples_pos=example_ids or [],
     )
 

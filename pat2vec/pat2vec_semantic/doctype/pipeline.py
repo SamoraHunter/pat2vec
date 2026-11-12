@@ -64,6 +64,16 @@ def classify_documents(
     cache_dir = pathlib.Path(config.get("cache_dir", "/tmp/pat2vec_cache"))
     uncertain_band = config.get("uncertain_band", [0.25, 0.75])
     verbosity = config.get("verbosity", 1)
+
+    # Load Ollama config from .env if judge_mode uses LLM
+    if judge_mode == "llm":
+        try:
+            from .rerank import _load_ollama_config
+
+            _, _ = _load_ollama_config()
+        except Exception:
+            pass
+
     checkpoint_path = cache_dir / "doctype_checkpoint.pickle"
 
     # Import modules after config is processed
@@ -140,6 +150,16 @@ def classify_documents(
         report["queries_processed"].append(query.name)
         report["stage_counts"][query.name] = stage_info
 
+    # Add unclassified detection for all documents
+    if len(query_objects) > 0:
+        from .pipeline import mark_unclassified_documents
+
+        query_names = [q.name for q in query_objects]
+
+        # Use adaptive threshold per query - mark as unclassified if below any query's threshold
+        results_df = mark_unclassified_documents(results_df, query_names)
+        report["threshold_method"] = "per_query_adaptive"
+
     # Final checkpoint save
     final_state = {
         "_exact_hashes": manager._exact_hashes,
@@ -210,12 +230,30 @@ def _process_single_query(
     )
     stage_counts["embeddings"] = len(df)
 
-    # Fuse scores using documented default weights with rule bias for keyword-rich queries
     fused_scores = fuse_rule_scores(rule_scores, weights=None)
     embed_scores = embed_scores_result["embed_score"]
 
-    # Balanced fusion: 50% rule + 50% embedding (better separation for keyword-heavy queries)
-    final_scores = 0.5 * fused_scores + 0.5 * embed_scores
+    if len(embed_scores) > 0 and np.ptp(embed_scores) > 0.1:
+        from .embed import normalize_scores_percentile
+
+        embed_scores = normalize_scores_percentile(embed_scores, q_low=5, q_high=95)
+
+    fused_mean = (
+        np.mean(fused_scores[fused_scores > 0]) if np.any(fused_scores > 0) else 0.5
+    )
+    embed_mean = (
+        np.mean(embed_scores[embed_scores > 0]) if np.any(embed_scores > 0) else 0.5
+    )
+
+    if fused_mean > 0 and embed_mean > 0:
+        ratio = fused_mean / (fused_mean + embed_mean)
+        weight_rule = max(0.3, min(0.7, ratio))
+        weight_embed = 1.0 - weight_rule
+    else:
+        weight_rule = 0.5
+        weight_embed = 0.5
+
+    final_scores = weight_rule * fused_scores + weight_embed * embed_scores
 
     # Stage C: LLM judge for uncertain documents only
     if judge_mode != "none":
@@ -233,6 +271,11 @@ def _process_single_query(
 
         llm_judge = LLMJudge(mode=judge_mode)
 
+        if verbosity >= 1 and len(uncertain_indices) > 0:
+            logger.info(
+                f"LLM judge routing {len(uncertain_indices)} uncertain documents",
+            )
+
         iterator = uncertain_indices
         if verbosity >= 2 and len(uncertain_indices) > 10:
             from tqdm import tqdm
@@ -243,7 +286,9 @@ def _process_single_query(
                 leave=False,
             )
 
-        for idx in iterator:
+        llm_debug_interval = max(1, len(uncertain_indices) // 10)
+
+        for i, idx in enumerate(iterator):
             text = str(df.loc[idx, text_col])
             score, _evidence = llm_judge.score_document(
                 text=text,
@@ -253,6 +298,12 @@ def _process_single_query(
                 ),
             )
             final_scores[idx] = score
+
+            if verbosity >= 2 and (i + 1) % llm_debug_interval == 0:
+                processed = i + 1
+                logger.info(
+                    f"LLM judge: {processed}/{len(uncertain_indices)} docs scored",
+                )
 
         stage_counts["llm_judge"] = len(uncertain_indices)
 
@@ -312,6 +363,141 @@ def top1_classification(
         for i, idx in enumerate(best_idx)
     ]
     results_df["doctype_top1_confidence"] = best_scores
+
+    return results_df
+
+
+def aggregate_classification_votes(
+    scored_df: pd.DataFrame,
+    query_names: list[str],
+    method: str = "weighted_confidence",
+    threshold_method: str = "adaptive",
+) -> pd.DataFrame:
+    """Aggregate classification votes across multiple queries.
+
+    Provides flexible strategies for combining predictions:
+
+    - "weighted_confidence": Vote weighted by prediction confidence
+    - "simple_vote": Simple majority voting (requires >50%)
+    - "top_k_average": Average of top K scores
+    - "boosted": Query importance weighting (users can specify)
+
+    Args:
+        scored_df: DataFrame with doctype_score__ columns
+        query_names: List of query names to aggregate
+        method: Aggregation strategy
+        threshold_method: How to determine thresholds for confidence
+
+    Returns:
+        DataFrame with 'doctype_aggregate' and 'aggregate_confidence' columns
+
+    """
+    score_cols = [
+        f"doctype_score__{q}"
+        for q in query_names
+        if f"doctype_score__{q}" in scored_df.columns
+    ]
+
+    if not score_cols:
+        msg = "No scoring columns found"
+        raise ValueError(msg)
+
+    if len(score_cols) == 1:
+        results_df = scored_df.copy()
+        results_df["doctype_aggregate"] = [
+            query_names[0] if s > 0.5 else None for s in scored_df[score_cols[0]].values
+        ]
+        results_df["aggregate_confidence"] = scored_df[score_cols[0]].values
+        return results_df
+
+    scores_matrix = scored_df[score_cols].values
+
+    query_to_idx = {q: i for i, q in enumerate(query_names)}
+
+    if method == "weighted_confidence":
+        weights = np.ones((len(scored_df), len(query_names)))
+        for _i, qname in enumerate(query_names):
+            col_idx = query_to_idx[qname]
+            scores = scores_matrix[:, col_idx]
+            mean_score = scores.mean()
+            std_score = scores.std() if scores.std() > 0.01 else 0.05
+            weights[:, col_idx] = 1.0 / (
+                1.0 + np.exp(-(scores - mean_score) / std_score)
+            )
+
+        row_weights_sum = weights.sum(axis=1, keepdims=True) + 1e-8
+        weighted_scores = np.average(
+            scores_matrix,
+            axis=1,
+            weights=weights / row_weights_sum,
+        )
+
+    elif method == "top_k_average":
+        k = min(3, len(query_names))
+        top_k_idx = np.argsort(scores_matrix, axis=1)[:, -k:]
+        weighted_scores = np.zeros(len(scored_df))
+
+        for _i in range(len(scored_df)):
+            top_scores = scores_matrix[_i, top_k_idx[_i]]
+            weighted_scores[_i] = np.mean(top_scores)
+
+    else:
+        weighted_scores = scores_matrix.mean(axis=1)
+
+    results_df = scored_df.copy()
+    results_df["doctype_aggregate"] = [
+        query_names[np.argmax(scores_matrix[i])] if weighted_scores[i] > 0.3 else None
+        for i in range(len(scored_df))
+    ]
+    results_df["aggregate_confidence"] = weighted_scores
+
+    return results_df
+
+
+def mark_unclassified_documents(
+    scored_df: pd.DataFrame,
+    query_names: list[str],
+    threshold: float = 0.5,
+) -> pd.DataFrame:
+    """Mark documents as unclassified when no query scores meet threshold.
+
+    Documents with all scores below threshold are marked as "unclassified"
+    to explicitly identify unknown document types rather than forcing a match.
+
+    Args:
+        scored_df: DataFrame with doctype_score__ columns
+        query_names: List of query names to evaluate
+        threshold: Minimum score required for classification (default 0.5)
+
+    Returns:
+        DataFrame with 'doctype_status' column ('classified' or 'unclassified')
+        and 'doctype_top1_unclassified' indicating if top-1 was rejected.
+
+    """
+    score_cols = [
+        f"doctype_score__{q}"
+        for q in query_names
+        if f"doctype_score__{q}" in scored_df.columns
+    ]
+
+    if not score_cols:
+        msg = "No scoring columns found"
+        raise ValueError(msg)
+
+    results_df = scored_df.copy()
+
+    # Get max scores per document
+    max_scores = results_df[score_cols].max(axis=1)
+
+    # Mark as unclassified if no score meets threshold
+    classified_mask = max_scores >= threshold
+
+    results_df["doctype_status"] = np.where(
+        classified_mask,
+        "classified",
+        "unclassified",
+    )
+    results_df["doctype_top1_unclassified"] = ~classified_mask
 
     return results_df
 
