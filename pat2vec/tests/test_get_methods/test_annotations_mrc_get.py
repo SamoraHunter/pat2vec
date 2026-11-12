@@ -29,8 +29,8 @@ random.seed(random_seed_value)
 class TestAnnotationsMrcGet:
     """Stage-mirroring pytest for test_annotations_mrc_get.ipynb."""
 
-    @classmethod
     @pytest.fixture(autouse=True, scope="class")
+    @classmethod
     def _start_elastic(cls, elastic_container):
         cls.cred_path = elastic_container
         cls.creds_filename = elastic_container

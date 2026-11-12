@@ -77,21 +77,30 @@ def append_age_at_record_series(series: pd.Series) -> pd.Series:
     """
 
     def age_at_record(row):
-        try:
-            born = datetime.strptime(
-                row["client_dob"].split(".")[0],
-                "%Y-%m-%dT%H:%M:%S",
-            ).date()
-        except Exception:
-            born = datetime.strptime(
-                row["client_dob"].iloc[0].split(".")[0],
-                "%Y-%m-%dT%H:%M:%S",
-            ).date()
+        dob_value = row["client_dob"]
+        if isinstance(dob_value, pd.Series):
+            dob_value = dob_value.iloc[0] if len(dob_value) > 0 else None
+        if isinstance(dob_value, datetime) or hasattr(dob_value, "strftime"):
+            dob_value = dob_value.strftime("%Y-%m-%dT%H:%M:%S")
 
-        try:
-            updateTime = row["updatetime"].date()
-        except Exception:
-            updateTime = row["updatetime"].iloc[0].date()
+        updatedt_value = row["updatetime"]
+        if isinstance(updatedt_value, pd.Series):
+            updatedt_value = updatedt_value.iloc[0] if len(updatedt_value) > 0 else None
+        if isinstance(updatedt_value, datetime) or hasattr(updatedt_value, "strftime"):
+            updatedt_value = updatedt_value.strftime("%Y-%m-%dT%H:%M:%S")
+
+        dob_str = dob_value.split(".")[0]
+        updt_str = updatedt_value.split(".")[0]
+
+        born = datetime.strptime(
+            dob_str.replace(" ", "T"),
+            "%Y-%m-%dT%H:%M:%S",
+        ).date()
+
+        updateTime = datetime.strptime(
+            updt_str.replace(" ", "T"),
+            "%Y-%m-%dT%H:%M:%S",
+        ).date()
 
         today = updateTime
         return (

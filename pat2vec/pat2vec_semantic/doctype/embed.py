@@ -86,17 +86,23 @@ class DenseEmbedder:
 
         project_root = Path.cwd()
 
-        # Try full path first
+        # First, check if model_name is already a valid absolute path
         model_path = None
-        for base_path in [
-            project_root,
-            project_root.parent,
-            project_root.parent.parent,
-        ]:
-            path = base_path / "models" / self.model_name
-            if path.exists() and path.is_dir():
-                model_path = str(path)
-                break
+        path_obj = Path(self.model_name)
+        if path_obj.is_absolute() and path_obj.exists() and path_obj.is_dir():
+            model_path = str(path_obj)
+
+        # Try full path relative to project_root
+        if model_path is None:
+            for base_path in [
+                project_root,
+                project_root.parent,
+                project_root.parent.parent,
+            ]:
+                path = base_path / "models" / self.model_name
+                if path.exists() and path.is_dir():
+                    model_path = str(path)
+                    break
 
         # If full path fails, try basename match (handles sentence-transformers/all-MiniLM-L6-v2 -> all-MiniLM-L6-v2)
         if model_path is None:
@@ -290,17 +296,22 @@ def compute_embed_scores(
     query_name: str,
     embedder: DenseEmbedder,
     desc_col: str = "document_description",
+    text_col: str | None = None,
 ) -> dict[str, np.ndarray]:
     """Compute embedding-based scores for a query.
 
     Uses the query definition plus aliases as positive prompts.
     Scores documents by cosine similarity to query embeddings.
 
+    For keyword-rich queries, concatenates description + body
+    for better semantic coverage.
+
     Args:
         df: Document DataFrame
         query_name: Name of the query (must be registered)
         embedder: DenseEmbedder instance
-        desc_col: Column with document text
+        desc_col: Column with document description/metadata for embedding comparison
+        text_col: Optional column with full document body text
 
     Returns:
         Dict with 'embed_score' key containing normalized [0,1] scores
@@ -314,22 +325,60 @@ def compute_embed_scores(
         logger.warning(f"No registered query found for '{query_name}'")
         return {"embed_score": np.zeros(len(df))}
 
-    texts = [str(row.get(desc_col, "")) for _, row in df.iterrows()]
-    doc_embeddings = embedder.encode(texts)
+    combined_texts = []
+    for _, row in df.iterrows():
+        desc_text = str(row.get(desc_col, ""))
+        body_text = str(row.get(text_col, "")) if text_col else ""
+
+        combined = f"{desc_text} {body_text}".strip()
+        combined_texts.append(combined)
+
+    doc_embeddings = embedder.encode(combined_texts)
 
     prompt_texts = [query.definition] + (query.aliases or [])
     query_emb = embedder.encode_query(prompt_texts)
 
     if len(query_emb) > 1:
         sim_matrix = cosine_similarity_matrix(query_emb, doc_embeddings)
-        max_sim = sim_matrix.max(axis=1)
-        avg_sim = sim_matrix.mean(axis=1)
-        scores = 0.6 * max_sim + 0.4 * avg_sim
+        scores = sim_matrix.max(axis=1)
     else:
         sim_matrix = cosine_similarity_matrix(query_emb, doc_embeddings)
         scores = sim_matrix.flatten()
 
     return {"embed_score": np.clip(scores, 0.0, 1.0)}
+
+
+def normalize_scores_percentile(
+    scores: np.ndarray,
+    q_low: float = 5.0,
+    q_high: float = 95.0,
+) -> np.ndarray:
+    """Normalize scores using percentile-based scaling.
+
+    Maps score range [q_low, q_high] to [0, 1], clipping values outside.
+    This helps compare scores across different query types that may have
+    different score distributions.
+
+    Args:
+        scores: Raw classification scores in [0, 1]
+        q_low: Lower percentile (default 5th)
+        q_high: Upper percentile (default 95th)
+
+    Returns:
+        Normalized scores in [0, 1]
+
+    """
+    if len(scores) == 0:
+        return np.array([])
+
+    p_low = float(np.percentile(scores, q_low))
+    p_high = float(np.percentile(scores, q_high))
+
+    if p_high - p_low < 1e-6:
+        return np.clip(scores, 0.0, 1.0)
+
+    normalized = (scores - p_low) / (p_high - p_low)
+    return np.clip(normalized, 0.0, 1.0)
 
 
 def detect_duplicates(

@@ -295,9 +295,13 @@ class TestEpicAnnotationGetMethodsEdgeCases(unittest.TestCase):
         )
 
         self.assertEqual(len(retrieved), 1)
+        acc_value = retrieved["acc"].iloc[0]
+        is_empty_or_na = pd.isna(acc_value) or (
+            isinstance(acc_value, str) and acc_value.strip() == ""
+        )
         self.assertTrue(
-            pd.isna(retrieved["acc"].iloc[0])
-            or pd.isna(float(retrieved["acc"].iloc[0]))
+            is_empty_or_na
+            or (not isinstance(acc_value, str) and pd.isna(float(acc_value)))
         )
 
     def test_annotation_with_special_characters(self):

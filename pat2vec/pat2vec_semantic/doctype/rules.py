@@ -81,29 +81,43 @@ def score_text_cues(
 ) -> np.ndarray:
     """Score documents based on text cue matches.
 
-    Positive cues increase score, negative cues decrease it.
+    Uses coverage scoring with exponential decay to give graded scores
+    that better discriminate keyword-rich documents.
+    Formula: score = 1 - exp(-k * (num_matches/total_cues)) where k controls sensitivity.
+
+    Negative cues reduce scores for documents matching unwanted patterns.
     """
     from .queries import get_standard_query
 
     query = get_standard_query(query_name)
 
-    if not query or (not query.text_cues and not query.negative_cues):
+    if not query or not query.text_cues:
         return np.zeros(len(df))
+
+    cues_list = query.text_cues
+    negative_cues_list = getattr(query, "negative_cues", []) or []
+
+    k = 2.5
 
     scores = []
     for _, row in df.iterrows():
         text = str(row.get(text_col, "")).lower()
-        score = 0.0
+        match_count = 0
 
-        for cue in query.text_cues:
+        for cue in cues_list:
             if cue.lower() in text:
-                score += 1.0 / len(query.text_cues)
+                match_count += 1
 
-        for cue in query.negative_cues:
+        negative_penalty = 0
+        for cue in negative_cues_list:
             if cue.lower() in text:
-                score -= 0.5 / len(query.negative_cues)
+                negative_penalty += 0.25
 
-        scores.append(max(0.0, min(1.0, score)))
+        coverage_score = max(0, 1 - np.exp(-k * (match_count / len(cues_list)))) - (
+            negative_penalty * (match_count > 0)
+        )
+
+        scores.append(max(0.0, min(1.0, coverage_score)))
 
     return np.array(scores)
 
@@ -127,7 +141,7 @@ def compute_rule_scores(
         "text_cues": score_text_cues(df, query_name, text_col=text_col),
     }
 
-    weights = {"description_patterns": 0.3, "text_cues": 0.7}
+    weights = {"description_patterns": 0.25, "text_cues": 0.75}
 
     weighted_sum = np.zeros(len(df))
     for term, weight in weights.items():
@@ -161,3 +175,119 @@ def fuse_rule_scores(
         weighted_sum += score_array * weight
 
     return np.clip(weighted_sum, 0.0, 1.0)
+
+
+def compute_optimal_threshold(
+    scores: np.ndarray,
+    ground_truth_mask: np.ndarray | None = None,
+    method: str = "percentile",
+) -> float:
+    """Compute optimal classification threshold based on score distribution.
+
+    Args:
+        scores: Array of classification scores [0,1]
+        ground_truth_mask: Optional boolean array indicating ground truth positives
+        method: "percentile" uses score percentiles, "groundtruth" uses GT stats
+
+    Returns:
+        Optimal threshold value in [0,1]
+
+    """
+    if len(scores) == 0:
+        return 0.5
+
+    if method == "groundtruth" and ground_truth_mask is not None:
+        gt_scores = scores[ground_truth_mask]
+        non_gt_scores = scores[~ground_truth_mask]
+
+        if len(gt_scores) > 0 and len(non_gt_scores) > 0:
+            gt_median = np.median(gt_scores)
+            gt_std = np.std(gt_scores)
+            non_gt_max = np.max(non_gt_scores)
+
+            threshold = gt_median - 0.5 * gt_std
+            threshold = np.clip(threshold, non_gt_max + 0.02, gt_median + 0.1)
+            return float(np.clip(threshold, 0.0, 1.0))
+
+    percentile_methods = {
+        "high_precision": 90,
+        "balanced": 75,
+        "high_recall": 60,
+    }
+
+    for name, percent in percentile_methods.items():
+        if method == name or (isinstance(method, str) and name in method.lower()):
+            return float(np.percentile(scores, percent))
+
+    default_percent = 80
+    threshold = np.percentile(scores, default_percent)
+
+    ensure_scored = scores[scores > 0]
+    if len(ensure_scored) > 0:
+        min_positive = np.min(ensure_scored)
+        threshold = max(threshold, min_positive + 0.01)
+
+    return float(np.clip(threshold, 0.0, 1.0))
+
+
+def calibrate_thresholds(
+    results_df: pd.DataFrame,
+    query_names: list[str],
+    text_col: str = "body_analysed",
+) -> dict[str, float]:
+    """Calibrate thresholds for multiple queries based on score distributions.
+
+    Uses automated analysis of score distributions to suggest optimal thresholds
+    for each query type. Returns a dictionary suitable for config override.
+
+    Args:
+        results_df: Document DataFrame with doctype_score__ columns
+        query_names: List of query names to calibrate
+        text_col: Column containing document text (for optional GT detection)
+
+    Returns:
+        Dict mapping {query_name: optimal_threshold}
+
+    """
+    thresholds = {}
+
+    for qname in query_names:
+        score_col = f"doctype_score__{qname}"
+
+        if score_col not in results_df.columns:
+            continue
+
+        scores = results_df[score_col].values
+        opt_threshold = compute_optimal_threshold(scores, method="balanced")
+        thresholds[qname] = opt_threshold
+
+    return thresholds
+
+
+def predict_with_custom_threshold(
+    scores: np.ndarray,
+    threshold: float | dict[str, float],
+    query_names: list[str] | None = None,
+) -> np.ndarray:
+    """Apply custom thresholds to generate binary predictions.
+
+    Args:
+        scores: Score array (1D for single query, 2D for multiple)
+        threshold: Float for all queries, or dict mapping query_name -> threshold
+        query_names: Optional list of query names for indexing dict thresholds
+
+    Returns:
+        Boolean array of predictions
+
+    """
+    if isinstance(threshold, dict):
+        if query_names is None:
+            msg = "query_names required when threshold is dict"
+            raise ValueError(msg)
+        predictions = np.zeros(len(scores), dtype=bool)
+        for i, qname in enumerate(query_names):
+            if qname in threshold:
+                predictions |= scores[:, i] >= threshold[qname]
+        return predictions
+
+    return scores >= threshold

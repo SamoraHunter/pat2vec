@@ -206,15 +206,16 @@ def _process_single_query(
         query.name,
         embedder,
         desc_col=desc_col,
+        text_col=text_col,
     )
     stage_counts["embeddings"] = len(df)
 
-    # Fuse scores using documented default weights
+    # Fuse scores using documented default weights with rule bias for keyword-rich queries
     fused_scores = fuse_rule_scores(rule_scores, weights=None)
     embed_scores = embed_scores_result["embed_score"]
 
-    # Weighted fusion: 60% rule + 40% embedding
-    final_scores = 0.6 * fused_scores + 0.4 * embed_scores
+    # Balanced fusion: 50% rule + 50% embedding (better separation for keyword-heavy queries)
+    final_scores = 0.5 * fused_scores + 0.5 * embed_scores
 
     # Stage C: LLM judge for uncertain documents only
     if judge_mode != "none":
@@ -319,7 +320,7 @@ def create_fusion_model() -> Any:
     """Create a default fusion model that combines scored stages.
 
     Uses documented weighted averages until calibrated models are trained.
-    The weights are: rule_score=0.6, embed_score=0.4
+    The weights are: rule_score=0.5, embed_score=0.5 (balanced for keyword-rich queries)
     """
     # Default weights (documented in fused_scores calculation)
     return None  # Will use hard-coded weights for now

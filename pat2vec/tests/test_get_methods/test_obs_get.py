@@ -27,8 +27,8 @@ random.seed(random_seed_value)
 class TestOBSGet:
     """Stage-mirroring pytest for obs_get testing."""
 
-    @classmethod
     @pytest.fixture(autouse=True, scope="class")
+    @classmethod
     def _start_elastic(cls, elastic_container):
         """Run all setup that depends on the shared ES container."""
         cls.cred_path = elastic_container

@@ -31,8 +31,8 @@ random.seed(random_seed_value)
 class TestDiagnosticsGet:
     """Stage-mirroring pytest for test_diagnostics_get.ipynb."""
 
-    @classmethod
     @pytest.fixture(autouse=True, scope="class")
+    @classmethod
     def _start_elastic(cls, elastic_container):
         """Run all setup that depends on the shared ES container."""
         cls.cred_path = elastic_container

@@ -200,6 +200,12 @@ def classify_batch(
         ... ]
         >>> results, _ = classify_batch(df, queries)
 
+    Threshold calibration via config:
+        >>> results, _ = classify_batch(
+        ...     df, queries,
+        ...     config={"threshold_method": "balanced"}
+        ... )
+
     """
     from .pipeline import classify_documents
 

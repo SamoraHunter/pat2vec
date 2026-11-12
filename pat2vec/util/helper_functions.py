@@ -70,6 +70,33 @@ def sanitize_for_path(text: str) -> str:
     return re.sub(r'[\\/*?:"<>|()\s]', "_", text)
 
 
+def normalize_datetime_column(series: pd.Series) -> pd.Series:
+    """Convert timezone-aware datetimes to UTC-naive strings for SQLite compatibility.
+
+    Args:
+    ----
+        series: A pandas Series that may contain timezone-aware datetime objects or strings.
+
+    Returns:
+    -------
+        A pandas Series with timezone-aware values converted to naive UTC strings.
+        Empty strings are returned for NaN/None/NaT values.
+
+    """
+
+    def normalize_value(val):
+        if pd.isna(val) or val is None or val is pd.NaT:
+            return ""
+        try:
+            dt = pd.to_datetime(val, utc=True)
+            return str(dt.tz_convert(None).replace(tzinfo=None))
+        except Exception:
+            pass
+        return str(val)
+
+    return series.apply(normalize_value)
+
+
 def get_expected_columns_for_table(table_name: str, schema: str) -> list[str]:
     """Returns the expected columns for a given table based on MAPPINGS.
 
@@ -740,6 +767,20 @@ def save_raw_patient_batch(
                         f"body_analysed NaN count AFTER processing: {body_analysed_nan_after}",
                     )
 
+            # Normalize timezone-aware datetime strings to UTC-naive for SQLite compatibility
+            # Apply to all object columns; normalize_value returns original string if not a datetime
+            datetime_columns = [col for col in df.columns if df[col].dtype == "object"]
+            for col in datetime_columns:
+                try:
+                    df[col] = normalize_datetime_column(df[col])
+                    logger.debug(
+                        f"Normalized column '{col}' for SQLite compatibility",
+                    )
+                except Exception as e:
+                    logger.debug(
+                        f"Could not normalize column '{col}': {e}",
+                    )
+
             # Convert any list/dict/tuple columns to JSON strings for database compatibility
             for col in df.columns:
                 if df[col].apply(lambda x: isinstance(x, (list, dict, tuple))).any():
@@ -1011,6 +1052,20 @@ def save_annotations_to_db(
             # This prevents overwriting real annotations that were just saved by get_pat_batch_* functions
             if inspector.has_table(target_table, schema=target_schema) and not df.empty:
                 connection.execute(del_query, {"pat_id": patient_id})
+
+            # Normalize timezone-aware datetime strings to UTC-naive for SQLite compatibility
+            # Apply to all object columns; normalize_value returns original string if not a datetime
+            datetime_columns = [col for col in df.columns if df[col].dtype == "object"]
+            for col in datetime_columns:
+                try:
+                    df[col] = normalize_datetime_column(df[col])
+                    logger.debug(
+                        f"Normalized column '{col}' for SQLite compatibility",
+                    )
+                except Exception as e:
+                    logger.debug(
+                        f"Could not normalize column '{col}': {e}",
+                    )
 
             # Convert any list/dict/tuple columns to JSON strings for database compatibility
             for col in df.columns:
