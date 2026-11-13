@@ -27,7 +27,7 @@ def get_pat_document_annotation_batch_epic_orders(
 
     This function annotates a patient's Epic orders batch using MedCAT, saves the
     structured annotations to a CSV file, and returns the result as a DataFrame.
-    It uses the专用 column names (document_Content, document_CreatedWhen) that are
+    It uses thespecial column names (document_Content, document_CreatedWhen) that are
     expected in epic_orders data after ES fetching.
 
     Args:

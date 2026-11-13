@@ -98,7 +98,7 @@ ORDER_STATUS_DISTRIBUTION = {"Completed": 0.70, "Pending": 0.15, "Cancelled": 0.
 
 
 def _select_order_class_with_distribution() -> str:
-    """Selects order class based on realistic临床分布 patterns."""
+    """Selects order class based on realistic clinical distribution patterns."""
     classes = list(REALISTIC_ORDER_DISTRIBUTION.keys())
     weights = list(REALISTIC_ORDER_DISTRIBUTION.values())
     return np.random.choice(classes, p=weights)

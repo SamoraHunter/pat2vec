@@ -714,7 +714,7 @@ class main:
     def get_raw_diagnostics(self, patient_id: str) -> pd.DataFrame:
         """Retrieves raw diagnostic data for a specific patient.
 
-        Fetches诊断记录 including diagnosis codes, descriptions, timestamps,
+        Fetchesdiagnostic records including diagnosis codes, descriptions, timestamps,
         and associated metadata.
 
         Args:
@@ -2094,7 +2094,7 @@ class main:
                 if not patient_ids:
                     msg = "Cannot use 'random' control method with empty patient_dict"
                     _logger.warning(
-                        f"{msg}. \n\nPROBLEM: Random control selection requires treatment patients.\nLIKELY CAUSES:\n  - Treatment cohort is empty or failed to load\n  - Individual_patient_window_df contains no valid treatment rows\nRESOLUTION STEPS:\n  - Verify 'sample_treatment_docs' config parameter\n  - Check that treatment document加载 successfully in extract_treatment_id_list_from_docs()\n  - Ensure patient list contains valid IDs before control generation",
+                        f"{msg}. \n\nPROBLEM: Random control selection requires treatment patients.\nLIKELY CAUSES:\n  - Treatment cohort is empty or failed to load\n  - Individual_patient_window_df contains no valid treatment rows\nRESOLUTION STEPS:\n  - Verify 'sample_treatment_docs' config parameter\n  - Check that treatment documentloading successfully in extract_treatment_id_list_from_docs()\n  - Ensure patient list contains valid IDs before control generation",
                     )
                     return None
                 random_pat_id = random.choice(patient_ids)

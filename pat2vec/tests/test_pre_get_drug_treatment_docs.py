@@ -79,7 +79,7 @@ class TestPreGetDrugTreatmentDocs(unittest.TestCase):
     @patch("pat2vec.util.pre_get_drug_treatment_docs.cohort_searcher_no_terms_fuzzy")
     def test_epic_drug_search_with_matches(self, mock_search):
         """Test Epic drug search with multiple matching records."""
-        # Both药物 contain Aspirin
+        # Bothmedications contain Aspirin
         mock_df = pd.DataFrame(
             {
                 "client_idcode": ["P1", "P2"],

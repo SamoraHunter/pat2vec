@@ -170,7 +170,7 @@ DIAGNOSTIC_ORDER_CATEGORIES = {
             "X-ray",
             "Ultrasound",
             "Mammogram",
-            "骨密度扫描 (Bone Density Test)",
+            "bone density scan (Bone Density Test)",
             "Thyroid Ultrasound",
             "Abdominal Ultrasound",
             "Pelvic Ultrasound",
