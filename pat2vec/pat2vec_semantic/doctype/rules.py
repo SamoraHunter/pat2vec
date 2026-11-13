@@ -15,6 +15,52 @@ if TYPE_CHECKING:
     import pandas as pd
 
 
+def get_description_column(df: pd.DataFrame) -> str | None:
+    """Get the appropriate description column name based on available columns.
+
+    Different data sources use different column names for document descriptions:
+    - epr_docs: 'document_description'
+    - Epic clinical notes/orders/imaging reports: 'document_Name'
+
+    Args:
+        df: Document DataFrame
+
+    Returns:
+        Column name if found, None otherwise
+
+    """
+    possible_cols = ["document_description", "document_Name"]
+
+    for col in possible_cols:
+        if col in df.columns:
+            return col
+
+    return None
+
+
+def get_text_column(df: pd.DataFrame) -> str | None:
+    """Get the appropriate text content column name based on available columns.
+
+    Different data sources use different column names for document content:
+    - mct_docs, textual_obs: 'body_analysed'
+    - Epic sources: 'document_Content'
+
+    Args:
+        df: Document DataFrame
+
+    Returns:
+        Column name if found, None otherwise
+
+    """
+    possible_cols = ["body_analysed", "document_Content"]
+
+    for col in possible_cols:
+        if col in df.columns:
+            return col
+
+    return None
+
+
 def extract_section_headers(text: str) -> list[str]:
     """Extract potential section headers from clinical text.
 
@@ -44,14 +90,27 @@ def extract_section_headers(text: str) -> list[str]:
 def score_description_patterns(
     df: pd.DataFrame,
     query_name: str,
-    desc_col: str = "document_description",
+    desc_col: str | None = None,
 ) -> np.ndarray:
     """Score documents based on description regex patterns.
 
-    Retrieves patterns from query definition and applies to
-    the document description column.
+    Automatically detects the appropriate description column based on available
+    columns in the DataFrame (e.g., 'document_description', 'document_Name').
+
+    Args:
+        df: Document DataFrame
+        query_name: Query name for pattern retrieval
+        desc_col: Optional explicit column name override
+
+    Returns:
+        Array of scores [0, 1]
+
     """
     from .queries import get_standard_query
+
+    # Auto-detect description column if not specified
+    if desc_col is None:
+        desc_col = get_description_column(df)
 
     query = get_standard_query(query_name)
 
@@ -62,7 +121,7 @@ def score_description_patterns(
 
     scores = []
     for _, row in df.iterrows():
-        desc = str(row.get(desc_col, ""))
+        desc = str(row.get(desc_col, "")) if desc_col else ""
         score = 0.0
 
         for pattern_re in compiled_patterns.values():
@@ -77,17 +136,33 @@ def score_description_patterns(
 def score_text_cues(
     df: pd.DataFrame,
     query_name: str,
-    text_col: str = "body_analysed",
+    text_col: str | None = None,
 ) -> np.ndarray:
     """Score documents based on text cue matches.
+
+    Automatically detects the appropriate text column based on available
+    columns in the DataFrame (e.g., 'body_analysed', 'document_Content').
 
     Uses coverage scoring with exponential decay to give graded scores
     that better discriminate keyword-rich documents.
     Formula: score = 1 - exp(-k * (num_matches/total_cues)) where k controls sensitivity.
 
     Negative cues reduce scores for documents matching unwanted patterns.
+
+    Args:
+        df: Document DataFrame
+        query_name: Query name for cue retrieval
+        text_col: Optional explicit column name override
+
+    Returns:
+        Array of scores [0, 1]
+
     """
     from .queries import get_standard_query
+
+    # Auto-detect text column if not specified
+    if text_col is None:
+        text_col = get_text_column(df)
 
     query = get_standard_query(query_name)
 
@@ -101,16 +176,17 @@ def score_text_cues(
 
     scores = []
     for _, row in df.iterrows():
-        text = str(row.get(text_col, "")).lower()
+        text = str(row.get(text_col, "")) if text_col else ""
+        text_lower = text.lower()
         match_count = 0
 
         for cue in cues_list:
-            if cue.lower() in text:
+            if cue.lower() in text_lower:
                 match_count += 1
 
         negative_penalty = 0
         for cue in negative_cues_list:
-            if cue.lower() in text:
+            if cue.lower() in text_lower:
                 negative_penalty += 0.25
 
         min_threshold_count = len(cues_list) * 0.3
@@ -137,12 +213,28 @@ def compute_rule_scores(
     query_name: str,
     text_col: str = "body_analysed",
     desc_col: str = "document_description",
+    config: dict | None = None,
 ) -> dict[str, np.ndarray]:
     """Compute all rule-based scores for a query.
+
+    Score methods are toggleable via config:
+        - use_section_patterns: Enable section header detection
+    - use_ngram_patterns: Enable n-gram pattern matching
+    - use_document_type_headers: Enable document type headers
+    - use_clinical_patterns: Enable clinical term patterns
+    - use_temporal_density: Enable date/time density scoring
+    - use_abbreviation_density: Enable medical abbreviation detection
+
+    All methods are disabled by default for benchmarking. Enable via config.
 
     Returns individual scores and their combination.
     """
     from .embed import normalize_scores_percentile
+
+    config = config or {}
+
+    # Default weights for baseline methods (keywords)
+    weights = {"description_patterns": 0.2, "text_cues": 0.45}
 
     scores = {
         "description_patterns": score_description_patterns(
@@ -153,11 +245,91 @@ def compute_rule_scores(
         "text_cues": score_text_cues(df, query_name, text_col=text_col),
     }
 
-    for key in ["description_patterns", "text_cues"]:
-        if key in scores:
-            scores[key] = normalize_scores_percentile(scores[key], q_low=5, q_high=95)
+    # New methods - ALL DISABLED BY DEFAULT FOR BENCHMARKING
+    use_section_patterns = config.get("use_section_patterns", False)
+    use_ngram_patterns = config.get("use_ngram_patterns", False)
+    use_document_type_headers = config.get("use_document_type_headers", False)
+    use_clinical_patterns = config.get("use_clinical_patterns", False)
+    use_temporal_density = config.get("use_temporal_density", False)
+    use_abbreviation_density = config.get("use_abbreviation_density", False)
 
-    weights = {"description_patterns": 0.25, "text_cues": 0.75}
+    if use_section_patterns:
+        from .section_patterns import score_by_section_patterns
+
+        scores["section_patterns"] = score_by_section_patterns(
+            df,
+            query_name,
+            definition=config.get("definition", ""),
+            aliases=config.get("aliases", []),
+            config=config,
+        )["section_score"]
+
+    if use_ngram_patterns:
+        from .ngram_patterns import score_by_ngram_patterns
+
+        scores["ngram_patterns"] = score_by_ngram_patterns(
+            df,
+            query_name,
+            definition=config.get("definition", ""),
+            aliases=config.get("aliases", []),
+            config=config,
+        )["ngram_score"]
+
+    if use_document_type_headers:
+        from .document_type_patterns import score_by_document_type_headers
+
+        scores["document_type_headers"] = score_by_document_type_headers(
+            df,
+            query_name,
+            aliases=config.get("aliases", []),
+        )["doctype_header_score"]
+
+    if use_clinical_patterns:
+        from .textual_patterns import score_by_clinical_patterns
+
+        scores["clinical_patterns"] = score_by_clinical_patterns(
+            df,
+            query_name,
+            definition=config.get("definition", ""),
+        )["clinical_pattern_score"]
+
+    if use_temporal_density:
+        from .textual_patterns import score_by_temporal_density
+
+        scores["temporal_density"] = score_by_temporal_density(
+            df,
+            query_name,
+        )["temporal_score"]
+
+    if use_abbreviation_density:
+        from .textual_patterns import score_by_medical_abbreviations
+
+        scores["abbreviation_density"] = score_by_medical_abbreviations(
+            df,
+            query_name,
+        )["abbr_score"]
+
+    # Normalize all rule-based scores for fair comparison
+    scores.pop("fused", None)
+    for key, value in scores.items():
+        scores[key] = normalize_scores_percentile(value, q_low=5, q_high=95)
+
+    # Add new methods to weights (all default to 0.1 when enabled)
+    if use_section_patterns:
+        weights["section_patterns"] = config.get("weight_section_patterns", 0.1)
+    if use_ngram_patterns:
+        weights["ngram_patterns"] = config.get("weight_ngram_patterns", 0.1)
+    if use_document_type_headers:
+        weights["document_type_headers"] = config.get(
+            "weight_document_type_headers",
+            0.1,
+        )
+    if use_clinical_patterns:
+        weights["clinical_patterns"] = config.get("weight_clinical_patterns", 0.1)
+    if use_temporal_density:
+        weights["temporal_density"] = config.get("weight_temporal_density", 0.1)
+    if use_abbreviation_density:
+        weights["abbreviation_density"] = config.get("weight_abbreviation_density", 0.1)
 
     weighted_sum = np.zeros(len(df))
     for term, weight in weights.items():
@@ -271,18 +443,15 @@ def compute_adaptive_threshold(
     if len(scores) == 0:
         return 0.5
 
-    p10 = np.percentile(scores, 10)
+    np.percentile(scores, 10)
     p25 = np.percentile(scores, 25)
     p_median = np.median(scores)
     p75 = np.percentile(scores, 75)
-    p90 = np.percentile(scores, 90)
+    np.percentile(scores, 90)
 
     iqr = p75 - p25
 
-    if iqr < 0.05:
-        threshold = p_median + 0.15
-    else:
-        threshold = p_median + 0.1 * iqr
+    threshold = p_median + 0.15 if iqr < 0.05 else p_median + 0.1 * iqr
 
     threshold += 0.05 * (percentile_base - 75) / 100
 
@@ -326,10 +495,7 @@ def estimate_prediction_confidence(
     mean = np.mean(scores_distribution)
     std = np.std(scores_distribution)
 
-    if std < 1e-6:
-        z_score = 0.0
-    else:
-        z_score = (score - mean) / std
+    z_score = 0.0 if std < 1e-06 else (score - mean) / std
 
     percentile = float(np.mean(scores_distribution <= score)) * 100
 
