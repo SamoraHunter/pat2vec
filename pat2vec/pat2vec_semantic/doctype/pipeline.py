@@ -145,6 +145,7 @@ def classify_documents(
             cache_dir=cache_dir,
             manager=manager,
             verbosity=verbosity,
+            config=config,
         )
         results_df = score_df
         report["queries_processed"].append(query.name)
@@ -152,8 +153,6 @@ def classify_documents(
 
     # Add unclassified detection for all documents
     if len(query_objects) > 0:
-        from .pipeline import mark_unclassified_documents
-
         query_names = [q.name for q in query_objects]
 
         # Use adaptive threshold per query - mark as unclassified if below any query's threshold
@@ -190,6 +189,7 @@ def _process_single_query(
     cache_dir: pathlib.Path,
     manager: Any,
     verbosity: int = 1,
+    config: dict | None = None,
 ) -> tuple[pd.DataFrame, dict[str, int]]:
     """Process a single query through all pipeline stages.
 
@@ -203,7 +203,18 @@ def _process_single_query(
     from .embed import compute_embed_scores
     from .rules import compute_rule_scores, fuse_rule_scores
 
+    config = config or {}
     stage_counts = {"rules": 0, "embeddings": 0, "llm_judge": 0}
+
+    # Build rule scoring config from query and main config
+    rule_config = {
+        "definition": getattr(query, "definition", ""),
+        "aliases": getattr(query, "aliases", []),
+        "use_section_patterns": config.get("use_section_patterns", False),
+        "use_ngram_patterns": config.get("use_ngram_patterns", False),
+        "weight_section_patterns": config.get("weight_section_patterns", 0.15),
+        "weight_ngram_patterns": config.get("weight_ngram_patterns", 0.15),
+    }
 
     # Stage A: Rule-based scoring (all documents)
     if verbosity >= 2:
@@ -214,6 +225,7 @@ def _process_single_query(
         query.name,
         text_col=text_col,
         desc_col=desc_col,
+        config=rule_config,
     )
     stage_counts["rules"] = len(df)
 
