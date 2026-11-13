@@ -1,5 +1,6 @@
 from datetime import date, datetime
 
+import numpy as np
 import pandas as pd
 
 
@@ -18,12 +19,19 @@ def appendAge(dataFrame: pd.DataFrame) -> pd.DataFrame:
     """
 
     def age(born):
-        born = born.split(".")[0]
-        born = datetime.strptime(born, "%Y-%m-%dT%H:%M:%S").date()
-        today = date.today()
-        return (
-            today.year - born.year - ((today.month, today.day) < (born.month, born.day))
-        )
+        if pd.isna(born) or not str(born).strip():
+            return np.nan
+        try:
+            born_str = str(born).split(".")[0].strip()
+            born = datetime.strptime(born_str, "%Y-%m-%dT%H:%M:%S").date()
+            today = date.today()
+            return (
+                today.year
+                - born.year
+                - ((today.month, today.day) < (born.month, born.day))
+            )
+        except (ValueError, AttributeError):
+            return np.nan
 
     dataFrame["age"] = dataFrame["client_dob"].apply(age)
 
@@ -44,19 +52,32 @@ def appendAgeAtRecord(dataFrame: pd.DataFrame) -> pd.DataFrame:
     """
 
     def ageAtRecord(row):
-        born = datetime.strptime(
-            row["client_dob"].split(".")[0],
-            "%Y-%m-%dT%H:%M:%S",
-        ).date()
-        updateTime = datetime.strptime(
-            row["updatetime"].split(".")[0],
-            "%Y-%m-%dT%H:%M:%S",
-        ).date()
-
-        today = updateTime
-        return (
-            today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+        dob_str = (
+            str(row["client_dob"]).split(".")[0].strip()
+            if row["client_dob"] is not None
+            else ""
         )
+        updt_str = (
+            str(row["updatetime"]).split(".")[0].strip()
+            if row["updatetime"] is not None
+            else ""
+        )
+
+        if not dob_str or not updt_str:
+            return np.nan
+
+        try:
+            born = datetime.strptime(dob_str, "%Y-%m-%dT%H:%M:%S").date()
+            updateTime = datetime.strptime(updt_str, "%Y-%m-%dT%H:%M:%S").date()
+
+            today = updateTime
+            return (
+                today.year
+                - born.year
+                - ((today.month, today.day) < (born.month, born.day))
+            )
+        except (ValueError, AttributeError):
+            return np.nan
 
     dataFrame["ageAtRecord"] = dataFrame.apply(ageAtRecord, axis=1)
     return dataFrame
@@ -89,8 +110,15 @@ def append_age_at_record_series(series: pd.Series) -> pd.Series:
         if isinstance(updatedt_value, datetime) or hasattr(updatedt_value, "strftime"):
             updatedt_value = updatedt_value.strftime("%Y-%m-%dT%H:%M:%S")
 
-        dob_str = dob_value.split(".")[0]
-        updt_str = updatedt_value.split(".")[0]
+        dob_str = str(dob_value).split(".")[0].strip() if dob_value is not None else ""
+        updt_str = (
+            str(updatedt_value).split(".")[0].strip()
+            if updatedt_value is not None
+            else ""
+        )
+
+        if not dob_str or not updt_str:
+            return np.nan
 
         born = datetime.strptime(
             dob_str.replace(" ", "T"),
