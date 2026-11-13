@@ -192,7 +192,7 @@ for feat in list(selected_features)[:10]:
 
 **Wrong approach (data leakage)**:
 ```python
-# DON'T do this! Mixes同一患者's different time windows
+# DON'T do this! Mixes same patient's different time windows
 from sklearn.model_selection import train_test_split
 
 X_train, X_test = train_test_split(feature_df, test_size=0.2)

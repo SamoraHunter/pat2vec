@@ -263,7 +263,7 @@ flowchart TD
 
             N -- Yes --> O[Get Batch Data<br/>e.g., batch_bloods]
             O --> P[Call get_* Method<br/>get_current_pat_bloods]
-            P --> Q[Transform to Features<br/>avg, max,趋势]
+            P --> Q[Transform to Features<br/>avg, max, trend]
             Q --> R[Append Column Vector]
 
             N -- No --> S[Skip Feature]
@@ -529,7 +529,7 @@ config = config_class(
 Custom CUI filters via annotation filtering:
 
 ```python
-config.annot_filter_options["cuis"] = ["C0011849", "C0023956"]  #糖尿病, 高血压
+config.annot_filter_options["cuis"] = ["C0011849", "C0023956"]  # diabetes, hypertension
 ```
 
 ## Version Information

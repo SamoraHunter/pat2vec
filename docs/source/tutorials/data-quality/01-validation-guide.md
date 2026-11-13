@@ -217,7 +217,7 @@ X_imputed_mean = feature_df.copy()
 for col in cols_with_missing:
     X_imputed_mean[col] = imputer_mean.fit_transform(feature_df[[col]])
 
-# Method 2: Median imputation (更 robust to outliers)
+# Method 2: Median imputation (more robust to outliers)
 imputer_median = SimpleImputer(strategy='median')
 
 # Method 3: KNN imputation (preserves relationships between features)

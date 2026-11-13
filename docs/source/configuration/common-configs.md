@@ -11,7 +11,7 @@ Pre-built configuration patterns for common research scenarios.
 
 ---
 
-##糖尿病 Research
+## Diabetes Research
 
 ```python
 from datetime import datetime

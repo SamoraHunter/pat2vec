@@ -7,7 +7,7 @@ By the end of this tutorial, you will be able to:
 1. Extract and aggregate individual feature types (demographics, lab results, medications)
 2. Configure annotation filtering for MedCAT concepts
 3. Build temporal feature vectors with customized time windows
-4. Apply data type filters to focus on specific临床 concept patterns
+4. Apply data type filters to focus on specificclinical concept patterns
 
 **Prerequisites:**
 - Complete [Tutorial 1](01-cohort-definition.md) or have a valid patient cohort file

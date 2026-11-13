@@ -25,9 +25,9 @@
 | Need | Recommended Docs |
 |------|------------------|
 | Quick test/dummy data | [Getting Started](./getting-started/index.md) |
-| Production use with real data | [Installation](./Installation.md) + [Configuration](./configuration/index.md) |
+| Production use with real data | [Installation](./Installation.md) + [Configuration](./configuration/common-configs.md) |
+| Document type classification | **[Rule-Based Scoring Methods](tutorials/rule-based-scoring.md)** (NEW!) |
 | Understanding concepts | [First Steps](./getting-started/first-steps.md) |
-| Specific cohort patterns | [Common Configs](./configuration/common-configs.md) |
 
 ---
 
@@ -52,5 +52,3 @@ pat2vec transforms raw electronic health records (EHR) into structured feature v
 - 📘 **Examples**: Check the [README Example Notebooks section](../README.md#example-notebooks)
 - ❓ **FAQ**: See [Frequently-Ask ed Questions](./Frequently-Ask ed-Questions.md)
 - 🛠️ **Troubleshooting**: See [Installation Troubleshooting](./Installation.md#troubleshooting)
-
----
