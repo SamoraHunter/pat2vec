@@ -118,11 +118,20 @@ class LLMJudge:
 
         try:
             import os
+            from pathlib import Path
 
             from sentence_transformers import CrossEncoder
 
-            project_root = os.getcwd()
-            local_path = os.path.join(project_root, "models", self.model_name)
+            project_root = Path(os.getcwd()).resolve()
+            models_dir = project_root / "models"
+            resolved_models_dir = models_dir.resolve()
+
+            local_path = models_dir / self.model_name
+            resolved_local_path = local_path.resolve()
+
+            if not str(resolved_local_path).startswith(str(resolved_models_dir)):
+                msg = f"Invalid model name: {self.model_name}"
+                raise ValueError(msg)
 
             if os.path.exists(local_path) and os.path.isdir(local_path):
                 self._cross_encoder = CrossEncoder(local_path)

@@ -57,8 +57,16 @@ class DocumentClassifier:
 
             from sentence_transformers import SentenceTransformer
 
-            project_root = Path.cwd()
-            local_model_path = project_root / "models" / self.model_name
+            project_root = Path.cwd().resolve()
+            models_dir = project_root / "models"
+            resolved_models_dir = models_dir.resolve()
+
+            local_model_path = models_dir / self.model_name
+            resolved_local_model_path = local_model_path.resolve()
+
+            if not str(resolved_local_model_path).startswith(str(resolved_models_dir)):
+                msg = f"Invalid model name: {self.model_name}"
+                raise ValueError(msg)
 
             if local_model_path.exists() and local_model_path.is_dir():
                 model_path = str(local_model_path)
