@@ -265,6 +265,9 @@ test_elastic_credentials.py
 # Centralized Elasticsearch configuration (auto-generated for review)
 ELASTICSEARCH_INDEX_CONFIG.json
 
+# simulation testing artifacts
+user_issues/
+
 # Model directory (sentence-transformers models)
 /models/
 models/*

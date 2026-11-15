@@ -93,6 +93,14 @@ jobs:
           docker --version
           docker ps
 
+      - name: Clean Up Pre-existing Generated Files for Local Act Runner
+        if: steps.detect_env.outputs.is_act == 'true'
+        run: |
+          echo "INFO: Cleaning up pre-existing generated directories that might have incorrect permissions..."
+          rm -rf notebooks/new_project || true
+          rm -rf notebooks/new_project_ipw || true
+          rm -rf notebooks/treatment_doc_extract || true
+
       - name: Set up Python ${{ env.PYTHON_VERSION }}
         uses: actions/setup-python@v5
         env:
