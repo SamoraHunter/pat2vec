@@ -1160,9 +1160,8 @@ def remove_file_from_paths(
         try:
             if os.path.exists(file_path):
                 os.remove(file_path)
-        except Exception as e:
-            if verbosity > 0:
-                logger.error(f"Error removing {file_path}: {e}")
+        except (PermissionError, FileNotFoundError):
+            pass
 
 
 def get_annotations_by_cui(

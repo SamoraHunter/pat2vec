@@ -37,7 +37,10 @@ def temporary_file(suffix: str = ".csv", delete: bool = True) -> Iterator[str]:
         yield temp_file.name
     finally:
         if delete and os.path.exists(temp_file.name):
-            os.remove(temp_file.name)
+            try:
+                os.remove(temp_file.name)
+            except (PermissionError, FileNotFoundError):
+                pass
 
 
 def multi_annots_to_df(

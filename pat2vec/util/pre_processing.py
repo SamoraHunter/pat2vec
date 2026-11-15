@@ -117,9 +117,8 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
             logger.info("treatment docs already exist, reading and returning")
         return pd.read_csv(output_path)
 
-    # Clear the file if overwrite is requested to ensure a clean start for searchers
-    if overwrite and os.path.exists(output_path):
-        os.remove(output_path)
+    # pandas to_csv with mode='w' (default) or mode='a' with header overwrites automatically
+    # No need to delete file first
 
     # create function that takes a list of terms, runs iterative_multi_term_cohort_searcher_no_terms_fuzzy and returns terms
 

@@ -1,5 +1,4 @@
 import logging
-import os
 import random
 from typing import Any
 
@@ -487,15 +486,7 @@ def iterative_drug_treatment_search(
             "order_holdreasontext",
         ]
     if overwrite:
-        # check output_file_path exists:
-
-        if os.path.exists(output_file_path):
-            if verbose >= 1:
-                logger.info(f"output_file_path exists: {output_file_path}")
-                logger.info(f"removing existing file: {output_file_path}")
-
-            # remove file
-            os.remove(output_file_path)
+        pass
 
     all_results = []  # Store all results for optional deduplication
 

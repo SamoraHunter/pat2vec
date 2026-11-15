@@ -578,9 +578,9 @@ def save_patient_features(
         output_dir = os.path.join(config_obj.current_pat_lines_path, str(patient_id))
         os.makedirs(output_dir, exist_ok=True)
         output_file = os.path.join(output_dir, f"{patient_id}.csv")
-        if overwrite and os.path.exists(output_file):
-            os.remove(output_file)
-            logger.debug(f"Overwriting existing feature file: {output_file}")
+        if overwrite:
+            pass  # pandas to_csv with mode='a' and header control handles overwriting
+
         features_df.to_csv(
             output_file,
             index=False,

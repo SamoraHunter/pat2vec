@@ -116,12 +116,13 @@ def _generic_merged_builder(
 
     if not all_pat_list:
         logger.warning(
-            f"No patients provided for {output_filename}. Creating empty file.",
+            f"No data provided for {output_filename}. Creating empty file.",
         )
         pd.DataFrame(columns=standard_cols).to_csv(output_file_path, index=False)
         return output_file_path
 
-    if os.path.exists(output_file_path):
+    # When overwrite=True and file exists, remove it to avoid appending duplicate headers
+    if os.path.exists(output_file_path) and overwrite:
         os.remove(output_file_path)
 
     first_write = True
