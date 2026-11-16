@@ -423,27 +423,33 @@ class ConfigSchema(BaseModel):
             raise ConfigValidationError(
                 msg,
                 config_field="processing.prefetch_pat_batches",
-                url="https://pat2vec.readthedocs.io/en/latest/configuration.html#time-window-configurations",
+                url="https://samorahunter.github.io/pat2vec/errors/IPWConfigurationError.html#prefetch-and-ipw-incompatibility",
             )
 
         if self.patient_config.individual_patient_window:
             from pat2vec.util.error_handling import ConfigValidationError
 
             if self.patient_config.individual_patient_window_df is None:
-                msg = "individual_patient_window_df must be provided when individual_patient_window is True"
+                msg = (
+                    "individual_patient_window_df must be provided when individual_patient_window is True. "
+                    "Create a DataFrame with patient IDs and event dates (e.g., diagnosis dates)."
+                )
                 raise ConfigValidationError(
                     msg,
                     config_field="patient_config.individual_patient_window_df",
-                    url="https://pat2vec.readthedocs.io/en/latest/configuration.html#individual-patient-windows",
+                    url="https://samorahunter.github.io/pat2vec/errors/IPWConfigurationError.html#missing-dataframe",
                 )
             from pat2vec.util.error_handling import ConfigValidationError
 
             if self.patient_config.sample_treatment_docs > 0:
-                msg = "sample_treatment_docs cannot be used with individual_patient_window"
+                msg = (
+                    "sample_treatment_docs cannot be used with individual_patient_window. "
+                    "IPW mode requires specific patient event dates, so random sampling is not supported."
+                )
                 raise ConfigValidationError(
                     msg,
                     config_field="patient_config.sample_treatment_docs",
-                    url="https://pat2vec.readthedocs.io/en/latest/configuration.html#sample-size-configuration",
+                    url="https://samorahunter.github.io/pat2vec/errors/IPWConfigurationError.html#sample-sampling-and-ipw-incompatibility",
                 )
 
         return self
@@ -514,7 +520,7 @@ def validate_config(config_dict: dict[str, Any]) -> ConfigSchema:
         raise ConfigValidationError(
             msg,
             config_field="top_level",
-            url="https://pat2vec.readthedocs.io/en/latest/configuration.html",
+            url="https://samorahunter.github.io/pat2vec/errors/ConfigurationError.html#validation-error",
         ) from e
 
 
@@ -555,5 +561,5 @@ def migrate_config_to_schema(config_instance) -> ConfigSchema:
         raise ConfigValidationError(
             msg,
             context={"original_config_type": type(config_instance).__name__},
-            url="https://pat2vec.readthedocs.io/en/latest/configuration.html#migration",
+            url="https://samorahunter.github.io/pat2vec/errors/ConfigurationError.html#migration-error",
         ) from e

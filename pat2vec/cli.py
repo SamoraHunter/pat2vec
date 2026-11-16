@@ -315,9 +315,13 @@ def status() -> None:
         )
 
     try:
+        from pathlib import Path
+
         from pat2vec.util.database_migrations import MigrationManager
 
-        engine_url = "sqlite:///test.db"
+        db_path = Path("/tmp/pat2vec_status_check.db")
+        db_path.unlink(missing_ok=True)
+        engine_url = f"sqlite:///{db_path}"
         manager = MigrationManager(engine_url)
         current_version = manager.get_current_version()
 
@@ -629,7 +633,7 @@ config = {{
     console.print("\n[b]Next Steps:[/b]")
     console.print("  1. Edit the configuration file with your specific settings")
     console.print("  2. For production use, set up credentials.py")
-    console.print("  3. See https://pat2vec.readthedocs.io for examples")
+    console.print("  3. See https://samorahunter.github.io/pat2vec/ for examples")
 
 
 @cli.command()
@@ -667,7 +671,7 @@ def cli_validate_config(path: str) -> None:
             Panel(
                 "[green]✓ Configuration is valid![/green]\n"
                 f"  Project: {project_dir.name}\n"
-                "See https://pat2vec.readthedocs.io for usage examples.",
+                "See https://samorahunter.github.io/pat2vec/ for usage examples.",
                 title="Success",
                 border_style="green",
             ),
@@ -677,7 +681,7 @@ def cli_validate_config(path: str) -> None:
         console.print(
             Panel(
                 f"[red]✗ Configuration validation failed:[/red]\n{e!s}\n\n"
-                "See error details above and https://pat2vec.readthedocs.io/errors/",
+                "See error details above and https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html",
                 title="Validation Error",
                 border_style="red",
             ),

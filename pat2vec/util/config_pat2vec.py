@@ -292,7 +292,7 @@ class config_class:
                         "provided_value": mode,
                         "valid_values": ["development", "staging", "production"],
                     },
-                    url="https://pat2vec.readthedocs.io/en/latest/configuration.html#deployment-mode-configuration",
+                    url="https://samorahunter.github.io/pat2vec/errors/DeploymentModeError.html",
                 )
             if deployment_mode == DeploymentMode.DEVELOPMENT:
                 testing = True
@@ -307,7 +307,11 @@ class config_class:
                 testing_elastic = False
 
         if testing and remote_dump:
-            msg = "Testing mode and remote_dump cannot be enabled simultaneously."
+            msg = (
+                "Testing mode and remote_dump cannot be enabled simultaneously. "
+                "When using test mode (dummy data generators), SFTP remote dumping is not supported. "
+                "Set `remote_dump=False` or use production mode for SFTP functionality."
+            )
             raise ConfigValidationError(
                 msg,
                 config_field="testing and remote_dump",
@@ -316,7 +320,7 @@ class config_class:
                     "remote_dump": remote_dump,
                     "reason": "Testing uses dummy data generators which don't support SFTP",
                 },
-                url="https://pat2vec.readthedocs.io/en/latest/configuration.html#test-mode-configuration",
+                url="https://samorahunter.github.io/pat2vec/errors/TestModeError.html#testing-and-remote-dump-incompatibility",
             )
 
         if prefetch_pat_batches and individual_patient_window:
@@ -349,7 +353,10 @@ class config_class:
         #: Validate IPW configuration early to prevent TypeErrors
         if individual_patient_window:
             if individual_patient_window_df is None:
-                msg = "Individual Patient Window (IPW) mode requires a valid DataFrame with patient windows."
+                msg = (
+                    "Individual Patient Window (IPW) mode requires a valid DataFrame with patient windows. "
+                    "Provide `individual_patient_window_df` with columns for patient IDs and event dates."
+                )
                 raise ConfigValidationError(
                     msg,
                     config_field="individual_patient_window_df",
@@ -357,7 +364,7 @@ class config_class:
                         "individual_patient_window": True,
                         "issue": "DataFrame is missing when IPW mode is enabled",
                     },
-                    url="https://pat2vec.readthedocs.io/en/latest/configuration.html#individual-patient-window-configuration",
+                    url="https://samorahunter.github.io/pat2vec/errors/IPWConfigurationError.html#missing-dataframe",
                 )
             # Resolve and set the ID column name early to satisfy downstream checks
             if individual_patient_id_column_name is None:
@@ -372,7 +379,12 @@ class config_class:
 
         #: Validate storage backend parameter against StorageBackend enum
         if not StorageBackend.has_value(storage_backend):
-            msg = f"Invalid storage_backend value '{storage_backend}'. Must be one of: database, filesystem"
+            msg = (
+                f"Invalid storage_backend value '{storage_backend}'. "
+                "Must be one of: database, file (or filesystem). "
+                "(database) - Uses SQLite or PostgreSQL. "
+                "(file) - Uses local directory structure."
+            )
             raise ConfigValidationError(
                 msg,
                 config_field="storage_backend",
@@ -380,7 +392,7 @@ class config_class:
                     "provided_value": storage_backend,
                     "valid_values": ["database", "filesystem"],
                 },
-                url="https://pat2vec.readthedocs.io/en/latest/configuration.html#storage-backend-configuration",
+                url="https://samorahunter.github.io/pat2vec/errors/StorageBackendError.html#invalid-storage-backend-value",
             )
 
         #: The backend for storing intermediate data ('database' or 'file').
@@ -411,7 +423,11 @@ class config_class:
         elif anonymize_documents and anonymization_model_path is not None:
             model_path = Path(anonymization_model_path)
             if not model_path.exists():
-                msg = f"Anonymization model path does not exist: {model_path}"
+                msg = (
+                    f"Anonymization model path does not exist: {model_path}. "
+                    f"Please ensure the file exists at this location or update `anonymization_model_path`. "
+                    "For testing, set `anonymize_documents=False` or provide a valid real model path for production."
+                )
                 raise ConfigValidationError(
                     msg,
                     config_field="anonymization_model_path",
@@ -419,7 +435,7 @@ class config_class:
                         "provided_path": str(model_path),
                         "working_directory": os.getcwd(),
                     },
-                    url="https://pat2vec.readthedocs.io/en/latest/configuration.html#anonymization-configuration",
+                    url="https://samorahunter.github.io/pat2vec/errors/FileNotFoundError.html#anonymization-model-path",
                 )
 
         #: If `True`, includes the 'text_sample' column in annotation outputs.
@@ -518,7 +534,11 @@ class config_class:
         ):
             _treatment_path = Path(treatment_doc_filename)
             if not _treatment_path.exists():
-                msg = f"treatment_doc_filename '{treatment_doc_filename}' does not exist. Please provide a valid file path."
+                msg = (
+                    f"treatment_doc_filename '{_treatment_path}' does not exist. "
+                    "Ensure the file is in the correct location and the path is accurate. "
+                    "You can also use `sample_treatment_docs` for quick testing with synthetic data."
+                )
                 raise ConfigValidationError(
                     msg,
                     config_field="treatment_doc_filename",
@@ -527,7 +547,7 @@ class config_class:
                         "working_directory": os.getcwd(),
                         "file_exists": False,
                     },
-                    url="https://pat2vec.readthedocs.io/en/latest/configuration.html#patient-cohort-file",
+                    url="https://samorahunter.github.io/pat2vec/errors/FileNotFoundError.html#patient-cohort-file",
                 )
 
         #: The filename for the input document containing the primary cohort list.
@@ -1451,10 +1471,18 @@ class config_class:
 
             # Print a warning if the start column name is not in the dataframe
             if start_column_name not in self.individual_patient_window_df.columns:
-                msg = f"Column '{start_column_name}' does not exist."
+                msg = (
+                    f"Column '{start_column_name}' does not exist. "
+                    f"Available columns: {list(self.individual_patient_window_df.columns)}. "
+                    "Check your individual_patient_window_df has the correct column name set via individual_patient_window_start_column_name."
+                )
                 raise ValueError(msg)
             if id_column_name not in self.individual_patient_window_df.columns:
-                msg = f"Column '{id_column_name}' does not exist."
+                msg = (
+                    f"Column '{id_column_name}' does not exist. "
+                    f"Available columns: {list(self.individual_patient_window_df.columns)}. "
+                    "Check your individual_patient_window_df has the correct patient ID column name."
+                )
                 raise ValueError(msg)
             # print debug message about start column name, offset column name, end date column name, median time between start and end date
             if self.verbosity >= 1:
@@ -1915,7 +1943,7 @@ class config_class:
                     "invalid_keys": sorted_invalid,
                     "valid_keys": sorted_valid,
                 },
-                url="https://pat2vec.readthedocs.io/en/latest/configuration.html#feature-extraction-options",
+                url="https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html",
             )
 
     def _levenshtein_distance(self, s1: str, s2: str) -> int:
