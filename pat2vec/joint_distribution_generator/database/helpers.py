@@ -230,8 +230,7 @@ def get_pat2vec_tables(db_path: str, include_annotations: bool = True) -> list[s
         ['raw_data_raw_epr_docs', 'annotations_ann_epr_docs']
 
     """
-    conn = sqlite3.connect(db_path)
-    try:
+    with sqlite3.connect(db_path) as conn:
         cursor = conn.cursor()
         if include_annotations:
             tables_query = (
@@ -241,10 +240,7 @@ def get_pat2vec_tables(db_path: str, include_annotations: bool = True) -> list[s
         else:
             tables_query = "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'raw_data_%'"
         cursor.execute(tables_query)
-        tables = [t[0] for t in cursor.fetchall()]
-    finally:
-        conn.close()
-    return tables
+        return [t[0] for t in cursor.fetchall()]
 
 
 def get_pat2vec_config(
