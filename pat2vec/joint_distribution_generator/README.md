@@ -48,12 +48,54 @@ pip install copulas
 
 ### Phase 1: Learning/Analysis
 
+#### Option A: Using Helper Function (Recommended for pat2vec data)
+
+The `get_pat2vec_config()` helper automatically discovers and configures all pat2vec-generated tables:
+
+```python
+from pat2vec.joint_distribution_generator import JointDistributionGenerator
+from pat2vec.joint_distribution_generator.database.helpers import get_pat2vec_config
+
+# Automatically detect all raw_data_* and annotations_* tables
+config = get_pat2vec_config("patmaker_output.db")
+
+generator = JointDistributionGenerator(config)
+generator.connect()
+
+df = generator.load_and_analyze()
+results = generator.analyze_distributions()  # Learn distributions
+fitting_results = generator.fit_distributions()  # Fit parametric models
+
+# Results saved to output directory
+output_dir = "model_output"
+```
+
+#### Option B: Manual Configuration (Advanced)
+
+If you need fine-grained control over which tables to include:
+
 ```python
 from pat2vec.joint_distribution_generator import JointDistributionGenerator, DatabaseConfig, DatabaseType
 
 config = DatabaseConfig(
     db_type=DatabaseType.LEGACY,
     db_path="patmaker_output.db",
+    tables=[
+        "raw_data_raw_bmi",           # Pat2vec creates tables with prefix: raw_data_raw_*
+        "raw_data_raw_demographics",
+        "raw_data_raw_bloods",
+    ],
+    id_column="client_idcode",
+    time_columns={
+        "raw_data_raw_bmi": "updatetime",
+        "raw_data_raw_demographics": "updatetime",
+        "raw_data_raw_bloods": "updatetime",
+    },
+    value_columns={
+        "raw_data_raw_bmi": ["obscatalogmasteritem_displayname", "observation_valuetext_analysed"],
+        "raw_data_raw_demographics": [],  # No additional value columns needed
+        "raw_data_raw_bloods": ["basicobs_value_numeric", "basicobs_itemname_analysed"],
+    },
 )
 
 generator = JointDistributionGenerator(config)
@@ -123,25 +165,64 @@ generator.save_results(output_dir, cohort, output_format="db")
 
 ## Advanced Usage
 
-### Filter by Tables
+### Option C: Manually Discovering pat2vec Tables
+
+If you're unsure which tables exist in your database:
+
+```python
+from pat2vec.joint_distribution_generator.database.helpers import get_pat2vec_tables, get_table_info
+
+# Get all table names
+tables = get_pat2vec_tables("patmaker_output.db")
+print(f"Tables available: {tables}")
+
+# Get detailed schema info for each table
+table_info = get_table_info("patmaker_output.db")
+for table, info in table_info.items():
+    print(f"{table}: time_col={info['time_col']}, value_cols={info['value_cols']}")
+```
+
+## Important: DatabaseConfig Helper Methods and pat2vec Table Naming
+
+### Using Pat2vec-Generated Data
+
+Pat2vec creates tables with the prefix `raw_data_raw_*` (e.g., `raw_data_raw_bmi`, `raw_data_raw_demographics`). Use these helper functions for most use cases:
+
+| Function | Purpose |
+|----------|---------|
+| `get_pat2vec_config()` | Auto-detect all tables and configure automatically (recommended) |
+| `get_pat2vec_tables()` | List available pat2vec tables in database |
+| `get_table_info()` | Get column information for each table |
+
+### Legacy Helper Methods
+
+The `DatabaseConfig.create_legacy_config()` and `create_epic_config()` helper methods are provided for compatibility with older Elasticsearch/Epic databases. **These use different table names than pat2vec:**
+
+- Old helper uses: `epr_documents`, `observations`, `basic_observations`
+- Pat2vec creates: `raw_data_raw_epr_docs`, `raw_data_raw_demographics`, `raw_data_raw_bloods`
+
+**For pat2vec-generated data, use `get_pat2vec_config()` instead of `create_legacy_config()`.**
+
+```python
+# For pat2vec data (recommended):
+from pat2vec.joint_distribution_generator.database.helpers import get_pat2vec_config
+
+config = get_pat2vec_config("patmaker_output.db")
+
+# For legacy/old Elasticsearch databases:
+from pat2vec.joint_distribution_generator.data_models.database import DatabaseConfig, DatabaseType
+
+config = DatabaseConfig.create_legacy_config("legacy_db.db")
+```
+
+## Alternative: Explicit Table Selection
 
 Generate only specific tables:
 
 ```python
 cohort = generator.generate_synthetic_cohort(
     num_patients=50,
-    source_tables=["observations", "basic_observations"],
-)
-```
-
-### Exclude Annotation Tables
-
-Skip annotation-specific tables:
-
-```python
-cohort = generator.generate_synthetic_cohort(
-    num_patients=100,
-    include_annotations=False,
+    source_tables=["raw_data_raw_bloods", "raw_data_raw_demographics"],
 )
 ```
 

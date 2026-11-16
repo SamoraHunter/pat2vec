@@ -41,8 +41,7 @@ openpyxl
 pydot
 pyodbc
 python-tds
-sdv>=1.9.0
-copulas>=0.14.0
+sdv
 statsmodels
 umls-api
 wordcloud

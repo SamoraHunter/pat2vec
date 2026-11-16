@@ -128,42 +128,47 @@ patient_003,2020-03-25
 
 ```python
 from datetime import datetime
-from dateutil.relativedelta import relativedelta
 
-from pat2vec import config_class, main
+from pat2vec.util.config_pat2vec import config_class
+from pat2vec.main_pat2vec import main
+from pat2vec.util.helper_functions import get_all_features
 
 # Configure extraction
 config = config_class(
     treatment_doc_filename="cohort.csv",  # Your patient list
     proj_name="my_analysis",
 
-    # Select data sources
-    demo=True,
-    bmi=True,
-    bloods=True,
+    # Select data sources using main_options dict
+    main_options={
+        "demo": True,
+        "bmi": True,
+        "bloods": True,
+    },
 
     # Time window: 5 years looking back from start_date
     start_date=datetime(2020, 1, 1),
     years=5,
     lookback=True,
 
+    # Ensure global_start_year and global_end_year are set for test mode
+    global_start_year=2015,
+    global_end_year=2025,
+
     # Use dummy data during setup/testing
     testing=True,  # Set to False when ready for production data
 )
 
-# Run extraction
-pipeline = main(config_obj=config, cogstack=True)
+pat2vec_obj = main(config_obj=config, cogstack=True)
 
-print(f"Processed {len(pipeline.all_patient_list)} patients")
-```
+print(f"Processed {len(pat2vec_obj.all_patient_list)} patients")
 
-### Step 5: Retrieve Results
+# Process each patient in the cohort (REQUIRED - data is only saved when pat_maker(i) is called)
+for i in range(len(pat2vec_obj.all_patient_list)):
+    pat2vec_obj.pat_maker(i)
 
-```python
-from pat2vec.util.helper_functions import get_all_features
-import pandas as pd
+print(f"Extracted features for {len(pat2vec_obj.all_patient_list)} patients")
 
-# Get aggregated features
+# Get aggregated features from database
 df = get_all_features(config)
 
 # Save to CSV
