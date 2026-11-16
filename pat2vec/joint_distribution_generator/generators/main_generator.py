@@ -550,51 +550,45 @@ class JointDistributionGenerator:
             import sqlite3
 
             db_path = str(output_path / f"{filename}.sqlite")
-            conn = sqlite3.connect(db_path)
+            with sqlite3.connect(db_path) as conn:
+                tables_created = set()
+                for patient in results:
+                    for record in patient.get("records", []):
+                        source_table = record.get("source_table", "generated_records")
+                        if not source_table:  # Skip empty source_table
+                            continue
+                        if source_table not in tables_created:
+                            columns = ["record_id", "patient_id"] + [
+                                k
+                                for k, v in record.items()
+                                if k not in ["record_id", "patient_id"]
+                            ]
+                            col_def = ", ".join(
+                                ["patient_id TEXT", "record_id TEXT PRIMARY KEY"]
+                                + [f"{c} TEXT" for c in columns[2:]],
+                            )
+                            conn.execute(
+                                f"CREATE TABLE IF NOT EXISTS {source_table} ({col_def})",
+                            )
+                            tables_created.add(source_table)
 
-            # First create all table schemas
-            tables_created = set()
-            for patient in results:
-                for record in patient.get("records", []):
-                    source_table = record.get("source_table", "generated_records")
-                    if not source_table:  # Skip empty source_table
-                        continue
-                    if source_table not in tables_created:
+                for patient in results:
+                    for record in patient.get("records", []):
+                        source_table = record.get("source_table", "generated_records")
                         columns = ["record_id", "patient_id"] + [
                             k
                             for k, v in record.items()
                             if k not in ["record_id", "patient_id"]
                         ]
-                        col_def = ", ".join(
-                            ["patient_id TEXT", "record_id TEXT PRIMARY KEY"]
-                            + [f"{c} TEXT" for c in columns[2:]],
-                        )
+                        values = [record.get(c) for c in columns]
+
+                        placeholders = ", ".join(["?" for _ in columns])
+                        col_str = ", ".join(columns)
+
                         conn.execute(
-                            f"CREATE TABLE IF NOT EXISTS {source_table} ({col_def})",
+                            f"INSERT INTO {source_table} ({col_str}) VALUES ({placeholders})",
+                            values,
                         )
-                        tables_created.add(source_table)
-
-            # Now insert data
-            for patient in results:
-                for record in patient.get("records", []):
-                    source_table = record.get("source_table", "generated_records")
-                    columns = ["record_id", "patient_id"] + [
-                        k
-                        for k, v in record.items()
-                        if k not in ["record_id", "patient_id"]
-                    ]
-                    values = [record.get(c) for c in columns]
-
-                    placeholders = ", ".join(["?" for _ in columns])
-                    col_str = ", ".join(columns)
-
-                    conn.execute(
-                        f"INSERT INTO {source_table} ({col_str}) VALUES ({placeholders})",
-                        values,
-                    )
-
-            conn.commit()
-            conn.close()
             filepath = db_path
         else:
             msg = f"Unsupported format: {output_format}"
