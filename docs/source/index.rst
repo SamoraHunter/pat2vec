@@ -25,11 +25,23 @@ Welcome to pat2vec's documentation!
    tutorials/data-science/01-ml-dataset-preparation
 
 .. toctree::
-   :maxdepth: 2
-   :caption: Data Quality & Troubleshooting
+    :maxdepth: 2
+    :caption: Data Quality & Troubleshooting
 
-   tutorials/data-quality/01-validation-guide
-   tutorials/TROUBLESHOOTING
+    tutorials/data-quality/01-validation-guide
+    tutorials/TROUBLESHOOTING
+
+.. toctree::
+    :maxdepth: 2
+    :caption: Error Reference
+
+    errors/DeploymentModeError
+    errors/TestModeError
+    errors/IPWConfigurationError
+    errors/StorageBackendError
+    errors/FileNotFoundError
+    errors/ConfigurationValidation
+    errors/TestingBestPractices
 
 .. toctree::
    :maxdepth: 2

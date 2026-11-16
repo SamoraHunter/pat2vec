@@ -73,7 +73,7 @@ The time series spans up to 25 years retrospectively, aligned to each patient's 
 For more workflows, see:
 - [Semantic Search Examples](notebooks/semantic/)
 - [Cookbook](notebooks/cookbook/) - Longitudinal cohorts, survival analysis, case-control studies
-- [Documentation](https://pat2vec.readthedocs.io/en/latest/examples/)
+- [Documentation](https://samorahunter.github.io/pat2vec/Configuration-Guide.html)
 
 ## Requirements
 
