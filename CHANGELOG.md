@@ -10,75 +10,80 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 This document summarizes all changes made to the pat2vec repository since the last release (v0.3.4). The development branch (`dev`) contains unreleased features, fixes, and improvements that may be included in future releases.
 
 ### Added
-
-- Add anonymization configuration parameters for selective document table anonymization (`ad3a8e40b`)
-- Integrate anonymization into annotation batch save workflow (`62ffbc59a`)
-- Integrate anonymization into Elasticsearch data fetch operations (`8d91a8e02`)
-- Support CSV mode for renaming anonymized columns in output files (`a4af2f942`)
-- Add DummyDeIdAnonymizer class for testing workflows and improved production flow (`e03899585`)
-- Add halt_if_production_credentials helper function to prevent accidental production operations during testing (`81412d55e`, `a15f29d0a`)
-- Track patient processing state in database with new workflow status fields (`ae6f670b2`)
-- Add progress bar support for annotation methods and fix save_annotations_to_db schema evolution (`9fca7196c`)
-- Implement LLM-based document classification and semantic clustering methods (`d4cdbc94c`, `acd81b238`, `2d81151f2`)
-- Add document type classification pipeline for automatic text categorization (`d2d8e407c`)
-- Support PyPI mirror installation with improved dependency management (`67acd9ca2`)
-- Validate DeIdModel file exists before processing raw documents (`96eb96162`)
-- Add comprehensive SQL identifier validation to prevent injection attacks (`3e8454e27`)
-- Implement selective document table anonymization via anonymize_before_save flag (`63bc5d516`)
-- Add database storage support for patient processing state tracking (`ae6f670b2`)
-- Add comprehensive documentation structure with updated guides and tutorials (`cb0d9e1c1`)
-- Expose LLM clustering methods in public API with enhanced documentation (`2d81151f2`)
+- improve test reliability and code formatting (`c28a5dc49`)
+- add patient list validation and configurable output path (`d72d2ccb8`)
+- add pat2vec table discovery helpers (`7c400e193`)
+- add end-to-end patmaker notebook and test workflow example (`fe6a184ef`)
+- add integration tests (`b8e1e2cf7`)
+- add component validation tests (`294fa3a14`)
+- add synthetic patient data generator (`098f05095`)
+- add document classification benchmark utilities (`91bfbe2c4`)
+- add pattern-based scoring methods for clinical document classification (`7aceb0b17`)
+- improve LLM judge reliability and aggregation (`cee1a30f9`)
+- add rule scoring engine and percentile-based threshold calculation (`f43e6a5eb`)
+- add model versioning and query caching to SemanticSearch (`32379276b`)
+- add Pat2VecProject.get_patient_list() method (`55adcc4a4`)
+- update mocks for ollama health check endpoint (`32bdf0053`)
+- configure offline HuggingFace mode and mock SentenceTransformer (`96143dd29`)
+- add get_patient_list tests (`806c6a0c1`)
+- add regression tests for duplicate batch initialization (`44f8a2359`)
+- use INSERT OR IGNORE for idempotent batch initialization (`052f9adba`)
+- add test for CSV mode anonymized column renaming (`16553a50e`)
 
 ### Changed
-
-- Promote column renaming log level from debug to info for better operational visibility (`21fb7e17d`)
-- Update semantic search demo notebooks with outputs for better clarity (`3a84b7b4e`, `f79341697`)
-- Use `Path.cwd()` instead of hardcoded `/workspaces/pat2vec` path in semantic search for better portability (`e59a6231b`)
-- Update cache directory paths and model loading logic to be more robust (`522a33087`)
-- Standardize datetime import alias across utility modules for consistency (`4484a06aa`)
-- Use tmp_path_factory for temporary directory management in tests with improved cleanup (`4aabee07b`)
-- Remove redundant results variable in pat2vec_get_methods module (`f62e636fc`)
-- Optimize bulk patient state initialization with efficient database operations (`e22cac60e`)
-- Standardize cohort profile export paths to use `/tmp` directory for test isolation (`98103f198`)
-- Reorder sections in live_example_usage.ipynb to match current production workflow (`10e81a297`)
-- Clarify notebook selection guidelines and testing vs production workflows in README (`38759ff3f`, `bdb3d5952`)
-- Consolidate filter value handling and logging in main_pat2vec module (`34ddf37de`)
-- Remove duplicate feature_list assignment in CLI module (`df962b5b1`)
-- Improve error handling with detailed debugging information for MedCAT operations (`af3e230b7`, `d264150f0`)
-- Simplify anonymize_before_save configuration across modules (`31b37c09e`)
+- update URLs to GitHub Pages and add error reference docs (`416416d71`)
+- update README with new configuration pattern (`abc6ebf6a`)
+- update dependencies and CI cleanup for act runner (`ea4d9c16b`)
+- add document classification quickstart and benchmark demos (`0ab021bd0`)
+- update rule-based scoring documentation (`2aee20785`)
+- clean up config example and installation guide (`4278446d6`)
+- add mypy type checking configuration (`d10220333`)
+- update documentation with benchmarking section (`57b52aabd`)
+- add comprehensive documentation structure (`cb0d9e1c1`)
 
 ### Fixed
-
-- Address LLM classification index handling issues in clustering module (`aa5324c8a`)
-- Handle missing Elasticsearch connection parameters during testing mode (`d0d6ec89b`)
-- Fix flaky test skipped conditions in document discovery tests (`2fe86a98d`)
-- Remove debug prints and fix test code for reliable CI/CD execution (`df2e9a5`, `d0d6ec89b`)
-- Ensure FileNotFound error is properly caught during anonymization validation (`3e41f4b4a`)
-- Fix CSV mode support in column renaming functionality with comprehensive tests (`16553a50e`, `a4af2f942`)
-- Handle edge cases and annotation exclusion in raw document anonymization workflow (`7569a78b7`)
+- validate model paths to prevent directory traversal (`4d254d984`)
+- handle null/missing dates gracefully (`889273538`)
+- handle empty dataframes by returning properly shaped arrays (`87c4ad1a8`)
+- use mock model when PAT2VEC_SKIP_MODEL_CHECK is set (`8cc67f3f3`)
+- handle NaN/None/NaT values for SQLite compatibility (`6dc51d22b`)
+- configure Elasticsearch with security disabled and improve error messages (`8bd23ad18`)
+- add CSV mode support for renaming anonymized columns (`a4af2f942`)
 
 ### Refactored
-
-- Implement comprehensive text column definitions for document anonymization (`76253f257`)
-- Extract text column mapping logic with improved code organization (`76253f257`)
-- Add docstrings and helper functions to annotation methods in post_processing module (`d264150f0`)
-- Standardize unit test infrastructure for clustering with comprehensive coverage (`cb494aa19`, `acd81b238`)
-- Add LLM document classification tests and memory-efficient clustering validation (`acd81b238`, `b0ce6b37e`)
-- Update formatting and configuration files to align with project style guide (`b0ce6b37e`, `ec7091aa1`)
-- Streamline CLI argument parsing by removing duplicate assignments (`df962b5b1`)
+- centralize URL updates and improve error message context (`2fe4bd8cc`)
+- improve validation error messages with actionable guidance (`3d44e5710`)
+- improve error handling for version compatibility (`708ab7c44`)
+- remove redundant file deletion before write (`9c5691072`)
+- use graceful file removal for database teardown (`5539477f1`)
+- format code cells for consistency (`90367a0af`)
+- fix Jupyter notebook code formatting (`2e3f9d9d4`)
+- improve column handling and code clarity in core modules (`1c74d56e0`)
+- add AUC import to evaluate module (`5411a374d`)
+- integrate pattern scoring into classify_documents pipeline (`2905fc1b9`)
+- expand rule scoring with pattern methods and column auto-detection (`3e6b026a7`)
+- normalize scores and improve rule thresholding (`b26efa4ca`)
+- clean up live_example_usage.ipynb configuration (`37f4a2523`)
+- add local model check and mocking support (`ce945d2f1`)
+- check local models before downloading in ChunkRetriever (`4567ffc3a`)
+- add model version support to document type modules (`2b8dddd02`)
+- deps: add rank-bm25 dependency for BM25 baseline calculation (`a5ec99705`)
+- fix type annotation and add changelog generation (`b652f8c82`)
+- simplify temp directory management for notebooks (`44f9874a9`)
+- simplify model loading and HDBSCAN error handling (`a4fc7ae8a`)
+- normalize similarity scores for confidence calculations (`ffddd69f3`)
+- simplify anonymize_before_save configuration (`31b37c09e`)
+- style(tests): auto-fix trailing comma linting issues (`ec7091aa1`)
 
 ### Removed
-
-- Remove obsolete progress print statements from production code (`3d4b7e8`, `f14b9b9`)
-- Delete legacy test artifacts and deprecated test files (`5e1c32b`, `d38224a`)
+- None in this release cycle.
 
 ### Deprecated
-
 - None in this release cycle.
 
 ### Security
-
 ---
+
 
 ## [0.3.4] - 2026-06-02
 
