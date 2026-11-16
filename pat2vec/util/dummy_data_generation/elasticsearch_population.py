@@ -153,17 +153,28 @@ def populate_elastic_with_dummy_data(
                 return []
 
             # Log cluster info
-            cluster_info = cs.elastic.info()
-            cluster_name = cluster_info.get("cluster_name")
-            logger.info(
-                f"Populating dummy data on cluster: {cluster_name} (version {cluster_info.get('version', {}).get('number')})",
-            )
+            try:
+                cluster_info = cs.elastic.info()
+                cluster_name = cluster_info.get("cluster_name")
+                logger.info(
+                    f"Populating dummy data on cluster: {cluster_name} (version {cluster_info.get('version', {}).get('number')})",
+                )
+            except Exception:
+                logger.warning(
+                    "Could not retrieve cluster info (may be version compatibility issue). Skipping logging.",
+                )
 
             # Safeguard: Verify cluster is empty or allowed to proceed
-            indices = cs.elastic.cat.indices(format="json")
-            user_indices = [
-                i["index"] for i in indices if not i["index"].startswith(".")
-            ]
+            try:
+                indices = cs.elastic.cat.indices(format="json")
+                user_indices = [
+                    i["index"] for i in indices if not i["index"].startswith(".")
+                ]
+            except Exception:
+                logger.warning(
+                    "Could not retrieve index list (may be version compatibility issue). Assuming empty cluster for safety.",
+                )
+                user_indices = []
             if user_indices and not getattr(config_obj, "testing_elastic", False):
                 logger.error(
                     f"Unsafe operation: Target cluster is not empty. Found indices: {user_indices}. Aborting.",

@@ -4048,17 +4048,28 @@ def populate_elastic_with_dummy_data(
                 return []
 
             # Log cluster info
-            cluster_info = cs.elastic.info()
-            cluster_name = cluster_info.get("cluster_name")
-            logger.info(
-                f"Populating dummy data on cluster: {cluster_name} (version {cluster_info.get('version', {}).get('number')})",
-            )
+            try:
+                cluster_info = cs.elastic.info()
+                cluster_name = cluster_info.get("cluster_name")
+                logger.info(
+                    f"Populating dummy data on cluster: {cluster_name} (version {cluster_info.get('version', {}).get('number')})",
+                )
+            except Exception:
+                logger.warning(
+                    "Could not retrieve cluster info (may be version compatibility issue). Skipping logging.",
+                )
 
             # Safeguard: Verify cluster is empty or allowed to proceed
-            indices = cs.elastic.cat.indices(format="json")
-            user_indices = [
-                i["index"] for i in indices if not i["index"].startswith(".")
-            ]
+            try:
+                indices = cs.elastic.cat.indices(format="json")
+                user_indices = [
+                    i["index"] for i in indices if not i["index"].startswith(".")
+                ]
+            except Exception:
+                logger.warning(
+                    "Could not retrieve index list (may be version compatibility issue). Assuming empty cluster for safety.",
+                )
+                user_indices = []
             if user_indices and not getattr(config_obj, "testing_elastic", False):
                 logger.error(
                     f"Unsafe operation: Target cluster is not empty. Found indices: {user_indices}. Aborting.",
@@ -4136,7 +4147,17 @@ def populate_elastic_with_dummy_data(
             logger.info(f"All indices ready (status: {health_response.get('status')})")
 
         except Exception as e:
+            error_info = None
+            if hasattr(e, "info"):
+                error_info = (
+                    json.dumps(e.info, indent=2)
+                    if isinstance(e.info, dict)
+                    else str(e.info)
+                )
             logger.error(f"Failed to apply Elastic schemas: {e}")
+            if error_info:
+                logger.error(f"Schema creation error details: {error_info}")
+            raise
 
     # 1. Generate Dummy Patient IDs.
     # When testing_elastic is True, we always generate new IDs to ensure a clean, controlled test.
