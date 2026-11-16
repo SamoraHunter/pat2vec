@@ -1,7 +1,9 @@
 """Loader for Epic system data."""
 
 import logging
+import re
 import sqlite3
+from typing import Final
 
 import pandas as pd
 
@@ -10,6 +12,19 @@ from pat2vec.joint_distribution_generator.data_models.database import DatabaseCo
 from .base_loader import BaseDataLoader
 
 logger = logging.getLogger(__name__)
+
+_TABLE_NAME_PATTERN: Final = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
+_COLUMN_NAME_PATTERN: Final = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
+
+
+def _is_valid_table_name(name: str) -> bool:
+    """Validate table name contains only allowed characters."""
+    return bool(_TABLE_NAME_PATTERN.match(name))
+
+
+def _is_valid_column_name(name: str) -> bool:
+    """Validate column name contains only allowed characters."""
+    return bool(_COLUMN_NAME_PATTERN.match(name))
 
 
 class EpicDataLoader(BaseDataLoader):
@@ -87,12 +102,17 @@ class EpicDataLoader(BaseDataLoader):
             existing_value_cols = []
             if table in self.config.value_columns:
                 for col in self.config.value_columns[table]:
-                    try:
-                        cursor = self.connection.cursor()
+                    if not _is_valid_table_name(table) or not _is_valid_column_name(
+                        col,
+                    ):
+                        logger.warning(
+                            f"Invalid table/column name: {table}.{col}, skipping",
+                        )
+                        continue
+                    cursor = self.connection.cursor()
+                    with cursor:
                         cursor.execute(f'SELECT {col} FROM "{table}" LIMIT 1')
                         existing_value_cols.append(col)
-                    except Exception as e:
-                        logger.debug(f"Column {col} not in table {table}: {e}")
 
             columns_to_select.extend(existing_value_cols)
 
@@ -166,13 +186,14 @@ class EpicDataLoader(BaseDataLoader):
 
     def get_table_columns(self, table_name: str) -> list[str]:
         """Get column names for a specific Epic table."""
-        self.ensure_connected()
-        try:
-            self.cursor.execute(f"PRAGMA table_info({table_name})")
-            return [row[1] for row in self.cursor.fetchall()]
-        except Exception as e:
-            logger.error(f"Failed to get columns for {table_name}: {e}")
+        if not _is_valid_table_name(table_name):
+            logger.error(f"Invalid table name: {table_name}")
             return []
+        self.ensure_connected()
+        cursor = self.connection.cursor()
+        with cursor:
+            cursor.execute(f"PRAGMA table_info({table_name})")
+            return [row[1] for row in cursor.fetchall()]
 
     def execute_query(self, query: str, params=None) -> pd.DataFrame:
         """Execute a custom SQL query on Epic database."""
