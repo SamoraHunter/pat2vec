@@ -2289,7 +2289,8 @@ def merge_appointments_csv(
         )
 
     proj_name = config_obj.proj_name
-    output_dir = os.path.join(proj_name, "outputs")
+    root_path = getattr(config_obj, "root_path", "")
+    output_dir = os.path.join(root_path or "", proj_name, "outputs")
     os.makedirs(output_dir, exist_ok=True)
     merged_path = os.path.join(output_dir, "merged_appointments.csv")
 

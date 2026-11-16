@@ -197,6 +197,13 @@ def extract_treatment_id_list_from_docs(config_obj: Any) -> list[str]:
         # Safely sample the DataFrame.
         docs = docs.sample(n_samples)
 
+    # Warn if patient list is empty after loading
+    if docs.empty:
+        _logger.warning(
+            f"File '{treatment_doc_path}' contains only headers with no data rows. "
+            "The system will fall back to default test data for processing.",
+        )
+
     # Extract the unique client IDs from the document
     return list(docs[config_obj.patient_id_column_name].unique())
 
