@@ -11,8 +11,13 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from .embed import normalize_scores_percentile
+
 if TYPE_CHECKING:
     import pandas as pd
+
+
+EXPONENTIAL_DECAY_K = 2.5
 
 
 def get_description_column(df: pd.DataFrame) -> str | None:
@@ -172,7 +177,7 @@ def score_text_cues(
     cues_list = query.text_cues
     negative_cues_list = getattr(query, "negative_cues", []) or []
 
-    k = 2.5
+    k = EXPONENTIAL_DECAY_K
 
     scores = []
     for _, row in df.iterrows():
@@ -229,8 +234,6 @@ def compute_rule_scores(
 
     Returns individual scores and their combination.
     """
-    from .embed import normalize_scores_percentile
-
     config = config or {}
 
     # Default weights for baseline methods (keywords)
