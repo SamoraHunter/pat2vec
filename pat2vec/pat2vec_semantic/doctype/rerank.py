@@ -6,9 +6,13 @@ import logging
 import os
 import re
 import warnings
-from typing import Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import requests
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -20,9 +24,11 @@ def _load_ollama_config() -> tuple[str, str]:
         Tuple of (OLLAMA_URL, OLLAMA_MODEL)
 
     """
+    from pat2vec.util.path_safety import safe_file_read
+
     env_path = None
 
-    # Try to find .env in multiple locations
+    # Try to find .env in multiple locations - validate each path
     possible_paths = [
         "pat2vec/.env",
         ".env",
@@ -31,8 +37,12 @@ def _load_ollama_config() -> tuple[str, str]:
 
     for path in possible_paths:
         if os.path.exists(path):
-            env_path = path
-            break
+            try:
+                safe_file_read(Path.cwd(), path)
+                env_path = path
+                break
+            except (ValueError, FileNotFoundError):
+                continue
 
     ollama_url = None
     ollama_model = None
@@ -406,7 +416,7 @@ Response:"""
 
 
 def route_to_judge(
-    df,
+    df: pd.DataFrame,
     fused_scores: list[float] | tuple[float, ...],
     low_threshold: float = 0.25,
     high_threshold: float = 0.75,
