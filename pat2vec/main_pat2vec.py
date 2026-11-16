@@ -317,13 +317,13 @@ class main:
             except FileNotFoundError:
                 msg = f"Filter file not found: {self.json_filter_path}"
                 _logger.error(
-                    f"{msg}. \n\nPROBLEM: Cannot apply CUI filtering without filter configuration.\nLIKELY CAUSES:\n  - Filter path is incorrect or file doesn't exist\n  - Working directory changed after setting the filter path\nRESOLUTION STEPS:\n  - Verify the path '{self.json_filter_path}' exists and is accessible\n  - Update json_filter_path in main_pat2vec.py initialization\n  - See docs: https://pat2vec.readthedocs.io/en/latest/configuration.html#filter-configuration",
+                    f"{msg}. \n\nPROBLEM: Cannot apply CUI filtering without filter configuration.\nLIKELY CAUSES:\n  - Filter path is incorrect or file doesn't exist\n  - Working directory changed after setting the filter path\nRESOLUTION STEPS:\n  - Verify the path '{self.json_filter_path}' exists and is accessible\n  - Update json_filter_path in main_pat2vec.py initialization\n  - See docs: https://samorahunter.github.io/pat2vec/errors/FileNotFoundError.html",
                 )
                 return
             except json.JSONDecodeError as e:
                 msg = f"Invalid JSON in filter file {self.json_filter_path}"
                 _logger.error(
-                    f"{msg}: {e}. \n\nPROBLEM: Filter configuration file contains malformed JSON.\nLIKELY CAUSES:\n  - Missing or extra commas in JSON array/object\n  - Unescaped special characters\n  - Trailing whitespace after closing braces\nRESOLUTION STEPS:\n  - Use a JSON validator (like jsonlint.com) to check {self.json_filter_path}\n  - Ensure the file follows proper JSON syntax with matching brackets\n  - See docs: https://pat2vec.readthedocs.io/en/latest/configuration.html#filter-configuration",
+                    f"{msg}: {e}. \n\nPROBLEM: Filter configuration file contains malformed JSON.\nLIKELY CAUSES:\n  - Missing or extra commas in JSON array/object\n  - Unescaped special characters\n  - Trailing whitespace after closing braces\nRESOLUTION STEPS:\n  - Use a JSON validator (like jsonlint.com) to check {self.json_filter_path}\n  - Ensure the file follows proper JSON syntax with matching brackets\n  - See docs: https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html",
                 )
 
             projects = json_data.get("projects", [])
@@ -2035,7 +2035,7 @@ class main:
             except Exception as e:
                 msg = f"Failed to save annotations to table {table_name}"
                 _logger.error(
-                    f"{msg}: {e}. \n\nPROBLEM: Unable to persist annotation data to the configured database.\nLIKELY CAUSES:\n  - Database connection lost during write operation\n  - Insufficient permissions to write to table '{table_name}'\n  - Table schema mismatch with provided data columns\nRESOLUTION STEPS:\n  - Check database connectivity and credentials\n  - Verify database user has INSERT/SELECT privileges on {table_name}\n  - Compare DataFrame columns with expected table schema\n  - See docs: https://pat2vec.readthedocs.io/en/latest/configuration.html#database-configuration",
+                    f"{msg}: {e}. \n\nPROBLEM: Unable to persist annotation data to the configured database.\nLIKELY CAUSES:\n  - Database connection lost during write operation\n  - Insufficient permissions to write to table '{table_name}'\n  - Table schema mismatch with provided data columns\nRESOLUTION STEPS:\n  - Check database connectivity and credentials\n  - Verify database user has INSERT/SELECT privileges on {table_name}\n  - Compare DataFrame columns with expected table schema\n  - See docs: https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html",
                 )
                 raise
 
@@ -2102,7 +2102,7 @@ class main:
                 current_pat_start_date, current_pat_end_date = pat_dates
             else:
                 _logger.error(
-                    f"Unknown control method: {self.config_obj.individual_patient_window_controls_method}. \n\nPROBLEM: Invalid value for individual_patient_window_controls_method.\nLIKELY CAUSES:\n  - Configuration parameter set to unsupported value\nRESOLUTION STEPS:\n  - Set 'individual_patient_window_controls_method' to 'full' or 'random'\n  - See docs: https://pat2vec.readthedocs.io/en/latest/configuration.html#ipw-control-method",
+                    f"Unknown control method: {self.config_obj.individual_patient_window_controls_method}. \n\nPROBLEM: Invalid value for individual_patient_window_controls_method.\nLIKELY CAUSES:\n  - Configuration parameter set to unsupported value\nRESOLUTION STEPS:\n  - Set 'individual_patient_window_controls_method' to 'full' or 'random'\n  - See docs: https://samorahunter.github.io/pat2vec/errors/IPWConfigurationError.html#ipw-control-method",
                 )
                 return None
         else:  # It's a treatment patient

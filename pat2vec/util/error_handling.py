@@ -38,7 +38,7 @@ class PAT2VECCUSTOMERROR(Exception):
         ...     context={"host": "localhost", "port": 5432}
         ... )
         >>> print(error)
-        [PAT2VEC_PAT2VECCUSTOMERROR_ERROR] Database connection failed | Context: host: localhost, port: 5432 | Docs: https://pat2vec.readthedocs.io/en/latest/errors/pat2veccustomerror.html
+        [PAT2VEC_PAT2VECCUSTOMERROR_ERROR] Database connection failed | Context: host: localhost, port: 5432 | Docs: https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html
 
     """
 
@@ -656,7 +656,7 @@ def create_error_with_url(
         def __init__(self, message: str, **kwargs):
             url = kwargs.pop(
                 "url",
-                f"https://pat2vec.readthedocs.io/en/latest/errors/{error_code_prefix or base_error.__name__.lower()}.html",
+                f"https://samorahunter.github.io/pat2vec/errors/{error_code_prefix or base_error.__name__.lower()}.html",
             )
             super().__init__(message, url=url, **kwargs)
 

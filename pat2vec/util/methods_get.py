@@ -667,7 +667,11 @@ def read_remote(path: str, config_obj: Any = None) -> pd.DataFrame:
 
     """
     if config_obj is None:
-        msg = "Config object cannot be None."
+        msg = (
+            "Config object cannot be None. "
+            "Please create a config_class instance before calling this method. "
+            "Example: config = config_class(proj_name='my_project', start_date=(2023, 1, 1))"
+        )
         raise ValueError(msg)
 
     hostname = config_obj.hostname
@@ -767,14 +771,17 @@ def create_remote_folders(config_obj: Any = None) -> None:
 
     Raises:
     ------
-        ValueError: If `config_obj` is not provided.
+        ValueError: If `config_obj` is not provided. See https://samorahunter.github.io/pat2vec/errors/ConfigurationValidation.html
 
     """
     root_path = config_obj.root_path
     project_name = config_obj.proj_name
 
     if config_obj is None:
-        msg = "Config object cannot be None."
+        msg = (
+            "Config object cannot be None. "
+            "Please create a config_class instance before calling this method."
+        )
         raise ValueError(msg)
 
     if config_obj.storage_backend == "database":
@@ -1179,7 +1186,11 @@ def add_offset_column(
 
     """
     if start_column_name not in dataframe.columns:
-        msg = f"Column '{start_column_name}' does not exist."
+        msg = (
+            f"Column '{start_column_name}' does not exist. "
+            f"Available columns: {list(dataframe.columns)}. "
+            "Check that your input DataFrame has the expected column name."
+        )
         raise ValueError(msg)
 
     # Create a copy to avoid modifying the original
@@ -1460,7 +1471,7 @@ def write_remote(path, csv_file, config_obj=None):
 
     Raises:
     ------
-        ValueError: If `config_obj` is not provided.
+        ValueError: If `config_obj` is not provided. See https://samorahunter.github.io/pat2vec/errors/ConfigurationValidation.html
 
     """
     if config_obj is None:

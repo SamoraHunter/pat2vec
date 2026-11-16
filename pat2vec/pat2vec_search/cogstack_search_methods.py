@@ -370,7 +370,7 @@ class CogStack:
                         "For time-based indices, verify the date pattern matches existing indices",
                     ],
                 },
-                url="https://pat2vec.readthedocs.io/en/latest/errors/elasticsearch_errors.html#index-not-found",
+                url="https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html",
             )
         except Exception as e:
             _logger.error(
@@ -388,7 +388,7 @@ class CogStack:
                         "Ensure Elasticsearch is running and accessible",
                     ],
                 },
-                url="https://pat2vec.readthedocs.io/en/latest/errors/elasticsearch_errors.html#field-mapping-error",
+                url="https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html",
             )
 
     def get_available_indices(self) -> list[str]:
@@ -424,7 +424,7 @@ class CogStack:
                         "Ensure Elasticsearch is running and accessible at configured hosts",
                     ],
                 },
-                url="https://pat2vec.readthedocs.io/en/latest/errors/elasticsearch_errors.html#indices-retrieval-error",
+                url="https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html",
             )
 
     def DataFrame(self, index: str) -> ed.DataFrame:
@@ -624,7 +624,7 @@ def cohort_searcher_with_terms_and_search(
                         "Try increasing memory allocation for pandas operations",
                     ],
                 },
-                url="https://pat2vec.readthedocs.io/en/latest/errors/elasticsearch_errors.html#merge-failure",
+                url="https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html",
             )
 
         return merged_df

@@ -397,7 +397,7 @@ def check_system():
         ❌ ISSUES (Must Fix):
           Missing: elasticsearch (Elasticsearch client). Install with: pip install elasticsearch
 
-        See https://pat2vec.readthedocs.io/en/latest/health-check-guide.html for help.
+        See https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html for help.
 
     """
     import sys
@@ -489,7 +489,7 @@ def check_system():
 
         print(
             "\n👉 Fix issues above before running pat2vec.\n"
-            "See https://pat2vec.readthedocs.io/en/latest/health-check-guide.html for help.",
+            "See https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html for help.",
         )
 
     print("\n" + "=" * 60)

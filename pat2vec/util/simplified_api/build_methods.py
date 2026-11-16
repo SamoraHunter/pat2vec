@@ -35,7 +35,11 @@ def get_all_features_simple(
     db_path = os.path.abspath(db_path)
 
     if not os.path.exists(db_path):
-        msg = f"Database file not found: {db_path}"
+        msg = (
+            f"Database file not found: {db_path}. "
+            "Ensure the pat2vec project has been created and data has been extracted. "
+            "Check that your project directory contains a .db file."
+        )
         raise FileNotFoundError(msg)
 
     config_obj = get_config_for_db(db_path, proj_name)
