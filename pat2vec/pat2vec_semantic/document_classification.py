@@ -5,6 +5,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+EMBED_DIMENSION = 384
+
 
 class DocumentClassifier:
     """Classify documents into predefined categories using embeddings.
@@ -76,7 +78,7 @@ class DocumentClassifier:
                     def encode(texts, **kwargs):
                         n_texts = len(texts) if isinstance(texts, list) else 1
                         return np.array(
-                            [[0.1] * 384 for _ in range(n_texts)],
+                            [[0.1] * EMBED_DIMENSION for _ in range(n_texts)],
                             dtype=np.float32,
                         )
 

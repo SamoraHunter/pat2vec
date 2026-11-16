@@ -13,6 +13,8 @@ from tqdm import tqdm
 
 logger = logging.getLogger(__name__)
 
+EMBED_DIMENSION = 384
+
 if TYPE_CHECKING:
     import pandas as pd
 
@@ -75,8 +77,11 @@ class DenseEmbedder:
             def mock_encode(texts, **kwargs):
                 n_texts = len(texts) if isinstance(texts, list) else 1
                 if n_texts == 0:
-                    return np.empty((0, 384), dtype=np.float32)
-                return np.array([[0.1] * 384 for _ in range(n_texts)], dtype=np.float32)
+                    return np.empty((0, EMBED_DIMENSION), dtype=np.float32)
+                return np.array(
+                    [[0.1] * EMBED_DIMENSION for _ in range(n_texts)],
+                    dtype=np.float32,
+                )
 
             mock_model.encode = mock_encode
             self._model = mock_model
@@ -194,9 +199,10 @@ class DenseEmbedder:
                     try:
                         _, emb = pickle.loads(cached_emb_bytes)
                         batch_embs.append(emb)
-                    except Exception:
-                        # Corrupted cache, recompute
-                        pass
+                    except Exception as e:
+                        logger.warning(
+                            f"Corrupted cache entry: {e}, recomputing embedding",
+                        )
 
             # Compute embeddings for uncached documents
             missing_indices = [j for j in range(len(batch)) if len(batch_embs) <= j]
@@ -228,7 +234,7 @@ class DenseEmbedder:
         logger.debug(f"Encoding complete: {len(embeddings)} embeddings")
 
         if len(embeddings) == 0:
-            return np.empty((0, 384), dtype=np.float32)
+            return np.empty((0, EMBED_DIMENSION), dtype=np.float32)
 
         return np.array(embeddings).astype(np.float32)
 
