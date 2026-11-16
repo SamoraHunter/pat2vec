@@ -18,7 +18,6 @@ from pat2vec.joint_distribution_generator import (
 def sample_database(tmp_path):
     """Create a sample SQLite database for testing."""
     db_path = tmp_path / "test_joint_dist.db"
-    conn = db_path.open("w").close()
     conn = sqlite3.connect(str(db_path))
     cursor = conn.cursor()
 
