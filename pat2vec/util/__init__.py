@@ -15,6 +15,11 @@ from pat2vec.util.health_check import (
     health_endpoint,
 )
 from pat2vec.util.logging import StructuredLogger, get_logger
+from pat2vec.util.path_safety import (
+    safe_file_read,
+    safe_file_write,
+    safe_path_join,
+)
 from pat2vec.util.testing_helpers import halt_if_production_credentials
 from pat2vec.util.time_series import (
     TimeSeriesFeatureResult,
@@ -40,4 +45,7 @@ __all__ = [
     "halt_if_production_credentials",
     "health_endpoint",
     "run_migrations",
+    "safe_file_read",
+    "safe_file_write",
+    "safe_path_join",
 ]
