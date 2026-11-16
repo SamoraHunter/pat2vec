@@ -61,6 +61,13 @@ class TestElasticPopulation(unittest.TestCase):
         }
         # Mock cat.indices to return empty list so it looks like a clean cluster
         mock_cs.elastic.cat.indices.return_value = []
+        # Mock cluster health to return success without waiting
+        mock_cs.elastic.cluster.health.return_value = {
+            "status": "yellow",
+            "timed_out": False,
+            "number_of_nodes": 1,
+            "number_of_data_nodes": 1,
+        }
 
         patient_ids = populate_elastic_with_dummy_data(self.config, n_patients=5)
 
