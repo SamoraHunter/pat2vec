@@ -510,6 +510,26 @@ class config_class:
 
         #: A suffix to append to output folder names.
         self.suffix = suffix
+        #: Validate treatment_doc_filename exists (unless testing mode or empty/default)
+        if (
+            not testing
+            and treatment_doc_filename
+            and treatment_doc_filename != "treatment_docs.csv"
+        ):
+            _treatment_path = Path(treatment_doc_filename)
+            if not _treatment_path.exists():
+                msg = f"treatment_doc_filename '{treatment_doc_filename}' does not exist. Please provide a valid file path."
+                raise ConfigValidationError(
+                    msg,
+                    config_field="treatment_doc_filename",
+                    context={
+                        "provided_path": str(_treatment_path),
+                        "working_directory": os.getcwd(),
+                        "file_exists": False,
+                    },
+                    url="https://pat2vec.readthedocs.io/en/latest/configuration.html#patient-cohort-file",
+                )
+
         #: The filename for the input document containing the primary cohort list.
         self.treatment_doc_filename = treatment_doc_filename
         #: The ratio of treatment to control patients.
