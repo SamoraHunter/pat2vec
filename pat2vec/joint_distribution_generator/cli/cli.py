@@ -213,14 +213,16 @@ def command_generate(args: argparse.Namespace) -> None:
             # Validate that the config actually has tables loaded
             if not config.tables:
                 logger.warning("Auto-detected config has no tables, using defaults")
+                db_type_value = DatabaseType(saved_config.get("db_type", "legacy"))
                 config = DatabaseConfig(
-                    db_type=db_type,
+                    db_type=db_type_value,
                     db_path=db_path,
                 )
         except Exception as e:
             logger.warning(f"Could not auto-detect pat2vec config: {e}")
+            db_type_value = DatabaseType(saved_config.get("db_type", "legacy"))
             config = DatabaseConfig(
-                db_type=db_type,
+                db_type=db_type_value,
                 db_path=db_path,
             )
     else:
