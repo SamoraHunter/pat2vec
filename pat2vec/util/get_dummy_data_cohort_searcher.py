@@ -2961,7 +2961,7 @@ def cohort_searcher_with_terms_and_search_dummy(
             ),
         )
         return pd.DataFrame(columns=cols)
-    # Remove duplicate columns if any were introduced by branch logic or hardcoded lists
+    # Remove duplicate columns from branch logic
     df = df.loc[:, ~df.columns.duplicated()]
 
     if search_string:

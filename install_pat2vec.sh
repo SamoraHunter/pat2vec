@@ -5,16 +5,12 @@ VENV_DIR="$(pwd)/$VENV_NAME"
 PROXY_MODE=false
 CLONE_REPOS=true
 FORCE_CLEAN=false
-INSTALL_MODE="lite"  # Default to lite installation
+INSTALL_MODE="lite"
 DEV_MODE=false
-PYTHON_OVERRIDE=""  # May be set via --python option or PYTHON_ENV variable
-# Store the absolute path to global_files directory (one level up from pat2vec)
+PYTHON_OVERRIDE=""
 SCRIPT_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 GLOBAL_FILES_DIR="$(dirname "$SCRIPT_DIR")"
-CUSTOM_GLOBAL_FILES_DIR=""  # May be overridden by --global-files-dir
-
-# PyPI mirror configuration (private internal mirror)
-# Set PYPI_MIRROR_URL to use internal mirror, otherwise defaults to official PyPI
+CUSTOM_GLOBAL_FILES_DIR=""
 PYPI_MIRROR_URL="${PYPI_MIRROR_URL:-}"
 
 show_help() {

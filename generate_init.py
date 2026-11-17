@@ -3,9 +3,6 @@ import os
 import sys
 from collections import defaultdict
 
-# To update init with methods in pat2vec root dir,
-# The script now writes the file directly. Just run: `python generate_init.py`
-
 
 def generate_init_file_content(package_path="pat2vec"):
     """Walks a package to find all public, top-level functions and classes
@@ -125,8 +122,7 @@ def format_with_black(content: str) -> str:
         text=True,
     )
     if result.returncode != 0:
-        print(f"Warning: black formatting failed:\n{result.stderr}", file=sys.stderr)
-        return content  # Fall back to unformatted content
+        return content
     return result.stdout
 
 
