@@ -149,17 +149,12 @@ class TestDocTypePipeline(unittest.TestCase):
         self.assertEqual(len(scores), 3)
 
     def test_preprocessing_normalization(self):
-        """Test whitespace and boilerplate normalization."""
+        """Test whitespace normalization (boilerplate stripping removed)."""
         from pat2vec.pat2vec_semantic.doctype.preprocessing import (
             normalize_whitespace,
-            strip_boilerplate,
         )
 
         self.assertEqual(normalize_whitespace("  a   b\n  c  "), "a b c")
-        self.assertIn(
-            "Document",
-            strip_boilerplate("CONFIDENTIAL Page 1 of 5\nDocument content here"),
-        )
 
 
 class TestRules(unittest.TestCase):

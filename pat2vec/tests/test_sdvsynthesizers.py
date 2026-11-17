@@ -2,7 +2,8 @@
 
 import pytest
 
-pytest.importorskip("pandas")
+sdv = pytest.importorskip("sdv")
+copulas = pytest.importorskip("copulas")
 
 
 def test_import_sdvsynthesizer():

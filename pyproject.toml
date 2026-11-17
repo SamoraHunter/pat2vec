@@ -54,12 +54,12 @@ Changelog = "https://github.com/SamoraHunter/pat2vec/releases"
 # Additional packages for the 'all' installation, derived from the full requirements.txt.
 all = [
     "jupyterlab",
-    "lifelines==0.28.0",
-    "bokeh==3.6.2",
+    "lifelines",
+    "bokeh",
     "dask",
     "datasets",
-    "numba",
-    "statsmodels",
+    "numba>=0.56.0",
+    "statsmodels>=0.14.0",
     "wordcloud",
     "matplotlib-venn",
     "nltk",
@@ -68,7 +68,7 @@ all = [
     "pyodbc",
     "python-tds",
     "umls-api",
-    "sdv>=1.9.0",
+    "sdv>=1.9.0"
 ]
 
 # Development and testing tools
