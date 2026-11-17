@@ -4,7 +4,7 @@ Public API:
     Core functions safe for production use.
 
 Internal Modules:
-    Submodules for advanced/custom workflows (not guaranteed stable).
+    Submodules for advanced/custom workflows (unstable, may change).
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ def __getattr__(name):
     raise AttributeError(msg)
 
 
-# ============ FULL MODULE IMPORTS (for advanced users) ============
+# ============ FULL MODULE IMPORTS (unstable) ============
 from .util.time_series import (
     TimeSeriesFeatureResult,
     TimeSeriesFeatures,

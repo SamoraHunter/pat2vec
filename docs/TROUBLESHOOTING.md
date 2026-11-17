@@ -869,7 +869,7 @@ When reporting an issue, include:
 
 **Full Error Message:**
 ```
-[PAT2VEC_XXX_ERROR] <message> | Context: ...
+[ error_code ] <message> | Context: ...
 ```
 
 **Error Code:** `<error_code from error.error_code>`

@@ -1,8 +1,7 @@
 """Benchmark module for document search and classification testing.
 
-This is a developer-focused benchmarking suite with synthetic data to test
-performance of document filtering methods on large-scale clinical documents.
-Not used for CI/CD - purely for performance evaluation and debugging.
+This module provides utilities for performance evaluation of document filtering
+methods on large-scale clinical documents. Used for development and profiling.
 """
 
 try:
