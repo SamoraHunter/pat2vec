@@ -69,7 +69,7 @@ class TestPreGetDrugTreatmentDocs(unittest.TestCase):
         )
         mock_dummy_searcher.return_value = mock_data
 
-        # Search for 'Aspirin' with a threshold check (internally hardcoded at 80 in the source)
+        # Search for 'Aspirin' with threshold-based matching
         result = get_treatment_records_by_drug_order_name(
             self.mock_pat2vec, "Aspirin", column_fields_to_match=["order_name"]
         )

@@ -175,10 +175,9 @@ class config_class:
             years: The number of years in the time window duration.
             months: Number of months to add to the `start_date`.
             days: The number of days in the time window duration.
-            batch_mode: Flag for batch processing mode. This is currently the only
-                functioning mode.
-            store_annot: Flag to store annotations. Partially deprecated.
-            share_sftp: Flag for sharing SFTP connection. Partially deprecated.
+            batch_mode: Flag for batch processing mode.
+            store_annot: Flag to store annotations.
+            share_sftp: Flag for sharing SFTP connection.
             multi_process: Flag for multi-process execution. Deprecated.
             strip_list: If `True`, this will check for completed patients before
                 starting to avoid redundancy.
@@ -457,8 +456,6 @@ class config_class:
             if not self.db_connection_string:
                 if testing:
                     logger.warning(
-                        # This warning is now removed in helper_functions.py
-                        # but keeping it here for context.
                         "`storage_backend` is 'database' but no `db_connection_string` provided during testing. Using in-memory SQLite.",
                     )
                     self.db_connection_string = "sqlite:///:memory:"
@@ -675,11 +672,11 @@ class config_class:
         #: If `True`, data will be dumped to a remote server via SFTP.
         self.remote_dump = remote_dump
 
-        #: Flag to store annotations. Partially deprecated.
+        #: Flag to store annotations.
         self.store_annot = store_annot
-        #: Flag for sharing SFTP connection. Partially deprecated.
+        #: Flag for sharing SFTP connection.
         self.share_sftp = share_sftp
-        #: Flag for multi-process execution. Deprecated.
+        #: Flag for multi-process execution.
         self.multi_process = multi_process
         #: If `True`, checks for completed patients before starting to avoid redundancy.
         self.strip_list = strip_list
@@ -771,13 +768,13 @@ class config_class:
             self.start_time = datetime.now()
 
         #: The time field to use for drug orders.
-        self.drug_time_field = "order_createdwhen"  # order_createdwhen: none missing, #"order_performeddtm" order performed empty for medication  # alt #order_createdwhen
+        self.drug_time_field = "order_createdwhen"
 
         #: The time field to use for diagnostic orders.
-        self.diagnostic_time_field = "order_createdwhen"  # order_createdwhen: none missing, #"order_performeddtm" order performed empty for medication  # alt #order_createdwhen
+        self.diagnostic_time_field = "order_createdwhen"
 
         #: The time field to use for appointments.
-        self.appointments_time_field = "AppointmentDateTime"  # alt #DateModified
+        self.appointments_time_field = "AppointmentDateTime"
 
         #: The time field to use for bloods.
         self.bloods_time_field = "basicobs_entered"
@@ -800,7 +797,6 @@ class config_class:
             #: The Elasticsearch field name for patient ID searches.
             self.client_idcode_term_name = client_idcode_term_name
 
-        #: If `True` and in testing mode, simulates a MedCAT model.
         if self.client_idcode_term_name == "client_idcode.keyword":
             logger.warning(
                 "Warning: client_idcode_term_name 'client_idcode.keyword' is not case inclusive.",
