@@ -13,6 +13,8 @@ class DocTypeQuery:
 
     Queries are defined by their semantic description and rules rather than
     fixed labels. This enables users to add new types without retraining.
+    All patterns (including text cues, regex, and section headers) are
+    defined per-query via custom_patterns field.
     """
 
     name: str
@@ -23,16 +25,22 @@ class DocTypeQuery:
     negative_cues: list[str] = field(default_factory=list)
     examples_pos: list[str] = field(default_factory=list)
     examples_neg: list[str] = field(default_factory=list)
+    custom_patterns: dict[str, list[str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Validate query definition."""
         if not self.name:
             msg = "Query name is required"
             raise ValueError(msg)
-        if not self.definition and not self.text_cues and not self.description_patterns:
+        if (
+            not self.definition
+            and not self.text_cues
+            and not self.description_patterns
+            and not self.custom_patterns
+        ):
             msg = (
                 "Query must have at least one of: "
-                "definition, text_cues, or description_patterns"
+                "definition, text_cues, description_patterns, or custom_patterns"
             )
             raise ValueError(msg)
 
@@ -47,6 +55,7 @@ class DocTypeQuery:
             "negative_cues": self.negative_cues,
             "examples_pos": self.examples_pos,
             "examples_neg": self.examples_neg,
+            "custom_patterns": self.custom_patterns,
         }
 
     @classmethod
@@ -61,6 +70,7 @@ class DocTypeQuery:
             negative_cues=data.get("negative_cues", []),
             examples_pos=data.get("examples_pos", []),
             examples_neg=data.get("examples_neg", []),
+            custom_patterns=data.get("custom_patterns", {}),
         )
 
     def to_yaml(self) -> str:
@@ -181,14 +191,13 @@ def create_query_from_name(
 
     """
     if not definition:
-        # Auto-generate a basic definition from the query name
         words = query_name.replace("_", " ").title().split()
         definition = f"Documents about {', '.join(words)}"
 
     return DocTypeQuery(
         name=query_name,
         definition=definition,
-        text_cues=[query_name.replace("_", " ")],  # Use the display name as a cue
+        text_cues=[query_name.replace("_", " ")],
     )
 
 
@@ -234,7 +243,6 @@ def classify_batch(
     """
     from .pipeline import classify_documents
 
-    # Convert dict of {name: definition} to list of DocTypeQuery
     if isinstance(queries, dict):
         query_objects = [
             create_query_from_name(name, definition)
