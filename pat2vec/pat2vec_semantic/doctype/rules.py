@@ -6,7 +6,6 @@ without expensive embeddings or LLM calls.
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -64,32 +63,6 @@ def get_text_column(df: pd.DataFrame) -> str | None:
             return col
 
     return None
-
-
-def extract_section_headers(text: str) -> list[str]:
-    """Extract potential section headers from clinical text.
-
-    Looks for patterns like:
-    - "Outcome of MDT"
-    - "Sensitivities"
-    - "Microbiology Results"
-    """
-    if not isinstance(text, str):
-        return []
-
-    patterns = [
-        r"(?i)(?:^|\n)\s*(.+?)\s*[:\-]\s*(?:\n|$)",
-        r"(?i)outcome of\s+(.+?)\b",
-        r"(?i)result(?:s)?\s*of\s+(.+?)\b",
-        r"(?i)(?:micro|lab|radiology|patholog)\s*(?:report)?\s*(.*)",
-    ]
-
-    headers = []
-    for pattern in patterns:
-        matches = re.findall(pattern, text)
-        headers.extend(matches)
-
-    return [str(h).strip()[:100] for h in headers]
 
 
 def score_description_patterns(

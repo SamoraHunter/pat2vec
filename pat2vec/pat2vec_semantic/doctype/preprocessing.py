@@ -24,26 +24,6 @@ def normalize_whitespace(text: str) -> str:
     return " ".join(text.split())
 
 
-def strip_boilerplate(text: str) -> str:
-    """Remove common boilerplate from clinical documents."""
-    if not isinstance(text, str):
-        return ""
-
-    patterns = [
-        r"\s*[=-]+\s*",
-        r"Page \d+ of \d+",
-        r"CONFIDENTIAL",
-        r"[A-Z]{2,4}-\d{4,}",
-        r"\d{1,2}:\d{2}\s*(AM|PM)?",
-    ]
-
-    result = text
-    for pattern in patterns:
-        result = re.sub(pattern, "", result, flags=re.IGNORECASE)
-
-    return normalize_whitespace(result)
-
-
 def preprocess_description(description: str) -> str:
     """Normalize document description/title.
 
