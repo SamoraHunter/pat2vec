@@ -155,21 +155,16 @@ def validate_joint_distribution(
 
             if overall_score >= 0.8:
                 status = "Excellent"
-                emoji = "✓"
             elif overall_score >= 0.6:
                 status = "Good"
-                emoji = "△"
             elif overall_score >= 0.4:
                 status = "Moderate"
-                emoji = "⚠"
             else:
                 status = "Poor"
-                emoji = "✗"
 
             summary_scores["overall"] = {
                 "score": round(overall_score, 4),
                 "status": status,
-                "emoji": emoji,
                 "components_validated": list(summary_scores.keys()),
             }
 
@@ -195,9 +190,8 @@ def print_comprehensive_validation(results: dict[str, Any]) -> None:
         overall = summary["overall"]
         score = overall.get("score", 0)
         status = overall.get("status", "")
-        emoji = overall.get("emoji", "")
 
-        print(f"\n{emoji} OVERALL SCORE: {score:.4f} ({status})")
+        print(f"\nOVERALL SCORE: {score:.4f} ({status})")
         print("\nComponent Scores:")
 
         for key, value in summary.items():
