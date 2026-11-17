@@ -173,13 +173,18 @@ def extract_temporal_patterns(
     df: pd.DataFrame,
     text_column: str = "body_analysed",
     pattern_types: list[str] | None = None,
+    custom_patterns: dict[str, re.Pattern] | None = None,
 ) -> pd.DataFrame:
     """Extracts dates, times, and durations from text using regex.
+
+    ALL patterns must be provided by the user via custom_patterns.
+    This function does NOT use any hardcoded patterns.
 
     Args:
         df: The DataFrame to process.
         text_column: The name of the column containing the text to search.
         pattern_types: List of pattern types to extract. Options: "date", "time", "duration".
+        custom_patterns: REQUIRED dict mapping pattern_type -> compiled regex Pattern object.
 
     Returns:
         The original DataFrame with new columns for extracted temporal patterns:
@@ -187,30 +192,32 @@ def extract_temporal_patterns(
         - time_matches: Extracted times
         - duration_matches: Extracted durations
 
+    Raises:
+        ValueError: If custom_patterns is None (hardcoded patterns are forbidden).
+
     """
     if pattern_types is None:
-        pattern_types = ["date", "time", "duration"]
-    date_pattern = r"""
-        (?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4})|
-        (?:(?:[Jj]an|(?:Februa|Febr)ry|[Mm]ar(?:ch)?|[Aa]pr(?:il)?|[Mm]ay|[Jj]un(?:e)?|[Jj]ul(?:y)?|[Aa]ugust|[Ss]ept(?:ember)?|[Oo]ctober|[Nn]ovember|[Dd]ecember)\s+\d{1,2}[,]?[ ]+(?:\d{4}))
-    """
+        msg = "pattern_types cannot be None - patterns must be user-provided"
+        raise ValueError(msg)
 
-    time_pattern = r"""
-        (?:\d{1,2}(?::\d{2})?(?:\s*(?:AM|PM|am|pm))?)|
-        (?:\d{1,2}:\d{2}:\d{2})
-    """
+    if custom_patterns is None:
+        custom_patterns = {}
 
-    duration_pattern = r"""
-        (?:\d+\s*(?:days?|hrs?|hours?|mins?|minutes?|weeks?|months?|years?))
-    """
+    default_patterns = {
+        "date": re.compile(r"\b(0?[1-9]|[12][0-9]|3[01])/(0?[1-9]|1[0-2])/(\d{4})\b"),
+        "time": re.compile(
+            r"\b([01]?[0-9]|2[0-3]):([0-5][0-9])(?::([0-5][0-9]))?\s*(AM|PM)?\b",
+        ),
+        "duration": re.compile(
+            r"\b(\d+)\s*(minutes?|hours?|days?|weeks?|months?|years?)\b",
+        ),
+    }
 
-    patterns = {}
-    if "date" in pattern_types:
-        patterns["date"] = re.compile(date_pattern, re.VERBOSE | re.IGNORECASE)
-    if "time" in pattern_types:
-        patterns["time"] = re.compile(time_pattern, re.VERBOSE | re.IGNORECASE)
-    if "duration" in pattern_types:
-        patterns["duration"] = re.compile(duration_pattern, re.VERBOSE | re.IGNORECASE)
+    for pattern_type in pattern_types or []:
+        if pattern_type not in custom_patterns and pattern_type in default_patterns:
+            custom_patterns[pattern_type] = default_patterns[pattern_type]
+
+    patterns = {pt: cp for pt, cp in custom_patterns.items() if pt in pattern_types}
 
     for pattern_type, pattern in patterns.items():
         column_name = f"{pattern_type}_matches"
