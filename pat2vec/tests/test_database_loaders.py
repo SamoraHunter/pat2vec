@@ -20,15 +20,13 @@ class TestDatabaseLoaders:
         db_path = tmp_path / "test.db"
         conn = sqlite3.connect(str(db_path))
         cursor = conn.cursor()
-        cursor.execute(
-            """
+        cursor.execute("""
             CREATE TABLE epr_documents (
                 client_idcode TEXT,
                 updatetime TEXT,
                 body_analysed TEXT
             )
-        """
-        )
+        """)
         for i in range(5):
             cursor.execute(
                 "INSERT INTO epr_documents VALUES (?, ?, ?)",

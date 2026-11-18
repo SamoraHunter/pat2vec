@@ -194,16 +194,14 @@ def export_tables_to_sqlite(source_db_path, target_db_path):
     base_date = datetime(2023, 1, 1)
 
     # Create epr_documents table (required by legacy loader)
-    tgt_conn.execute(
-        """
+    tgt_conn.execute("""
         CREATE TABLE epr_documents (
             client_idcode TEXT,
             updatetime TEXT,
             body_analysed TEXT,
             document_description TEXT
         )
-    """
-    )
+    """)
 
     for patient_id in patient_ids:
         num_docs = random.randint(1, 3)
@@ -224,16 +222,14 @@ def export_tables_to_sqlite(source_db_path, target_db_path):
 
     # Create observations table with realistic clinical data patterns
     # This mimics the legacy 'observations' table structure expected by pat2vec
-    tgt_conn.execute(
-        """
+    tgt_conn.execute("""
         CREATE TABLE observations (
             client_idcode TEXT,
             observationdocument_recordeddtm TEXT,
             obscatalogmasteritem_displayname TEXT,
             observation_valuetext_analysed TEXT
         )
-    """
-    )
+    """)
 
     # Generate synthetic but realistic observation records
     obs_types = [
@@ -272,16 +268,14 @@ def export_tables_to_sqlite(source_db_path, target_db_path):
             )
 
     # Create basic_observations table with proper timestamp column name
-    tgt_conn.execute(
-        """
+    tgt_conn.execute("""
         CREATE TABLE basic_observations (
             client_idcode TEXT,
             basicobs_entered TEXT,
             basicobs_value_numeric REAL,
             basicobs_itemname_analysed TEXT
         )
-    """
-    )
+    """)
 
     for patient_id in patient_ids[:5]:
         num_records = random.randint(2, 5)
@@ -302,16 +296,14 @@ def export_tables_to_sqlite(source_db_path, target_db_path):
             )
 
     # Create epic_lab_results table for Epic system testing
-    tgt_conn.execute(
-        """
+    tgt_conn.execute("""
         CREATE TABLE epic_lab_results (
             client_idcode TEXT,
             result_datetime TEXT,
             lab_test_name TEXT,
             lab_result_value TEXT
         )
-    """
-    )
+    """)
 
     lab_tests = ["CBC", "CMP", "PT/INR", "BMP", "Lipase"]
     for patient_id in patient_ids[:7]:

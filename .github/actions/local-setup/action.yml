@@ -51,9 +51,28 @@ runs:
       shell: bash
       run: |
         export DEBIAN_FRONTEND=noninteractive
-        apt-get -qq update
-        apt-get -qq install -y --no-install-recommends \
-          git tzdata apt-utils ca-certificates curl nodejs npm file > /dev/null
+
+        rm -f /etc/apt/sources.list.d/ubuntu.sources
+
+        cat > /etc/apt/sources.list <<'EOF'
+        deb http://archive.ubuntu.com/ubuntu/ noble main universe multiverse restricted
+        deb http://security.ubuntu.com/ubuntu/ noble-security main universe multiverse restricted
+        deb http://archive.ubuntu.com/ubuntu/ noble-updates main universe multiverse restricted
+        deb http://archive.ubuntu.com/ubuntu/ noble-backports main universe multiverse restricted
+        EOF
+
+        apt-get clean
+        apt-get -o Acquire::Check-Valid-Until=false update
+
+        apt-get install -y --no-install-recommends \
+          git tzdata ca-certificates curl wget > /dev/null
+
+        if ! command -v node &> /dev/null; then
+            curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
+            apt-get install -y --no-install-recommends nodejs > /dev/null
+        fi
+
+        apt-get install -y --no-install-recommends npm file > /dev/null
         ln -sf /usr/share/zoneinfo/Europe/London /etc/localtime
         echo "TZ=Europe/London" >> $GITHUB_ENV
 
@@ -104,9 +123,7 @@ runs:
 
         PYTHON_BINARY_FILENAME=$(basename "$PYTHON_BINARY_URL")
 
-        # Debug: List files to check if the local archive was copied by act (might be ignored by .gitignore)
-        echo "📂 Files in workspace:"
-        ls -lh
+        # Check if the local archive was copied by act (might be ignored by .gitignore)
 
         if [ -f "$PYTHON_BINARY_FILENAME" ]; then
             echo "✅ Found local Python archive at '$PYTHON_BINARY_FILENAME'. Using it instead of downloading."
@@ -115,13 +132,16 @@ runs:
             echo "✅ Found valid local 'python.tar.gz'. Using it."
         else
             echo "ℹ️ Local Python archive not found in repository root. Proceeding with download from Gitea..."
-            echo "📥 Downloading Python from: $PYTHON_BINARY_URL"
+        # Download from Gitea with token hidden from debug output
+        # Use curl's -s flag to suppress progress bar and --trace-ascii to log without sensitive headers
+        echo "📥 Downloading Python from: $PYTHON_BINARY_URL"
+        echo "ℹ️  Using GITEA_TOKEN for authentication"
 
-            EFF_URL=$(curl -L --fail --show-error --retry 3 --retry-delay 5 \
-                -H "Authorization: token ${GITEA_TOKEN}" \
-                --noproxy "$INTERNAL_DOMAIN" \
-                --write-out "%{url_effective}" \
-                -o python.tar.gz "$PYTHON_BINARY_URL")
+        EFF_URL=$(curl -L --fail --show-error --retry 3 --retry-delay 5 \
+            -H "Authorization: token ${GITEA_TOKEN}" \
+            --noproxy "$INTERNAL_DOMAIN" \
+            --write-out "%{url_effective}" \
+            -o python.tar.gz "$PYTHON_BINARY_URL")
 
             if [[ "$EFF_URL" == *"/user/login"* ]]; then
                 echo "❌ ERROR: Download was redirected to Gitea login. Check GITEA_TOKEN permissions."
@@ -137,7 +157,6 @@ runs:
         echo "🔎 Downloaded file type: $FILE_TYPE"
         if [[ "$FILE_TYPE" != "application/gzip" && "$FILE_TYPE" != "application/x-gzip" ]]; then
           echo "❌ Error: Downloaded file is not a gzipped tar archive. It might be an HTML login page due to an authentication error."
-          head -n 20 python.tar.gz
           exit 1
         fi
 

@@ -21,16 +21,14 @@ def sample_database(tmp_path):
     conn = sqlite3.connect(str(db_path))
     cursor = conn.cursor()
 
-    cursor.execute(
-        """
+    cursor.execute("""
         CREATE TABLE epr_documents (
             client_idcode TEXT,
             updatetime TEXT,
             body_analysed TEXT,
             document_description TEXT
         )
-    """
-    )
+    """)
 
     for i in range(10):
         cursor.execute(
@@ -38,16 +36,14 @@ def sample_database(tmp_path):
             (f"PAT_{i:06d}", "2023-01-01T10:00:00", f"Note for patient {i}", "EPR"),
         )
 
-    cursor.execute(
-        """
+    cursor.execute("""
         CREATE TABLE observations (
             client_idcode TEXT,
             observationdocument_recordeddtm TEXT,
             obscatalogmasteritem_displayname TEXT,
             observation_valuetext_analysed TEXT
         )
-    """
-    )
+    """)
 
     obs_types = ["OBS BMI", "Smoking Status", "VTE Risk"]
     values = ["Normal", "Abnormal", "Pending"]
@@ -64,16 +60,14 @@ def sample_database(tmp_path):
                 ),
             )
 
-    cursor.execute(
-        """
+    cursor.execute("""
         CREATE TABLE basic_observations (
             client_idcode TEXT,
             basicobs_entered TEXT,
             basicobs_value_numeric REAL,
             basicobs_itemname_analysed TEXT
         )
-    """
-    )
+    """)
 
     for i in range(5):
         for j in range(2):

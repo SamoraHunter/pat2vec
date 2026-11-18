@@ -24,7 +24,6 @@ jobs:
         run: |
           uname -a
           cat /etc/os-release
-          env | sort
           which node || true
           node --version || true
           which python || true
@@ -54,7 +53,6 @@ jobs:
 
       - name: Perform Local Runner Setup
         id: local_setup
-        # This action performs general setup for self-hosted runners, including Gitea and local act
         if: steps.detect_env.outputs.is_self_hosted == 'true'
         uses: ./.github/actions/local-setup
         with:
@@ -65,7 +63,6 @@ jobs:
           internal-cert-name: ${{ vars.INTERNAL_CERT_NAME || env.INTERNAL_CERT_NAME }}
 
       - name: Set up Docker (act runner only)
-        # Docker is needed for Elasticsearch container in tests
         if: steps.detect_env.outputs.is_self_hosted == 'true'
         run: |
           if ! command -v docker &> /dev/null; then
@@ -75,7 +72,6 @@ jobs:
               sudo usermod -aG docker $USER || true
               sudo chmod 666 /var/run/docker.sock || true
             else
-              # Fallback for environments running as root without sudo
               usermod -aG docker $USER || true
               chmod 666 /var/run/docker.sock || true
             fi
@@ -111,7 +107,8 @@ jobs:
           python-version: '3.10.18'
           check-latest: false
 
-      - name: Fix pip installation  # <-- NEW STEP: force-reinstall pip to fix vendored resolvelib mismatch
+      - name: Fix pip installation
+        if: steps.detect_env.outputs.is_self_hosted != 'true'
         run: |
           curl -sS https://bootstrap.pypa.io/get-pip.py | python3 - --ignore-installed
           python3 -m pip install --upgrade --ignore-installed pip setuptools wheel
@@ -137,7 +134,6 @@ jobs:
             exit 1
           fi
 
-          # Extract dependencies from pyproject.toml and validate requirements.txt
           python3 << 'EOF'
           import re
           import sys
@@ -158,11 +154,9 @@ jobs:
                           packages.append(pkg)
               return set(packages)
 
-          # Core dependencies
           m_deps = re.search(r'dependencies\s*=\s*\[(.*?)\]', content, re.DOTALL)
           core_deps = parse_deps_block(m_deps.group(1)) if m_deps else set()
 
-          # Optional dependencies (all and dev)
           m_opt = re.search(r'\[project\.optional-dependencies\](.*?)(?=\n\[|\Z)', content, re.DOTALL)
           opt_deps = set()
           if m_opt:
@@ -172,10 +166,6 @@ jobs:
                   if m_grp:
                       opt_deps.update(parse_deps_block(m_grp.group(1)))
 
-          print(f"Core deps from pyproject.toml: {len(core_deps)}")
-          print(f"Optional deps from pyproject.toml: {len(opt_deps)}")
-
-          # Read requirements.txt (handles both pinned and versionless)
           with open('requirements.txt', 'r') as f:
               req_lines = [line.strip() for line in f if line.strip() and not line.strip().startswith('#')]
 
@@ -185,9 +175,6 @@ jobs:
               if m:
                   req_pkgs.add(m.group(1).lower())
 
-          print(f"Packages in requirements.txt: {len(req_pkgs)}")
-
-          # Check for missing packages
           all_deps = core_deps | opt_deps
           missing = all_deps - req_pkgs
 
@@ -209,9 +196,16 @@ jobs:
         run: |
           pip_install_args=()
           if [[ "${{ steps.detect_env.outputs.is_act }}" == "true" ]] && [[ -n "${GITEA_TOKEN}" ]]; then
-              echo "🔧 Running in act - using local mirror ($INTERNAL_PYPI_MIRROR) and removing hash requirements"
+              echo "Running in act - using local mirror ($INTERNAL_PYPI_MIRROR) and removing hash requirements"
               find . -name "requirements*.txt" -type f -exec sed -i 's/ --hash=sha256:[a-f0-9]*//g' {} \;
-              pip_install_args+=("--trusted-host" "$INTERNAL_PROXY_HOST" "--extra-index-url" "$INTERNAL_PYPI_MIRROR")
+
+              MIRROR_HOST=$(echo "$INTERNAL_PYPI_MIRROR" | awk -F/ '{print $3}' | sed 's/:[0-9]*//g')
+
+              pip_install_args+=(
+                "--index-url" "$INTERNAL_PYPI_MIRROR"
+                "--trusted-host" "$MIRROR_HOST"
+                "--trusted-host" "$INTERNAL_PROXY_HOST"
+              )
           fi
 
           echo "Installing project dependencies..."
@@ -232,9 +226,7 @@ jobs:
             echo "⚠️  Docker not available — skipping notebook test"
             exit 0
           fi
-          # Run unit tests first
           pytest pat2vec/tests --ignore=notebooks/test/
-          # Then run notebook tests
           pytest --nbmake --nbmake-timeout=1200 --exitfirst notebooks/test_notebook.py
 
       - name: Clean up Jupyter kernels
