@@ -228,11 +228,11 @@ class ExternalServiceError(PAT2VECCUSTOMERROR):
         super().__init__(message, context=context, **kwargs)
 
 
-class TimeoutError(PAT2VECCUSTOMERROR):
+class Pat2VecTimeoutError(PAT2VECCUSTOMERROR):
     """Raised when operations exceed time limits.
 
     Examples:
-        >>> raise TimeoutError(
+        >>> raise Pat2VecTimeoutError(
         ...     "Query timed out",
         ...     patient_id="PAT_123",
         ...     operation="patient_search",
@@ -240,7 +240,7 @@ class TimeoutError(PAT2VECCUSTOMERROR):
         ... )
         Traceback (most recent call last):
             ...
-        pat2vec.util.error_handling.TimeoutError: [PAT2VEC_TIMEOUT_ERROR] Query timed out | Context: patient_id: PAT_123, operation: patient_search, timeout_seconds: 30.0
+        pat2vec.util.error_handling.Pat2VecTimeoutError: [PAT2VEC_TIMEOUT_ERROR] Query timed out | Context: patient_id: PAT_123, operation: patient_search, timeout_seconds: 30.0
 
     """
 

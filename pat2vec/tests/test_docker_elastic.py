@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, mock_open, patch
 import requests
 
 from pat2vec.util.docker_elastic import ElasticContainer
+from pat2vec.util.error_handling import Pat2VecTimeoutError
 
 
 class TestElasticContainer(unittest.TestCase):
@@ -206,7 +207,7 @@ class TestElasticContainer(unittest.TestCase):
             requests.exceptions.RequestException()
         )
 
-        with self.assertRaises(TimeoutError):
+        with self.assertRaises(Pat2VecTimeoutError):
             self.container._wait_for_ready(timeout=10)
 
     @patch.object(ElasticContainer, "start", return_value=True)

@@ -17,7 +17,7 @@ from pat2vec.util.error_handling import (
     ExternalServiceError,
     FailedPatientsLogger,
     PAT2VECCUSTOMERROR,
-    TimeoutError,
+    Pat2VecTimeoutError,
     retry_with_exponential_backoff,
     _pat2vec_error_context,
 )
@@ -140,12 +140,12 @@ class TestExternalServiceError:
         assert "service: elasticsearch" in str(error)
 
 
-class TestTimeoutError:
-    """Tests for TimeoutError specifically."""
+class TestPat2VecTimeoutError:
+    """Tests for Pat2VecTimeoutError specifically."""
 
     def test_timeout_seconds_inclusion(self):
         """Test that timeout value is included."""
-        error = TimeoutError(
+        error = Pat2VecTimeoutError(
             "Operation timed out",
             patient_id="P001",
             operation="data_extraction",

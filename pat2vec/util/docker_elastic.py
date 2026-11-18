@@ -517,7 +517,7 @@ class ElasticContainer:
             f"Target ports: {[f'{h}:{p}' for h, p in targets]}. "
             "Check Docker is running and ES logs with: docker logs --tail 50"
         )
-        raise TimeoutError(msg)
+        raise Pat2VecTimeoutError(msg)
 
     def get_credentials(self) -> tuple[str, str, str]:
         """Returns (host_url, username, password)."""
