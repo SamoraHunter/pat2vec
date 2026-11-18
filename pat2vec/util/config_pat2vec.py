@@ -446,7 +446,15 @@ class config_class:
         #: The root directory for the project.
         self.root_path = root_path
         if self.root_path is None:
-            self.root_path = f"{os.getcwd()}/{self.proj_name}/"
+            if testing:
+                # In testing mode, use /tmp for writable output files regardless of cwd()
+                temp_proj_dir = os.path.join(
+                    "/tmp",
+                    f"pat2vec_test_{self.proj_name}_{uuid.uuid4().hex[:8]}",
+                )
+                self.root_path = f"{temp_proj_dir}/"
+            else:
+                self.root_path = f"{os.getcwd()}/{self.proj_name}/"
 
         # Ensure root_path exists early
         os.makedirs(self.root_path, exist_ok=True)
