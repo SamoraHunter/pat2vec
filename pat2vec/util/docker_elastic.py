@@ -9,6 +9,8 @@ import uuid
 
 import requests
 
+from pat2vec.util.error_handling import Pat2VecTimeoutError
+
 logger = logging.getLogger(__name__)
 
 
