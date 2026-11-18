@@ -11,6 +11,8 @@ ignore = [
     "D401",
     "T201",
     "D203",  # Incompatible with D211
+    "D212",  # Multi-line docstring summary should start at first line - conflicts with multi-line format
+    "D213",  # Multi-line docstring summary should start on second line - conflicts with D212
     "CPY001",  # Missing copyright notice
     "E402",   # Module level import not at top
     "ANN001",   # Missing type annotation for args
@@ -157,6 +159,7 @@ exclude = [
     "test_isolation_fix.py",
     "test_elastic_credentials_textual_obs_get.py",
     "*.ipynb",
+    "pat2vec/__init__.py",
     "test_util_simplified_api.py",
     "pat2vec/pat2vec_clustering/cluster_by_queries.py",
 ]

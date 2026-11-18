@@ -152,4 +152,5 @@ exclude = [
     "**/__pycache__", "**/*.egg", "*.egg-info",
     ".ai/", ".skills/", "notebooks/", "legacy/", "docs/",
     "*.ipynb",
+    "pat2vec/__init__.py",
 ]
