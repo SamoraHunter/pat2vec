@@ -20,7 +20,7 @@ jobs:
   # Runs natively on whichever platform hosts the workflow (GitHub or Gitea).
   test-github:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -58,11 +58,46 @@ jobs:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
           INTERNAL_PROXY_HOST: ${{ vars.INTERNAL_PROXY_HOST || env.INTERNAL_PROXY_HOST }}
           INTERNAL_PYPI_MIRROR: ${{ vars.INTERNAL_PYPI_MIRROR || env.INTERNAL_PYPI_MIRROR }}
+          WANT_PYTHON: ${{ vars.PYTHON_VERSION || env.PYTHON_VERSION }}
         run: |
+          # ---- Select an interpreter matching the wanted version (e.g. 3.10) ----
+          WANT_MINOR=$(echo "${WANT_PYTHON:-3.10}" | cut -d. -f1,2)
+          echo "Wanted Python: ${WANT_MINOR}"
+          echo "System python3: $(python3 --version 2>&1)"
+
+          PY_BIN=""
+          if command -v "python${WANT_MINOR}" >/dev/null 2>&1; then
+            PY_BIN=$(command -v "python${WANT_MINOR}")
+          fi
+
+          if [ -z "$PY_BIN" ]; then
+            TOOLCACHE="${RUNNER_TOOL_CACHE:-${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}}"
+            for c in "${TOOLCACHE}"/Python/${WANT_MINOR}.*/*/bin/python3; do
+              if [ -x "$c" ]; then PY_BIN="$c"; break; fi
+            done
+          fi
+
+          if [ -z "$PY_BIN" ]; then
+            echo "Python ${WANT_MINOR} not found locally; installing it with uv..."
+            export UV_NATIVE_TLS=1
+            python3 -m pip install --quiet --break-system-packages --user uv \
+              || python3 -m pip install --quiet --user uv
+            export PATH="$HOME/.local/bin:$PATH"
+            uv python install "${WANT_MINOR}"
+            PY_BIN=$(uv python find "${WANT_MINOR}")
+          fi
+
+          if [ -z "$PY_BIN" ] || ! "$PY_BIN" --version 2>&1 | grep -q "Python ${WANT_MINOR}"; then
+            echo "::error::Could not obtain Python ${WANT_MINOR}. Set the PYTHON_MIRROR_URL variable, or use an image that ships it."
+            exit 1
+          fi
+          echo "Using interpreter: ${PY_BIN} ($("$PY_BIN" --version))"
+
           rm -rf "${VENV_DIR}"
-          python3 -m venv "${VENV_DIR}"
+          "$PY_BIN" -m venv "${VENV_DIR}"
           VENV_PIP="${VENV_DIR}/bin/pip"
           VENV_PYTHON="${VENV_DIR}/bin/python"
+          "${VENV_PYTHON}" --version
 
           pip_install_args=()
           if [ -n "${INTERNAL_PYPI_MIRROR:-}" ]; then
@@ -76,7 +111,9 @@ jobs:
           fi
 
           "${VENV_PIP}" install "${pip_install_args[@]}" --upgrade pip setuptools wheel
-          "${VENV_PIP}" install "${pip_install_args[@]}" -e ".[all,dev]"
+          # The test containers run Elasticsearch 8.x; the 9.x client is not compatible with them.
+          # Better long-term: pin elasticsearch<9 in pyproject.toml.
+          "${VENV_PIP}" install "${pip_install_args[@]}" -e ".[all,dev]" "elasticsearch>=8,<9"
           "${VENV_PYTHON}" -m ipykernel install --user --name=pat2vec_env --display-name "Python (pat2vec_env)"
           echo "${PWD}/${VENV_DIR}/bin" >> "$GITHUB_PATH"
           "${VENV_DIR}/bin/jupyter" kernelspec list || true
@@ -86,14 +123,22 @@ jobs:
         env:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
         run: |
-
           if ! command -v docker >/dev/null 2>&1; then
             echo "Docker not available - skipping notebook test"
             exit 0
           fi
 
-          export NO_PROXY="*"
-          export no_proxy="*"
+          # A corporate proxy (exported by local-setup) can answer requests to the
+          # local Elasticsearch containers with an empty 400. Drop it for the tests.
+          echo "=== proxy env before unset ==="
+          env | grep -i proxy || echo "(none)"
+          unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy
+          export NO_PROXY="localhost,127.0.0.1,::1"
+          export no_proxy="$NO_PROXY"
+
+          echo "=== versions ==="
+          python --version
+          python -m pip list 2>/dev/null | grep -iE '^(elasticsearch|eland|torch) ' || true
 
           cleanup_elastic() {
             local ids
@@ -102,10 +147,27 @@ jobs:
               docker rm -f $ids >/dev/null 2>&1 || true
             fi
           }
-          trap cleanup_elastic EXIT
+
+          # Capture container state/logs BEFORE removing the containers,
+          # so a failure leaves evidence in the job log.
+          dump_and_cleanup() {
+            local rc=$?
+            if [[ $rc -ne 0 ]]; then
+              echo "=== elastic containers at failure ==="
+              docker ps -a --filter "name=pat2vec-test-elastic" \
+                --format '{{.Names}} | {{.Status}} | {{.Ports}}' || true
+              for id in $(docker ps -aq --filter "name=pat2vec-test-elastic" 2>/dev/null); do
+                echo "=== logs $id ==="
+                docker logs --tail 40 "$id" 2>&1 || true
+              done
+            fi
+            cleanup_elastic
+            exit $rc
+          }
+          trap dump_and_cleanup EXIT
           cleanup_elastic
 
-          pytest pat2vec/tests --ignore=notebooks/test/ --maxfail=1 --tb=short
+          pytest pat2vec/tests --ignore=notebooks/test/
           pytest --nbmake --nbmake-timeout=1200 --exitfirst "${NOTEBOOK_TEST_TARGET}"
 
       - name: Clean up Jupyter kernels and generated files
@@ -121,7 +183,7 @@ jobs:
   test-gitea:
     if: github.server_url == 'https://github.com' || github.server_url == 'https://github'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       GITEA_RUNNER_IMAGE: ${{ vars.GITEA_RUNNER_IMAGE }}
       CORP_CERTS_HOST_DIR: ${{ vars.CORP_CERTS_HOST_DIR }}
@@ -224,6 +286,10 @@ jobs:
         run: |
           STAGE_DIR="${ACT_STAGE_DIR:-/tmp/act-stage}"
           RUNNER_IMG="${GITEA_RUNNER_IMAGE:-}"
+          if [[ -z "$RUNNER_IMG" ]]; then
+            # Prefer an internal-registry copy of the runner image over the public one.
+            RUNNER_IMG=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E 'runner-images' | grep -v '^docker\.gitea\.com/' | head -n 1 || true)
+          fi
           if [[ -z "$RUNNER_IMG" ]]; then
             RUNNER_IMG=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E 'runner-images' | head -n 1 || true)
           fi
