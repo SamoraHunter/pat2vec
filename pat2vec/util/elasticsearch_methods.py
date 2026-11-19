@@ -325,11 +325,11 @@ def handle_inconsistent_dtypes(df: pd.DataFrame) -> pd.DataFrame:
         majority_dtype = max(dt_percent, str_percent, int_percent, float_percent)
         if dt_percent > 0.5:
             logger.info(f"Casting column '{column}' to datetime...")
-            df[column] = pd.to_datetime(df[column], errors="ignore")
+            df[column] = pd.to_datetime(df[column], errors="coerce")
         else:
             logger.info(f"Casting column '{column}' to majority datatype...")
             if majority_dtype == dt_percent:
-                df[column] = pd.to_datetime(df[column], errors="ignore")
+                df[column] = pd.to_datetime(df[column], errors="coerce")
             elif majority_dtype == str_percent:
                 df[column] = df[column].astype(str, errors="ignore")
             elif majority_dtype == int_percent:

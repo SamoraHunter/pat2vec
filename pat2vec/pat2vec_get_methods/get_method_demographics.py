@@ -410,7 +410,7 @@ def get_demographics3_batch(
             end_day=end_day,
         )
 
-    demo["updatetime"] = pd.to_datetime(demo["updatetime"], utc=True)
+    demo["updatetime"] = pd.to_datetime(demo["updatetime"], errors="coerce", utc=True)
     # .drop_duplicates(subset = ["client_idcode"], keep = "last", inplace = True)
     demo = demo.sort_values(["client_idcode", "updatetime"])
 

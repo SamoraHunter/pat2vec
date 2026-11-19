@@ -427,7 +427,11 @@ def demo_to_latest(demo_df: pd.DataFrame) -> pd.DataFrame:
     demo_df = demo_df.copy()
     if "updatetime" not in demo_df.columns:
         return pd.DataFrame(columns=demo_df.columns)
-    demo_df["updatetime"] = pd.to_datetime(demo_df["updatetime"], utc=True)
+    demo_df["updatetime"] = pd.to_datetime(
+        demo_df["updatetime"],
+        errors="coerce",
+        utc=True,
+    )
 
     # Check if all updatetime values are NaT
     if demo_df["updatetime"].isna().all():

@@ -226,7 +226,11 @@ def process_demographics_data(
 
     # Convert updatetime to datetime and sort
     demo_data = demo_data.copy()
-    demo_data["updatetime"] = pd.to_datetime(demo_data["updatetime"], utc=True)
+    demo_data["updatetime"] = pd.to_datetime(
+        demo_data["updatetime"],
+        errors="coerce",
+        utc=True,
+    )
     demo_data = demo_data.sort_values(["client_idcode", "updatetime"])
 
     if len(demo_data) > 1:
