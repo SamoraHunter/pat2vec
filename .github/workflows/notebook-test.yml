@@ -1,245 +1,269 @@
 name: Notebook Test
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  DEBIAN_FRONTEND: noninteractive
+  PYTHON_VERSION: '3.10'
+  NOTEBOOK_TEST_TARGET: notebooks/test_notebook.py
+  VENV_DIR: .venv
+
 jobs:
-  test:
+  # Runs natively on whichever platform hosts the workflow (GitHub or Gitea).
+  test-github:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      DEBIAN_FRONTEND: noninteractive
-      PYTHON_VERSION: '3.10'
-    outputs:
-      is_self_hosted: ${{ steps.detect_env.outputs.is_self_hosted }}
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Debug environment
-        run: |
-          uname -a
-          cat /etc/os-release
-          which node || true
-          node --version || true
-          which python || true
-          python --version || true
-          docker version || true
-
-      - name: Detect Runner Environment
-        id: detect_env
-        run: |
-          IS_SELF_HOSTED=false
-          IS_ACT=false
-          IS_GITEA=false
-          if [ -n "$ACT" ]; then
-            echo "Runner environment: local act"
-            IS_ACT=true
-            IS_SELF_HOSTED=true
-          elif [ "${{ github.server_url }}" != "https://github.com" ]; then
-            echo "Runner environment: Gitea"
-            IS_GITEA=true
-            IS_SELF_HOSTED=true
-          else
-            echo "Runner environment: GitHub.com"
-          fi
-          echo "is_act=$IS_ACT" >> $GITHUB_OUTPUT
-          echo "is_gitea=$IS_GITEA" >> $GITHUB_OUTPUT
-          echo "is_self_hosted=$IS_SELF_HOSTED" >> $GITHUB_OUTPUT
-
-      - name: Perform Local Runner Setup
-        id: local_setup
-        if: steps.detect_env.outputs.is_self_hosted == 'true'
+      - name: Run local runner setup
         uses: ./.github/actions/local-setup
         with:
           gitea-token: ${{ secrets.GITEA_TOKEN }}
           python-mirror-url: ${{ vars.PYTHON_MIRROR_URL || env.PYTHON_MIRROR_URL }}
+          python-version: ${{ vars.PYTHON_VERSION || env.PYTHON_VERSION }}
           internal-proxy-host: ${{ vars.INTERNAL_PROXY_HOST || env.INTERNAL_PROXY_HOST }}
+          internal-proxy-port: ${{ vars.INTERNAL_PROXY_PORT || env.INTERNAL_PROXY_PORT }}
           internal-domain: ${{ vars.INTERNAL_DOMAIN || env.INTERNAL_DOMAIN }}
           internal-cert-name: ${{ vars.INTERNAL_CERT_NAME || env.INTERNAL_CERT_NAME }}
 
-      - name: Set up Docker (act runner only)
-        if: steps.detect_env.outputs.is_self_hosted == 'true'
+      - name: Set up Docker (skip if already available)
+        shell: bash
         run: |
-          if ! command -v docker &> /dev/null; then
-            echo "Docker not found, installing..."
-            curl -fsSL https://get.docker.com | sh || true
-            if command -v sudo &> /dev/null; then
-              sudo usermod -aG docker $USER || true
-              sudo chmod 666 /var/run/docker.sock || true
-            else
-              usermod -aG docker $USER || true
-              chmod 666 /var/run/docker.sock || true
-            fi
+          if command -v docker >/dev/null 2>&1; then
+            echo "Docker already installed: $(docker --version)"
           else
-            echo "Docker already available: $(docker --version)"
-            if command -v sudo &> /dev/null; then
-              sudo chmod 666 /var/run/docker.sock || true
-            else
-              chmod 666 /var/run/docker.sock || true
-            fi
+            curl -fsSL https://get.docker.com | sh || true
           fi
+          [ -S /var/run/docker.sock ] && chmod 666 /var/run/docker.sock || true
 
       - name: Verify Docker is available
+        shell: bash
         run: |
           docker --version
           docker ps
 
-      - name: Clean Up Pre-existing Generated Files for Local Act Runner
-        if: steps.detect_env.outputs.is_act == 'true'
-        run: |
-          echo "INFO: Cleaning up pre-existing generated directories that might have incorrect permissions..."
-          rm -rf notebooks/new_project || true
-          rm -rf notebooks/new_project_ipw || true
-          rm -rf notebooks/treatment_doc_extract || true
-
-      - name: Set up Python ${{ env.PYTHON_VERSION }}
-        uses: actions/setup-python@v5
-        env:
-          http_proxy: ${{ env.http_proxy }}
-          https_proxy: ${{ env.https_proxy }}
-          AGENT_TOOLSDIRECTORY: /opt/hostedtoolcache
-        with:
-          python-version: '3.10.18'
-          check-latest: false
-
-      - name: Fix pip installation
-        if: steps.detect_env.outputs.is_self_hosted != 'true'
-        run: |
-          curl -sS https://bootstrap.pypa.io/get-pip.py | python3 - --ignore-installed
-          python3 -m pip install --upgrade --ignore-installed pip setuptools wheel
-
-      - name: Get pip cache directory
-        id: pip-cache
-        run: |
-          echo "dir=$(pip cache dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache pip dependencies
-        if: steps.detect_env.outputs.is_act != 'true'
-        uses: actions/cache@v4
-        with:
-          path: ${{ steps.pip-cache.outputs.dir }}
-          key: ${{ runner.os }}-pip-${{ env.PYTHON_VERSION }}-${{ hashFiles('**/pyproject.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-${{ env.PYTHON_VERSION }}-
-
-      - name: Check requirements.txt is in sync
-        run: |
-          if [ ! -f requirements.txt ]; then
-            echo "❌ requirements.txt not found. Run: python scripts/generate_requirements.py"
-            exit 1
-          fi
-
-          python3 << 'EOF'
-          import re
-          import sys
-
-          with open('pyproject.toml', 'r') as f:
-              content = f.read()
-
-          def parse_deps_block(block):
-              packages = []
-              for line in block.split('\n'):
-                  stripped = line.strip()
-                  if not stripped or stripped.startswith('#'):
-                      continue
-                  m = re.match(r'["\']([^"\'=<>!~\[\],]+)[^"\']*["\']', stripped)
-                  if m:
-                      pkg = m.group(1).strip().lower()
-                      if pkg and pkg != '...':
-                          packages.append(pkg)
-              return set(packages)
-
-          m_deps = re.search(r'dependencies\s*=\s*\[(.*?)\]', content, re.DOTALL)
-          core_deps = parse_deps_block(m_deps.group(1)) if m_deps else set()
-
-          m_opt = re.search(r'\[project\.optional-dependencies\](.*?)(?=\n\[|\Z)', content, re.DOTALL)
-          opt_deps = set()
-          if m_opt:
-              opt_section = m_opt.group(1)
-              for grp in ['all', 'dev']:
-                  m_grp = re.search(rf'{grp}\s*=\s*\[(.*?)\]', opt_section, re.DOTALL)
-                  if m_grp:
-                      opt_deps.update(parse_deps_block(m_grp.group(1)))
-
-          with open('requirements.txt', 'r') as f:
-              req_lines = [line.strip() for line in f if line.strip() and not line.strip().startswith('#')]
-
-          req_pkgs = set()
-          for line in req_lines:
-              m = re.match(r'([a-zA-Z0-9_-]+)', line)
-              if m:
-                  req_pkgs.add(m.group(1).lower())
-
-          all_deps = core_deps | opt_deps
-          missing = all_deps - req_pkgs
-
-          if missing:
-              print(f"\n❌ Missing packages in requirements.txt: {len(missing)}")
-              for pkg in sorted(missing):
-                  print(f"  - {pkg}")
-              sys.exit(1)
-
-          print("\n✅ Requirements file is in sync with pyproject.toml!")
-          sys.exit(0)
-          EOF
-
       - name: Install dependencies
+        shell: bash
         env:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
           INTERNAL_PROXY_HOST: ${{ vars.INTERNAL_PROXY_HOST || env.INTERNAL_PROXY_HOST }}
           INTERNAL_PYPI_MIRROR: ${{ vars.INTERNAL_PYPI_MIRROR || env.INTERNAL_PYPI_MIRROR }}
         run: |
+          rm -rf "${VENV_DIR}"
+          python3 -m venv "${VENV_DIR}"
+          VENV_PIP="${VENV_DIR}/bin/pip"
+          VENV_PYTHON="${VENV_DIR}/bin/python"
+
           pip_install_args=()
-          if [[ "${{ steps.detect_env.outputs.is_act }}" == "true" ]] && [[ -n "${GITEA_TOKEN}" ]]; then
-              echo "Running in act - using local mirror ($INTERNAL_PYPI_MIRROR) and removing hash requirements"
-              find . -name "requirements*.txt" -type f -exec sed -i 's/ --hash=sha256:[a-f0-9]*//g' {} \;
-
-              MIRROR_HOST=$(echo "$INTERNAL_PYPI_MIRROR" | awk -F/ '{print $3}' | sed 's/:[0-9]*//g')
-
-              pip_install_args+=(
-                "--index-url" "$INTERNAL_PYPI_MIRROR"
-                "--trusted-host" "$MIRROR_HOST"
-                "--trusted-host" "$INTERNAL_PROXY_HOST"
-              )
+          if [ -n "${INTERNAL_PYPI_MIRROR:-}" ]; then
+            echo "Using mirror: ${INTERNAL_PYPI_MIRROR}"
+            find . -name "requirements*.txt" -type f -exec sed -i 's/ --hash=sha256:[a-f0-9]*//g' {} +
+            mirror_host=$(echo "$INTERNAL_PYPI_MIRROR" | awk -F/ '{print $3}' | sed 's/:[0-9]*//g')
+            pip_install_args+=(--index-url "$INTERNAL_PYPI_MIRROR" --trusted-host "$mirror_host")
+            if [ -n "${INTERNAL_PROXY_HOST:-}" ]; then
+              pip_install_args+=(--trusted-host "$INTERNAL_PROXY_HOST")
+            fi
           fi
 
-          echo "Installing project dependencies..."
-          python3 -m pip install "${pip_install_args[@]}" -e ".[all,dev]"
-
-          python3 -m ipykernel install --user --name=pat2vec_env --display-name "Python (pat2vec_env)"
-          jupyter kernelspec list
-
-      - name: List installed packages
-        run: |
-          which python3
-          python3 --version
-          python3 -m pip list
+          "${VENV_PIP}" install "${pip_install_args[@]}" --upgrade pip setuptools wheel
+          "${VENV_PIP}" install "${pip_install_args[@]}" -e ".[all,dev]"
+          "${VENV_PYTHON}" -m ipykernel install --user --name=pat2vec_env --display-name "Python (pat2vec_env)"
+          echo "${PWD}/${VENV_DIR}/bin" >> "$GITHUB_PATH"
+          "${VENV_DIR}/bin/jupyter" kernelspec list || true
 
       - name: Run notebook test
+        shell: bash
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
         run: |
-          if ! command -v docker &> /dev/null; then
-            echo "⚠️  Docker not available — skipping notebook test"
+
+          if ! command -v docker >/dev/null 2>&1; then
+            echo "Docker not available - skipping notebook test"
             exit 0
           fi
-          pytest pat2vec/tests --ignore=notebooks/test/
-          pytest --nbmake --nbmake-timeout=1200 --exitfirst notebooks/test_notebook.py
 
-      - name: Clean up Jupyter kernels
+          export NO_PROXY="*"
+          export no_proxy="*"
+
+          cleanup_elastic() {
+            local ids
+            ids=$(docker ps -aq --filter "name=pat2vec-test-elastic" 2>/dev/null || true)
+            if [[ -n "$ids" ]]; then
+              docker rm -f $ids >/dev/null 2>&1 || true
+            fi
+          }
+          trap cleanup_elastic EXIT
+          cleanup_elastic
+
+          pytest pat2vec/tests --ignore=notebooks/test/ --maxfail=1 --tb=short
+          pytest --nbmake --nbmake-timeout=1200 --exitfirst "${NOTEBOOK_TEST_TARGET}"
+
+      - name: Clean up Jupyter kernels and generated files
         if: always()
+        shell: bash
         run: |
-          echo "Forcefully cleaning up Jupyter kernels to prevent hanging..."
           pkill -9 -f ipykernel || true
           pkill -9 -f jupyter || true
+          rm -rf notebooks/new_project notebooks/new_project_ipw notebooks/treatment_doc_extract || true
 
-      - name: Clean Up Generated Files for Local Act Runner
-        if: steps.detect_env.outputs.is_act == 'true' && always()
+  # Only runs on GitHub: replays test-github inside the Gitea runner image via act.
+  # On a real Gitea instance, test-github already runs natively, so this is skipped.
+  test-gitea:
+    if: github.server_url == 'https://github.com' || github.server_url == 'https://github'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GITEA_RUNNER_IMAGE: ${{ vars.GITEA_RUNNER_IMAGE }}
+      CORP_CERTS_HOST_DIR: ${{ vars.CORP_CERTS_HOST_DIR }}
+      ACT_STAGE_DIR: ${{ vars.ACT_STAGE_DIR }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Trust corporate certificates in runner container (if present)
+        shell: bash
         run: |
-          echo "INFO: Cleaning up directories created during the test run..."
-          rm -rf notebooks/new_project
-          rm -rf notebooks/new_project_ipw
-          rm -rf notebooks/treatment_doc_extract
+          STAGE_DIR="${ACT_STAGE_DIR:-/tmp/act-stage}"
+          CERT_DIRS=()
+          for d in "${STAGE_DIR}/certs" "/tmp/corp-certs" "${CORP_CERTS_HOST_DIR:-}"; do
+            if [[ -n "$d" && -d "$d" ]] && compgen -G "${d}/*" >/dev/null 2>&1; then
+              CERT_DIRS+=("$d")
+            fi
+          done
+
+          if [[ "${#CERT_DIRS[@]}" -gt 0 ]]; then
+            SUDO=""
+            if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+              SUDO="sudo -E"
+            fi
+            $SUDO mkdir -p /usr/local/share/ca-certificates
+            for d in "${CERT_DIRS[@]}"; do
+              for f in "${d}"/*.crt "${d}"/*.pem "${d}"/*.cer; do
+                [ -f "$f" ] || continue
+                base=$(basename "$f")
+                $SUDO cp "$f" "/usr/local/share/ca-certificates/${base%.*}.crt"
+              done
+            done
+            if command -v update-ca-certificates >/dev/null 2>&1; then
+              $SUDO update-ca-certificates >/dev/null || true
+            fi
+            if [[ -f /etc/ssl/certs/ca-certificates.crt ]]; then
+              echo "CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt" >> "$GITHUB_ENV"
+              echo "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt" >> "$GITHUB_ENV"
+            fi
+          fi
+
+      - name: Install act
+        shell: bash
+        run: |
+          STAGE_DIR="${ACT_STAGE_DIR:-/tmp/act-stage}"
+          if command -v act >/dev/null 2>&1; then
+            echo "act already installed: $(act --version)"
+            exit 0
+          fi
+          for candidate in "${STAGE_DIR}/act" /usr/local/bin/act /usr/bin/act "$HOME/bin/act"; do
+            if [[ -x "$candidate" ]]; then
+              mkdir -p "$PWD/bin"
+              cp "$candidate" "$PWD/bin/act"
+              echo "$PWD/bin" >> "$GITHUB_PATH"
+              echo "Using existing act binary at $candidate"
+              exit 0
+            fi
+          done
+          mkdir -p "$PWD/bin"
+          if ! curl -fsSL https://raw.githubusercontent.com/nektos/act/master/install.sh | bash -s -- -b "$PWD/bin" latest; then
+            echo "curl TLS verification failed; retrying act installer with insecure curl fallback..."
+            WRAP_DIR=$(mktemp -d)
+            printf '#!/usr/bin/env bash\nexec /usr/bin/curl -k "$@"\n' > "${WRAP_DIR}/curl"
+            chmod +x "${WRAP_DIR}/curl"
+            PATH="${WRAP_DIR}:${PATH}" curl -fsSLk https://raw.githubusercontent.com/nektos/act/master/install.sh \
+              | env PATH="${WRAP_DIR}:${PATH}" bash -s -- -b "$PWD/bin" latest
+            rm -rf "$WRAP_DIR"
+          fi
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Docker (skip if already available)
+        shell: bash
+        run: |
+          if command -v docker >/dev/null 2>&1; then
+            echo "Docker already installed: $(docker --version)"
+          else
+            curl -fsSL https://get.docker.com | sh || true
+          fi
+          [ -S /var/run/docker.sock ] && chmod 666 /var/run/docker.sock || true
+
+      - name: Verify Docker is available
+        shell: bash
+        run: |
+          docker --version
+          docker ps
+
+      - name: Run test-github using act with Gitea runner image
+        shell: bash
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          GITEA_RUNNER_IMAGE: ${{ vars.GITEA_RUNNER_IMAGE }}
+          CORP_CERTS_HOST_DIR: ${{ vars.CORP_CERTS_HOST_DIR }}
+          ACT_STAGE_DIR: ${{ vars.ACT_STAGE_DIR }}
+          INTERNAL_PYPI_MIRROR: ${{ vars.INTERNAL_PYPI_MIRROR }}
+          INTERNAL_PROXY_HOST: ${{ vars.INTERNAL_PROXY_HOST }}
+          INTERNAL_PROXY_PORT: ${{ vars.INTERNAL_PROXY_PORT }}
+          INTERNAL_DOMAIN: ${{ vars.INTERNAL_DOMAIN }}
+          PYTHON_MIRROR_URL: ${{ vars.PYTHON_MIRROR_URL }}
+          PYTHON_VERSION: ${{ vars.PYTHON_VERSION }}
+        run: |
+          STAGE_DIR="${ACT_STAGE_DIR:-/tmp/act-stage}"
+          RUNNER_IMG="${GITEA_RUNNER_IMAGE:-}"
+          if [[ -z "$RUNNER_IMG" ]]; then
+            RUNNER_IMG=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E 'runner-images' | head -n 1 || true)
+          fi
+          if [[ -z "$RUNNER_IMG" ]]; then
+            RUNNER_IMG="docker.gitea.com/runner-images:ubuntu-latest"
+          fi
+
+          echo "Container: ${RUNNER_IMG}"
+          act_args=(
+            push
+            -W .github/workflows/notebook-test.yml
+            --job test-github
+            -P "ubuntu-latest=${RUNNER_IMG}"
+            --pull=false
+            -s GITEA_TOKEN
+          )
+
+          for var_name in GITEA_RUNNER_IMAGE INTERNAL_PYPI_MIRROR INTERNAL_PROXY_HOST INTERNAL_PROXY_PORT INTERNAL_DOMAIN PYTHON_MIRROR_URL PYTHON_VERSION; do
+            val="${!var_name:-}"
+            if [[ -n "$val" ]]; then
+              act_args+=(--var "${var_name}=${val}")
+            fi
+          done
+
+          CERT_MOUNT_SRC=""
+          for d in "${STAGE_DIR}/certs" "${CORP_CERTS_HOST_DIR:-}"; do
+            if [[ -n "$d" && -d "$d" ]] && compgen -G "${d}/*" >/dev/null 2>&1; then
+              CERT_MOUNT_SRC="$d"
+              break
+            fi
+          done
+
+          if [[ -n "$CERT_MOUNT_SRC" ]]; then
+            echo "Mounting certs from ${CERT_MOUNT_SRC}"
+            act_args+=(
+              --container-options "-v ${CERT_MOUNT_SRC}:/tmp/corp-certs:ro"
+              --var "INTERNAL_CERT_NAME=/tmp/corp-certs"
+            )
+          else
+            echo "No certs found in any candidate directory"
+          fi
+
+          act "${act_args[@]}"

@@ -1,6 +1,5 @@
-# .github/actions/local-setup/action.yml
 name: 'Local Runner Setup'
-description: 'Configures proxy, certificates, and pre-installs Python for local act runs.'
+description: 'Configures proxy, certificates, system tools and a pre-seeded Python toolcache for corporate-network, act and Gitea runs.'
 
 inputs:
   gitea-token:
@@ -9,165 +8,321 @@ inputs:
   python-mirror-url:
     description: 'URL for the Python binary archive'
     required: false
+  python-version:
+    description: 'Python version the archive contains (used for the toolcache path)'
+    required: false
+    default: '3.10.18'
   internal-proxy-host:
     description: 'Internal proxy host'
     required: false
+  internal-proxy-port:
+    description: 'Internal proxy port'
+    required: false
+    default: '8008'
   internal-domain:
     description: 'Internal domain for no-proxy'
     required: false
   internal-cert-name:
-    description: 'Name of the internal CA certificate file'
+    description: 'Name or path of the internal CA certificate file or directory'
     required: false
+
 outputs:
   on-corp-network:
     description: "True if the runner appears to be on the corporate network"
     value: ${{ steps.proxy-config.outputs.on-corp-network }}
+  python-path:
+    description: "bin directory of the pre-installed Python (empty if none was installed)"
+    value: ${{ steps.python.outputs.python-path }}
 
 runs:
   using: "composite"
   steps:
-      - name: Configure Proxy for Corporate Network
-        id: proxy-config
-        shell: bash
-        env:
-          INTERNAL_PROXY_HOST_VAR: ${{ inputs.internal-proxy-host }}
-          INTERNAL_DOMAIN_VAR: ${{ inputs.internal-domain }}
-        run: |
-          PROXY_HOST="${INTERNAL_PROXY_HOST_VAR:-$INTERNAL_PROXY_HOST}"
-          INTERNAL_DOMAIN="${INTERNAL_DOMAIN_VAR:-$INTERNAL_DOMAIN}"
-          ON_CORP=false
-          if [[ -n "$PROXY_HOST" ]] && ping -c 1 "$PROXY_HOST" &> /dev/null; then
-            echo "✅ Proxy server '$PROXY_HOST' is available. Configuring environment variables."
-            echo "http_proxy=http://$PROXY_HOST:8008" >> $GITHUB_ENV
-            echo "https_proxy=http://$PROXY_HOST:8008" >> $GITHUB_ENV
-            ON_CORP=true
-            NO_PROXY_LIST="localhost,127.0.0.1,${INTERNAL_DOMAIN},github.com,*.blob.core.windows.net,${ACTIONS_CACHE_URL#http://}"
-            echo "NO_PROXY=$NO_PROXY_LIST" >> $GITHUB_ENV
+    - name: Configure Proxy for Corporate Network
+      id: proxy-config
+      shell: bash
+      env:
+        INTERNAL_PROXY_HOST_VAR: ${{ inputs.internal-proxy-host }}
+        INTERNAL_PROXY_PORT_VAR: ${{ inputs.internal-proxy-port }}
+        INTERNAL_DOMAIN_VAR: ${{ inputs.internal-domain }}
+      run: |
+        PROXY_HOST="${INTERNAL_PROXY_HOST_VAR:-${INTERNAL_PROXY_HOST:-}}"
+        PROXY_PORT="${INTERNAL_PROXY_PORT_VAR:-8008}"
+        DOMAIN="${INTERNAL_DOMAIN_VAR:-${INTERNAL_DOMAIN:-}}"
+        ON_CORP=false
+
+        if [[ -n "$PROXY_HOST" ]] && timeout 5 bash -c "exec 3<>/dev/tcp/${PROXY_HOST}/${PROXY_PORT}" 2>/dev/null; then
+          echo "✅ Proxy '${PROXY_HOST}:${PROXY_PORT}' is reachable. Configuring proxy environment."
+          PROXY_URL="http://${PROXY_HOST}:${PROXY_PORT}"
+
+          NO_PROXY_LIST="localhost,127.0.0.1,github.com,.blob.core.windows.net"
+          if [[ -n "$DOMAIN" ]]; then
+            NO_PROXY_LIST+=",${DOMAIN}"
           fi
-          echo "on-corp-network=${ON_CORP}" >> $GITHUB_OUTPUT
+          for url in "${ACTIONS_CACHE_URL:-}" "${ACTIONS_RESULTS_URL:-}" "${ACTIONS_RUNTIME_URL:-}"; do
+            host=$(echo "$url" | sed -E 's#^[a-zA-Z]+://##; s#[/:].*$##')
+            if [[ -n "$host" ]]; then
+              NO_PROXY_LIST+=",${host}"
+            fi
+          done
 
-      - name: Trust Corporate Certificate First
-        shell: bash
-        env:
-          INTERNAL_CERT_NAME_VAR: ${{ inputs.internal-cert-name }}
-        run: |
-          CERT_NAME="${INTERNAL_CERT_NAME_VAR:-$INTERNAL_CERT_NAME}"
-          CERT_PATH="/usr/local/share/ca-certificates/$CERT_NAME"
+          {
+            echo "http_proxy=${PROXY_URL}"
+            echo "https_proxy=${PROXY_URL}"
+            echo "HTTP_PROXY=${PROXY_URL}"
+            echo "HTTPS_PROXY=${PROXY_URL}"
+            echo "no_proxy=${NO_PROXY_LIST}"
+            echo "NO_PROXY=${NO_PROXY_LIST}"
+          } >> "$GITHUB_ENV"
+          ON_CORP=true
+        else
+          echo "ℹ️ No reachable corporate proxy. Leaving proxy settings unchanged."
+        fi
+        echo "on-corp-network=${ON_CORP}" >> "$GITHUB_OUTPUT"
 
-          if [ ! -f "$CERT_PATH" ] && [ -f "$CERT_NAME" ]; then
-            mkdir -p /usr/local/share/ca-certificates/
-            cp "$CERT_NAME" "$CERT_PATH"
-          fi
+    - name: Trust Corporate Certificate
+      shell: bash
+      env:
+        INTERNAL_CERT_NAME_VAR: ${{ inputs.internal-cert-name }}
+        ON_CORP: ${{ steps.proxy-config.outputs.on-corp-network }}
+      run: |
+        CERT_NAME="${INTERNAL_CERT_NAME_VAR:-${INTERNAL_CERT_NAME:-}}"
+        CA_DIR="/usr/local/share/ca-certificates"
+        BUNDLE="/etc/ssl/certs/ca-certificates.crt"
 
-          if [ -f "$CERT_PATH" ]; then
-            echo "✅ Corporate certificate found at '$CERT_PATH'. Updating system trust store..."
-            apt-get update && apt-get install -y ca-certificates > /dev/null || true
-            update-ca-certificates > /dev/null
+        SUDO=""
+        HAVE_ROOT=true
+        if [ "$(id -u)" -ne 0 ]; then
+          if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+            SUDO="sudo -E"
           else
-            echo "⚠️ Corporate certificate not found. Bypassing SSL verification for apt if behind transparent proxy..."
-            echo "Acquire::https::Verify-Peer \"false\";" > /etc/apt/apt.conf.d/99insecure
-            echo "Acquire::https::Verify-Host \"false\";" >> /etc/apt/apt.conf.d/99insecure
+            HAVE_ROOT=false
           fi
-          echo "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt" >> $GITHUB_ENV
-          echo "REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt" >> $GITHUB_ENV
+        fi
 
-      - name: Install System Dependencies
-        shell: bash
-        run: |
-          export DEBIAN_FRONTEND=noninteractive
-
-          rm -f /etc/apt/sources.list.d/ubuntu.sources
-          rm -f /etc/apt/sources.list.d/*git-core*.list || true
-
-          cat > /etc/apt/sources.list <<'EOF'
-          deb https://archive.ubuntu.com/ubuntu/ noble main universe multiverse restricted
-          deb https://security.ubuntu.com/ubuntu/ noble-security main universe multiverse restricted
-          deb https://archive.ubuntu.com/ubuntu/ noble-updates main universe multiverse restricted
-          deb https://archive.ubuntu.com/ubuntu/ noble-backports main universe multiverse restricted
-          EOF
-
-          apt-get clean
-          apt-get -o Acquire::Check-Valid-Until=false update --fix-missing
-
-          apt-get install -y --no-install-recommends \
-            git tzdata ca-certificates curl wget > /dev/null
-
-          if ! command -v node &> /dev/null; then
-              curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
-              apt-get install -y --no-install-recommends nodejs > /dev/null
+        CERT_FILES=()
+        if [[ -n "$CERT_NAME" ]]; then
+          if [[ -f "$CERT_NAME" ]]; then
+            CERT_FILES+=("$CERT_NAME")
+          elif [[ -f "$CA_DIR/$CERT_NAME" ]]; then
+            CERT_FILES+=("$CA_DIR/$CERT_NAME")
+          elif [[ -d "$CERT_NAME" ]]; then
+            while IFS= read -r -d '' f; do
+              CERT_FILES+=("$f")
+            done < <(find "$CERT_NAME" -maxdepth 1 -type f \( -name "*.crt" -o -name "*.pem" -o -name "*.cer" \) -print0 | sort -z)
           fi
+        fi
 
-          apt-get install -y --no-install-recommends npm file > /dev/null
-          ln -sf /usr/share/zoneinfo/Europe/London /etc/localtime
-          echo "TZ=Europe/London" >> $GITHUB_ENV
+        if [[ "${#CERT_FILES[@]}" -gt 0 && "$HAVE_ROOT" == "true" ]]; then
+          echo "✅ Found ${#CERT_FILES[@]} corporate certificate(s). Updating system trust store..."
+          if ! command -v update-ca-certificates >/dev/null 2>&1; then
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update >/dev/null 2>&1 || true
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates >/dev/null 2>&1 || true
+          fi
+          $SUDO mkdir -p "$CA_DIR"
 
-      - name: Pre-install Python from Gitea Mirror
-        env:
-          GITEA_TOKEN: ${{ inputs.gitea-token }}
-          PYTHON_MIRROR_URL_VAR: ${{ inputs.python-mirror-url }}
-          INTERNAL_DOMAIN_VAR: ${{ inputs.internal-domain }}
-        shell: bash
-        run: |
-          PYTHON_BINARY_URL="${PYTHON_MIRROR_URL_VAR:-$PYTHON_MIRROR_URL}"
-          INTERNAL_DOMAIN="${INTERNAL_DOMAIN_VAR:-$INTERNAL_DOMAIN}"
+          FIRST_DEST=""
+          for src in "${CERT_FILES[@]}"; do
+            base=$(basename "$src")
+            dest="$CA_DIR/${base%.*}.crt"
+            if [[ "$src" != "$dest" ]]; then
+              $SUDO cp "$src" "$dest"
+            fi
+            echo "  - Installed $dest"
+            if [[ -z "$FIRST_DEST" ]]; then
+              FIRST_DEST="$dest"
+            fi
+          done
 
-          PYTHON_BINARY_URL=$(echo "$PYTHON_BINARY_URL" | sed -e 's/^"//' -e 's/"$//')
+          $SUDO update-ca-certificates >/dev/null
+          if [[ -n "$FIRST_DEST" ]]; then
+            echo "NODE_EXTRA_CA_CERTS=${FIRST_DEST}" >> "$GITHUB_ENV"
+          fi
+        elif [[ "${#CERT_FILES[@]}" -gt 0 ]]; then
+          echo "⚠️ Certificate(s) found but no root/sudo available. Cannot update the trust store."
+        elif [[ "$ON_CORP" == "true" && "$HAVE_ROOT" == "true" ]]; then
+          echo "⚠️ On the corporate network but no certificate found (INTERNAL_CERT_NAME='${CERT_NAME}')."
+          echo "⚠️ Disabling apt TLS verification (INSECURE). Provide the certificate to avoid this."
+          printf '%s\n' 'Acquire::https::Verify-Peer "false";' 'Acquire::https::Verify-Host "false";' \
+            | $SUDO tee /etc/apt/apt.conf.d/99insecure >/dev/null
+        else
+          echo "ℹ️ No corporate certificate configured. Leaving trust store unchanged."
+        fi
 
-          if [[ -z "${PYTHON_BINARY_URL}" ]]; then
-            echo "⚠️ PYTHON_MIRROR_URL is not set. Skipping pre-installation of Python."
+        if [[ -f "$BUNDLE" ]]; then
+          {
+            echo "SSL_CERT_FILE=${BUNDLE}"
+            echo "REQUESTS_CA_BUNDLE=${BUNDLE}"
+            echo "CURL_CA_BUNDLE=${BUNDLE}"
+            echo "PIP_CERT=${BUNDLE}"
+          } >> "$GITHUB_ENV"
+        fi
+
+    - name: Install System Dependencies (skipped if Node/npm already present)
+      shell: bash
+      run: |
+        if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+          echo "✅ Node and npm already available. Skipping system dependency installation."
+          exit 0
+        fi
+
+        SUDO=""
+        if [ "$(id -u)" -ne 0 ]; then
+          if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+            SUDO="sudo -E"
+          else
+            echo "⚠️ Not root and no passwordless sudo. Cannot install system dependencies."
             exit 0
           fi
+        fi
+        apt_get() { $SUDO env DEBIAN_FRONTEND=noninteractive apt-get "$@"; }
 
-          if [[ "$PYTHON_BINARY_URL" == *"kingsch.nhs.uk"* ]] && [[ -z "${GITEA_TOKEN}" ]]; then
-            echo "❌ ERROR: Internal Gitea URL detected but GITEA_TOKEN is not set."
-            echo "If running locally with 'act', you must provide the secret: act -s GITEA_TOKEN=your_token"
-            exit 1
-          fi
-
-          INSTALL_DIR="/opt/hostedtoolcache/Python/3.10.18/x64"
-          mkdir -p "$INSTALL_DIR"
-
-          PYTHON_BINARY_FILENAME=$(basename "$PYTHON_BINARY_URL")
-
-          if [ -f "$PYTHON_BINARY_FILENAME" ]; then
-              echo "✅ Found local Python archive at '$PYTHON_BINARY_FILENAME'. Using it instead of downloading."
-              cp "$PYTHON_BINARY_FILENAME" "python.tar.gz"
-          elif [ -f "python.tar.gz" ] && gzip -t "python.tar.gz" 2>/dev/null; then
-              echo "✅ Found valid local 'python.tar.gz'. Using it."
+        if ! apt_get update --fix-missing; then
+          echo "⚠️ apt-get update failed. Rewriting apt sources to the public Ubuntu archive and retrying..."
+          CODENAME=$(. /etc/os-release && echo "${VERSION_CODENAME:-noble}")
+          if [ "$(dpkg --print-architecture)" = "amd64" ]; then
+            MAIN_URL="https://archive.ubuntu.com/ubuntu/"
+            SEC_URL="https://security.ubuntu.com/ubuntu/"
           else
-              echo "ℹ️ Local Python archive not found in repository root. Proceeding with download from Gitea..."
-          echo "📥 Downloading Python from: $PYTHON_BINARY_URL"
-          echo "ℹ️  Using GITEA_TOKEN for authentication"
-
-          EFF_URL=$(curl -L --fail --show-error --retry 3 --retry-delay 5 \
-              -H "Authorization: token ${GITEA_TOKEN}" \
-              --noproxy "$INTERNAL_DOMAIN" \
-              --write-out "%{url_effective}" \
-              -o python.tar.gz "$PYTHON_BINARY_URL")
-
-              if [[ "$EFF_URL" == *"/user/login"* ]]; then
-                  echo "❌ ERROR: Download was redirected to Gitea login. Check GITEA_TOKEN permissions."
-                  exit 1
-              fi
+            MAIN_URL="https://ports.ubuntu.com/ubuntu-ports/"
+            SEC_URL="$MAIN_URL"
           fi
+          $SUDO rm -f /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/*git-core*.list
+          printf '%s\n' \
+            "deb ${MAIN_URL} ${CODENAME} main universe multiverse restricted" \
+            "deb ${SEC_URL} ${CODENAME}-security main universe multiverse restricted" \
+            "deb ${MAIN_URL} ${CODENAME}-updates main universe multiverse restricted" \
+            "deb ${MAIN_URL} ${CODENAME}-backports main universe multiverse restricted" \
+            | $SUDO tee /etc/apt/sources.list >/dev/null
+          apt_get clean
+          apt_get update --fix-missing || echo "⚠️ apt-get update still failing, attempting to continue..."
+        fi
 
-          echo "📦 File size on disk: $(stat -c%s python.tar.gz) bytes"
-          echo "📦 Expected ~67MB+. Testing integrity..."
-          gzip -t python.tar.gz && echo "✅ gzip OK" || echo "❌ gzip corrupt"
+        apt_get install -y --no-install-recommends \
+          git tzdata ca-certificates wget curl gnupg >/dev/null || echo "⚠️ Some base packages failed to install."
 
-          FILE_TYPE=$(file -b --mime-type python.tar.gz)
-          echo "🔍 Downloaded file type: $FILE_TYPE"
-          if [[ "$FILE_TYPE" != "application/gzip" && "$FILE_TYPE" != "application/x-gzip" ]]; then
-            echo "❌ Error: Downloaded file is not a gzipped tar archive. It might be an HTML login page due to an authentication error."
+        if ! command -v node >/dev/null 2>&1; then
+          if curl -fsSL "https://deb.nodesource.com/setup_20.x" -o /tmp/nodesource_setup.sh; then
+            $SUDO bash /tmp/nodesource_setup.sh || echo "⚠️ NodeSource setup failed."
+          else
+            echo "⚠️ Could not download NodeSource setup script; falling back to Ubuntu's nodejs."
+          fi
+          apt_get install -y --no-install-recommends nodejs >/dev/null || echo "⚠️ nodejs install failed."
+        fi
+        if ! command -v npm >/dev/null 2>&1; then
+          apt_get install -y --no-install-recommends npm >/dev/null || echo "⚠️ npm install failed."
+        fi
+
+        if [ -e /usr/share/zoneinfo/Europe/London ]; then
+          $SUDO ln -sf /usr/share/zoneinfo/Europe/London /etc/localtime
+          echo "TZ=Europe/London" >> "$GITHUB_ENV"
+        fi
+
+    - name: Pre-install Python from Gitea Mirror
+      id: python
+      shell: bash
+      env:
+        GITEA_TOKEN: ${{ inputs.gitea-token }}
+        PYTHON_MIRROR_URL_VAR: ${{ inputs.python-mirror-url }}
+        PY_VERSION_VAR: ${{ inputs.python-version }}
+        INTERNAL_DOMAIN_VAR: ${{ inputs.internal-domain }}
+      run: |
+        PYTHON_BINARY_URL="${PYTHON_MIRROR_URL_VAR:-${PYTHON_MIRROR_URL:-}}"
+        INTERNAL_DOMAIN="${INTERNAL_DOMAIN_VAR:-${INTERNAL_DOMAIN:-}}"
+        PY_VERSION="${PY_VERSION_VAR:-3.10.18}"
+
+        PYTHON_BINARY_URL=$(echo "$PYTHON_BINARY_URL" | sed -e 's/^"//' -e 's/"$//')
+
+        if [[ -z "$PYTHON_BINARY_URL" ]]; then
+          echo "⚠️ PYTHON_MIRROR_URL is not set. Skipping pre-installation of Python."
+          exit 0
+        fi
+
+        for tool in curl tar gzip; do
+          if ! command -v "$tool" >/dev/null 2>&1; then
+            echo "❌ Required tool '$tool' is not installed."
+            exit 1
+          fi
+        done
+
+        case "$(uname -m)" in
+          aarch64|arm64) ARCH=arm64 ;;
+          *)             ARCH=x64 ;;
+        esac
+        TOOLCACHE="${RUNNER_TOOL_CACHE:-${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}}"
+        INSTALL_DIR="${TOOLCACHE}/Python/${PY_VERSION}/${ARCH}"
+
+        finish() {
+          echo "python-path=${INSTALL_DIR}/bin" >> "$GITHUB_OUTPUT"
+          echo "${INSTALL_DIR}/bin" >> "$GITHUB_PATH"
+          echo "AGENT_TOOLSDIRECTORY=${TOOLCACHE}" >> "$GITHUB_ENV"
+        }
+
+        if [[ -f "${INSTALL_DIR}.complete" && -x "${INSTALL_DIR}/bin/python3" ]]; then
+          echo "✅ Python ${PY_VERSION} already in toolcache. Skipping download."
+          "${INSTALL_DIR}/bin/python3" --version
+          finish
+          exit 0
+        fi
+
+        ARCHIVE=$(mktemp --suffix=.tar.gz "${RUNNER_TEMP:-/tmp}/python.XXXXXX")
+        trap 'rm -f "$ARCHIVE"' EXIT
+
+        FILENAME=$(basename "${PYTHON_BINARY_URL%%\?*}")
+        if [[ -f "$FILENAME" ]]; then
+          echo "✅ Found local Python archive '$FILENAME'. Using it instead of downloading."
+          cp "$FILENAME" "$ARCHIVE"
+        elif [[ -f "python.tar.gz" ]] && gzip -t "python.tar.gz" 2>/dev/null; then
+          echo "✅ Found valid local 'python.tar.gz'. Using it."
+          cp "python.tar.gz" "$ARCHIVE"
+        else
+          echo "ℹ️ No local archive found. Downloading archive..."
+
+          if [[ -n "$INTERNAL_DOMAIN" && "$PYTHON_BINARY_URL" == *"$INTERNAL_DOMAIN"* && -z "${GITEA_TOKEN:-}" ]]; then
+            echo "❌ ERROR: Internal domain URL detected but GITEA_TOKEN is not set."
+            echo "If running locally with 'act', provide the secret: act -s GITEA_TOKEN=your_token"
             exit 1
           fi
 
-          echo "📂 Extracting Python..."
-          tar -xzf python.tar.gz -C "$INSTALL_DIR" --strip-components=1
-          rm python.tar.gz
+          curl_args=(-L --fail --show-error --retry 3 --retry-delay 5
+                     --write-out "%{url_effective}" -o "$ARCHIVE")
+          if [[ -n "${GITEA_TOKEN:-}" ]]; then
+            echo "ℹ️ Using GITEA_TOKEN for authentication"
+            curl_args+=(-H "Authorization: token ${GITEA_TOKEN}")
+          fi
+          if [[ -n "$INTERNAL_DOMAIN" ]]; then
+            curl_args+=(--noproxy "$INTERNAL_DOMAIN")
+          fi
 
-          echo "✅ Python successfully installed"
-          "$INSTALL_DIR/bin/python3" --version
+          EFF_URL=$(curl "${curl_args[@]}" "$PYTHON_BINARY_URL")
+          if [[ "$EFF_URL" == *"/user/login"* ]]; then
+            echo "❌ ERROR: Download was redirected to Gitea login. Check GITEA_TOKEN permissions."
+            exit 1
+          fi
+        fi
 
-          touch "${INSTALL_DIR}.complete"
-          echo "AGENT_TOOLSDIRECTORY=/opt/hostedtoolcache" >> $GITHUB_ENV
+        echo "File size on disk: $(stat -c%s "$ARCHIVE") bytes"
+        if ! gzip -t "$ARCHIVE" 2>/dev/null; then
+          echo "❌ ERROR: Archive is not a valid gzip file. It may be an HTML login page or a truncated download."
+          exit 1
+        fi
+        echo "✅ gzip OK"
+
+        echo "Extracting Python to ${INSTALL_DIR}..."
+        rm -rf "$INSTALL_DIR"
+        mkdir -p "$INSTALL_DIR"
+        tar -xzf "$ARCHIVE" -C "$INSTALL_DIR" --strip-components=1
+
+        if [[ ! -x "${INSTALL_DIR}/bin/python3" ]]; then
+          echo "❌ ERROR: ${INSTALL_DIR}/bin/python3 not found after extraction. Check the archive layout."
+          rm -rf "$INSTALL_DIR"
+          exit 1
+        fi
+
+        ACTUAL=$("${INSTALL_DIR}/bin/python3" -c 'import platform; print(platform.python_version())')
+        echo "✅ Python ${ACTUAL} installed"
+        if [[ "$ACTUAL" != "$PY_VERSION" ]]; then
+          echo "::warning::Archive contains Python ${ACTUAL} but python-version input is ${PY_VERSION}. setup-python lookups will use ${PY_VERSION}."
+        fi
+
+        touch "${INSTALL_DIR}.complete"
+        finish

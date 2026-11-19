@@ -386,6 +386,36 @@ def save_patient_features(
                 msg = "Database engine not initialized in config_obj."
                 raise ValueError(msg)
 
+            # For SQLite, check permissions BEFORE attempting writes
+            if engine.name == "sqlite":
+                db_path = getattr(config_obj, "db_connection_string", "")
+                if db_path.startswith("sqlite:///") and not db_path.startswith(
+                    "sqlite:///:memory:",
+                ):
+                    db_file = db_path.replace("sqlite:///", "")
+                    import os
+
+                    try:
+                        db_dir = os.path.dirname(db_file)
+                        if db_dir and not os.access(db_dir, os.W_OK):
+                            logger.warning(
+                                f"Database directory {db_dir} is not writable. "
+                                "Skipping feature saving to avoid readonly errors.",
+                            )
+                            return
+                        if os.path.exists(db_file) and not os.access(db_file, os.W_OK):
+                            logger.warning(
+                                f"Database file {db_file} exists but isn't writable. "
+                                "Skipping feature saving to avoid readonly errors.",
+                            )
+                            return
+                    except (PermissionError, OSError) as perm_err:
+                        logger.warning(
+                            f"Cannot access database location {db_path}: {perm_err}. "
+                            "Skipping feature saving.",
+                        )
+                        return
+
             table_name = "features"
             schema_name = "features"
             id_column = config_obj.patient_id_column_name
@@ -636,6 +666,37 @@ def save_raw_patient_batch(
         if not engine:
             return
 
+        # For SQLite, check permissions BEFORE attempting writes
+        if engine.name == "sqlite":
+            db_path = getattr(config_obj, "db_connection_string", "")
+            if db_path.startswith("sqlite:///") and not db_path.startswith(
+                "sqlite:///:memory:",
+            ):
+                db_file = db_path.replace("sqlite:///", "")
+                # Skip DB backend entirely if we can't access the file/directory
+                import os
+
+                try:
+                    db_dir = os.path.dirname(db_file)
+                    if db_dir and not os.access(db_dir, os.W_OK):
+                        logger.warning(
+                            f"Database directory {db_dir} is not writable. "
+                            "Skipping database operations to avoid readonly errors.",
+                        )
+                        return
+                    if os.path.exists(db_file) and not os.access(db_file, os.W_OK):
+                        logger.warning(
+                            f"Database file {db_file} exists but isn't writable. "
+                            "Skipping database operations to avoid readonly errors.",
+                        )
+                        return
+                except (PermissionError, OSError) as perm_err:
+                    logger.warning(
+                        f"Cannot access database location {db_path}: {perm_err}. "
+                        "Skipping database operations.",
+                    )
+                    return
+
         schema_name = "raw_data"
 
         # Ensure ID column is present
@@ -661,7 +722,12 @@ def save_raw_patient_batch(
 
             inspector = inspect(connection)
             if inspector.has_table(target_table, schema=target_schema):
-                connection.execute(del_query, {"pat_id": patient_id})
+                try:
+                    connection.execute(del_query, {"pat_id": patient_id})
+                except Exception as e:
+                    logger.debug(
+                        f"Failed to delete existing records for {patient_id} from {target_table}: {e}",
+                    )
             else:
                 logger.info(f"  Creating new table: {target_table}")
 
@@ -933,6 +999,36 @@ def save_annotations_to_db(
         engine = config_obj.db_engine
         if not engine:
             return
+
+        # For SQLite, check permissions BEFORE attempting writes
+        if engine.name == "sqlite":
+            db_path = getattr(config_obj, "db_connection_string", "")
+            if db_path.startswith("sqlite:///") and not db_path.startswith(
+                "sqlite:///:memory:",
+            ):
+                db_file = db_path.replace("sqlite:///", "")
+                import os
+
+                try:
+                    db_dir = os.path.dirname(db_file)
+                    if db_dir and not os.access(db_dir, os.W_OK):
+                        logger.warning(
+                            f"Database directory {db_dir} is not writable. "
+                            "Skipping annotation database operations to avoid readonly errors.",
+                        )
+                        return
+                    if os.path.exists(db_file) and not os.access(db_file, os.W_OK):
+                        logger.warning(
+                            f"Database file {db_file} exists but isn't writable. "
+                            "Skipping annotation database operations to avoid readonly errors.",
+                        )
+                        return
+                except (PermissionError, OSError) as perm_err:
+                    logger.warning(
+                        f"Cannot access database location {db_path}: {perm_err}. "
+                        "Skipping annotation database operations.",
+                    )
+                    return
 
         schema_name = "annotations"
 

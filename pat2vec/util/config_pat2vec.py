@@ -495,15 +495,65 @@ class config_class:
                     poolclass=StaticPool,
                 )
             else:
-                self.db_engine = create_engine(self.db_connection_string)
-                # For file-based SQLite, check_same_thread=False is often crucial in notebooks
-                if self.db_engine.name == "sqlite":
+                # For file-based SQLite, check same_thread and add timeout for proper concurrent access
+                db_path = None
+                if self.db_connection_string.startswith("sqlite:///"):
                     db_path = self.db_connection_string.replace("sqlite:///", "")
-                    if not db_path.startswith(":"):
-                        os.makedirs(os.path.dirname(db_path), exist_ok=True)
+                    # Add cleanup logic for existing database files with wrong permissions
+                    if os.path.exists(db_path):
+                        import stat as stat_module
+
+                        try:
+                            file_stat = Path(db_path).stat()
+                            current_uid = os.getuid()
+                            # Check if file is owned by different user or not writable
+                            if file_stat.st_uid != current_uid and not (
+                                file_stat.st_mode & stat_module.S_IWUSR
+                            ):
+                                logger.warning(
+                                    f"Database file {db_path} exists but isn't writable. "
+                                    "Attempting cleanup before proceeding.",
+                                )
+                                os.remove(db_path)
+                                logger.info(
+                                    f"Removed existing database file: {db_path}",
+                                )
+                        except (PermissionError, OSError) as e:
+                            logger.warning(
+                                f"Could not remove existing database file {db_path}: {e}. "
+                                "Database operations may fail if permissions are still denied.",
+                            )
+                    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+
+                    db_dir = os.path.dirname(db_path)
+
+                    # Check if we can actually write to the directory
+                    try:
+                        test_file = os.path.join(db_dir, ".test_write_access")
+                        open(test_file, "w").close()
+                        os.remove(test_file)
+                    except (PermissionError, OSError) as perm_err:
+                        logger.warning(
+                            f"Cannot write to database directory {db_dir}: {perm_err}. "
+                            "Switching from database to file storage backend.",
+                        )
+                        self.storage_backend = "file"
+                        self.db_engine = None
+                else:
+                    # If db_path is not defined (e.g., memory DB or not sqlite), skip permission check
+                    pass
+
+                # Only create engine if still using database backend after checks
+                if (
+                    self.storage_backend == "database"
+                    and self.db_connection_string != "sqlite:///:memory:"
+                ):
                     self.db_engine = create_engine(
                         self.db_connection_string,
-                        connect_args={"check_same_thread": False},
+                        connect_args={
+                            "check_same_thread": False,
+                            "timeout": 30.0,
+                        },
                     )
 
         self.sanitize_pat_list = sanitize_pat_list

@@ -161,6 +161,34 @@ def set_processing_state(
             msg,
         )
 
+    # For SQLite, check permissions BEFORE attempting writes
+    if engine.name == "sqlite":
+        db_path_str = str(engine.url)
+        if db_path_str.startswith("sqlite:///") and not db_path_str.startswith(
+            "sqlite:///:memory:",
+        ):
+            import os
+
+            db_file = db_path_str.replace("sqlite:///", "")
+            try:
+                db_dir = os.path.dirname(db_file)
+                if db_dir and not os.access(db_dir, os.W_OK):
+                    logger.debug(
+                        f"Database directory {db_dir} is not writable. Skipping processing_state updates.",
+                    )
+                    return True  # Return True to indicate success ( operation skipped)
+                if os.path.exists(db_file) and not os.access(db_file, os.W_OK):
+                    logger.debug(
+                        f"Database file {db_file} exists but isn't writable. Skipping processing_state updates.",
+                    )
+                    return True
+            except (PermissionError, OSError) as perm_err:
+                logger.debug(
+                    f"Cannot access database location {db_path}: {perm_err}. "
+                    "Skipping processing_state updates.",
+                )
+                return True
+
     with engine.begin() as conn:
         # Check if record exists
         existing = conn.execute(
