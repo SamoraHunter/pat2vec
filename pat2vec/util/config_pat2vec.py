@@ -1163,7 +1163,7 @@ class config_class:
             #: The name of the output folder.
             self.output_folder = "outputs"
 
-            if storage_backend == "file":
+            if self.storage_backend == "file":
                 #: An instance of the PathsClass for managing directory paths.
                 self.PathsClass_instance = PathsClass(
                     self.root_path,

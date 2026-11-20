@@ -51,6 +51,7 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
     epic_clinical_notes: bool = True,
     epic_clinical_notes_appointments: bool = True,
     textual_obs: bool = True,
+    epr_docs: bool = True,
     additional_filters: list[str] | None = None,
     all_fields: bool = False,
     method: str = "fuzzy",
@@ -76,6 +77,7 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
         mct: If True, includes results from the MCT source.
         textual_obs: If True, includes results from the textual observations
             source.
+        epr_docs: If True, includes results from the EPR documents source.
         additional_filters: A list of additional filters to apply to the search.
         all_fields: Whether to include and return all fields in the search.
         epic_medical_history: If True, includes results from Epic medical history
@@ -249,6 +251,8 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
             is_enabled = epic_imaging_reports
         if config["option"] == "epic_clinical_notes_appointments":
             is_enabled = epic_clinical_notes_appointments
+        if config["option"] == "annotations":
+            is_enabled = epr_docs
 
         if is_testing_non_elastic and config["source_name"].startswith("epic"):
             continue
@@ -308,6 +312,7 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
                         "testing_elastic",
                         False,
                     ),
+                    "config_obj": pat2vec_obj.config_obj,
                 }
                 # mct and textual_obs have debug=True as default (tests expect False)
                 # epr has debug=False as default but tests also expect explicit False
@@ -350,6 +355,7 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
                 docs = docs.rename(
                     columns={k: v for k, v in col_map.items() if k in docs.columns},
                 )
+                docs["source_name"] = config["source_name"]
                 # Standardize and accumulate results from all sources.
                 if search_results.empty:
                     search_results = docs
@@ -372,6 +378,54 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
             header=header,
             escapechar="\\",
         )
+
+        print("\n=== Search Results Summary ===")
+        print(f"Total documents: {len(search_results)}")
+        print(
+            f"Unique client_idcode values: {search_results['client_idcode'].nunique()}",
+        )
+
+        if "source_name" in search_results.columns:
+            print("\nDocuments by source:")
+            source_counts = search_results["source_name"].value_counts()
+            for source, count in source_counts.items():
+                print(f"  {source}: {count}")
+
+        if "document_description" in search_results.columns:
+            print("\nDocuments by type (document_description):")
+            doc_type_counts = search_results["document_description"].value_counts()
+            for doc_type, count in doc_type_counts.items():
+                print(f"  {doc_type}: {count}")
+
+        if "search_term" in search_results.columns:
+            print("\nDocuments by search term:")
+            term_counts = search_results["search_term"].value_counts()
+            for term, count in term_counts.items():
+                print(f"  {term}: {count}")
+
+        if "updatetime" in search_results.columns:
+            search_results["updatetime_parsed"] = pd.to_datetime(
+                search_results["updatetime"],
+                errors="coerce",
+                utc=True,
+            )
+            valid_dates = search_results["updatetime_parsed"].dropna()
+            if len(valid_dates) > 0:
+                print("\nDate range:")
+                earliest_str = (
+                    valid_dates.min().strftime("%Y-%m-%d")
+                    if pd.notna(valid_dates.min())
+                    else "N/A"
+                )
+                latest_str = (
+                    valid_dates.max().strftime("%Y-%m-%d")
+                    if pd.notna(valid_dates.max())
+                    else "N/A"
+                )
+                print(f"  Earliest: {earliest_str}")
+                print(f"  Latest: {latest_str}")
+
+        print("=" * 40)
 
     return search_results
 

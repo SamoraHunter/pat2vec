@@ -458,7 +458,7 @@ def get_all_fields_for_method(
     ----
         method_name: The name of the `get` method used to look up the index.
         cs: An initialized CogStack client. If not provided or None, one will be
-            initialized by calling initialize_cogstack_client().
+            initialized by calling initialize_cogstack_client(config_obj).
 
     Returns:
     -------
@@ -467,7 +467,7 @@ def get_all_fields_for_method(
 
     """
     if cs is None:
-        cs = initialize_cogstack_client()
+        cs = initialize_cogstack_client(config_obj)
 
     index_name = get_index_for_method(method_name)
     if not index_name:
@@ -559,7 +559,7 @@ def cohort_searcher_with_terms_and_search(
     """
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     if cs is None:
         _logger.error("CogStack client is not initialized. Returning empty DataFrame.")
         return pd.DataFrame()
@@ -712,7 +712,7 @@ def cohort_searcher_with_terms_no_search(
     """
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     if cs is None:
         _logger.error("CogStack client is not initialized. Returning empty DataFrame.")
         return pd.DataFrame()
@@ -765,7 +765,7 @@ def cohort_searcher_no_terms(
     """
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     if cs is None:
         _logger.error("CogStack client is not initialized. Returning empty DataFrame.")
         return pd.DataFrame()
@@ -817,7 +817,7 @@ def cohort_searcher_no_terms_fuzzy(
     """
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     if cs is None:
         _logger.error("CogStack client is not initialized. Returning empty DataFrame.")
         return pd.DataFrame()
@@ -909,6 +909,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for EPR documents matching multiple search terms.
 
@@ -983,7 +984,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy(
                 search_string=search_string,
             )
 
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -1173,6 +1174,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_mct(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for MCT documents matching multiple search terms.
 
@@ -1242,7 +1244,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_mct(
                 search_string=search_string,
             )
 
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -1494,6 +1496,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_imaging_reports(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for Epic imaging reports documents matching multiple search terms.
 
@@ -1537,7 +1540,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_imaging_reports(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -1675,6 +1678,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_medical_history(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for Epic medical history documents matching multiple search terms.
 
@@ -1718,7 +1722,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_medical_history(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -1858,6 +1862,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for Epic clinical notes documents matching multiple search terms.
 
@@ -1901,7 +1906,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -2039,6 +2044,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes_appo
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for Epic clinical notes appointments documents matching multiple search terms.
 
@@ -2083,7 +2089,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes_appo
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -2221,6 +2227,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_drugs(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for drug order documents matching multiple search terms."""
     _logger.info(
@@ -2238,7 +2245,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_drugs(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -2359,6 +2366,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_diagnostics(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for diagnostic order documents matching multiple search terms."""
     _logger.info(
@@ -2376,7 +2384,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_diagnostics(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -2497,6 +2505,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_reports(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for reports documents matching multiple search terms."""
     _logger.info(
@@ -2514,7 +2523,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_reports(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -2633,6 +2642,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_encounters(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for Epic encounters documents matching multiple search terms."""
     _logger.info(
@@ -2650,7 +2660,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_encounters(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -2777,6 +2787,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_orders(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for Epic orders documents matching multiple search terms."""
     _logger.info(
@@ -2794,7 +2805,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_orders(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -2931,6 +2942,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_lab_results(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for Epic lab results documents matching multiple search terms."""
     _logger.info(
@@ -2948,7 +2960,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_lab_results(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:
@@ -3083,6 +3095,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_obs(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches the general 'observations' index for multiple terms."""
     _logger.info("Running iterative_multi_term_cohort_searcher_no_terms_fuzzy_obs")
@@ -3091,7 +3104,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_obs(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
 
     all_docs = []
     for term in tqdm(terms_list):
@@ -3259,6 +3272,7 @@ def initialize_cogstack_client(config_obj=None):
             username_arg=creds.get("username"),
             password_arg=creds.get("password"),
             hosts_arg=creds.get("hosts", []),
+            api_key_arg=creds.get("api_key"),
         )
         if not is_valid:
             _logger.error("Credential validation failed:")
@@ -3433,6 +3447,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_textual_obs(
     slop: int = 1,
     testing: bool = False,
     testing_elastic: bool = False,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Iteratively searches for textual observations matching multiple terms.
 
@@ -3482,7 +3497,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_textual_obs(
 
     global cs
     if cs is None:
-        initialize_cogstack_client()
+        initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
     if file_exists and not append:

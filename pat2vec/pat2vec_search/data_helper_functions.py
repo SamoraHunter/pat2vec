@@ -104,6 +104,8 @@ def append_age_at_record_series(series: pd.Series) -> pd.Series:
         if isinstance(dob_value, datetime) or hasattr(dob_value, "strftime"):
             dob_value = dob_value.strftime("%Y-%m-%dT%H:%M:%S")
 
+        if "updatetime" not in row.index:
+            return np.nan
         updatedt_value = row["updatetime"]
         if isinstance(updatedt_value, pd.Series):
             updatedt_value = updatedt_value.iloc[0] if len(updatedt_value) > 0 else None
