@@ -3,8 +3,10 @@
 This module provides credential configuration and validation for Elasticsearch
 connections. Support for environment variable overrides is available:
 
+- ELASTIC_HOSTS: Override hosts (comma-separated list of URLs)
 - ELASTIC_USERNAME: Override default username
 - ELASTIC_PASSWORD: Override default password
+- ELASTIC_API_KEY: Override default API key (for API key authentication)
 - ELASTIC_HOST_NAME: Override host name
 - ELASTIC_PORT: Override port (default: 19200 for test instances)
 - ELASTIC_SCHEME: Override scheme (http/https, default: https)
@@ -12,6 +14,11 @@ connections. Support for environment variable overrides is available:
 For UMLS API authentication:
 - UMLS_API_KEY: Primary environment variable for UMLS API key
 - UMLSAPI_KEY: Alternative environment variable for UMLS API key
+
+Authentication methods:
+- Basic auth: Configure username and password in credentials.py or via env vars
+- API key auth: Configure api_key in credentials.py or via ELASTIC_API_KEY env var
+- Only ONE method is required (either basic OR API key)
 
 Any questions on what these details are please contact your local CogStack administrator.
 """
@@ -42,19 +49,24 @@ def validate_credentials(
     username_arg: str | None = None,
     password_arg: str | None = None,
     hosts_arg: list | None = None,
+    api_key_arg: str | None = None,
 ) -> tuple[bool, list[str]]:
     """Validate credential configuration before attempting Elasticsearch connection.
 
     Performs early validation of credentials to provide clear error messages
-    before trying to connect to Elasticsearch.
+    before trying to connect to Elasticsearch. Supports both basic authentication
+    (username/password) and API key authentication.
 
     Args:
     ----
         username_arg: Username for authentication. If None, reads from os.environ
-            or uses environment variable ELASTIC_USERNAME.
+            or uses environment variable ELASTIC_USERNAME. Required for basic auth.
         password_arg: Password for authentication. If None, reads from os.environ
-            or uses environment variable ELASTIC_PASSWORD.
+            or uses environment variable ELASTIC_PASSWORD. Required for basic auth.
         hosts_arg: List of Elasticsearch host URLs. If None, defaults to localhost.
+        api_key_arg: API key for authentication. If None, reads from os.environ
+            or uses environment variable ELASTIC_API_KEY. Optional. When provided,
+            only hosts validation is required (not username/password).
 
     Returns:
     -------
@@ -79,6 +91,7 @@ def validate_credentials(
     resolved_username = username_arg
     resolved_password = password_arg
     resolved_hosts = hosts_arg
+    resolved_api_key = api_key_arg
 
     if resolved_username is None:
         resolved_username = os.environ.get("ELASTIC_USERNAME")
@@ -86,28 +99,33 @@ def validate_credentials(
         resolved_password = os.environ.get("ELASTIC_PASSWORD")
     if resolved_hosts is None:
         resolved_hosts = hosts
+    if resolved_api_key is None:
+        resolved_api_key = os.environ.get("ELASTIC_API_KEY")
 
-    if not resolved_username or not isinstance(resolved_username, str):
-        errors.append(
-            "Username is missing or invalid. Set ELASTIC_USERNAME environment variable "
-            "or configure username in credentials.py",
-        )
-    elif not resolved_username.strip():
-        errors.append(
-            "Username cannot be empty or whitespace-only. "
-            "Set ELASTIC_USERNAME environment variable or configure username in credentials.py",
-        )
+    api_key_provided = bool(resolved_api_key and resolved_api_key.strip())
 
-    if not resolved_password or not isinstance(resolved_password, str):
-        errors.append(
-            "Password is missing or invalid. Set ELASTIC_PASSWORD environment variable "
-            "or configure password in credentials.py",
-        )
-    elif not resolved_password.strip():
-        errors.append(
-            "Password cannot be empty or whitespace-only. "
-            "Set ELASTIC_PASSWORD environment variable or configure password in credentials.py",
-        )
+    if not api_key_provided:
+        if not resolved_username or not isinstance(resolved_username, str):
+            errors.append(
+                "Username is missing or invalid. Set ELASTIC_USERNAME environment variable "
+                "or configure username in credentials.py",
+            )
+        elif not resolved_username.strip():
+            errors.append(
+                "Username cannot be empty or whitespace-only. "
+                "Set ELASTIC_USERNAME environment variable or configure username in credentials.py",
+            )
+
+        if not resolved_password or not isinstance(resolved_password, str):
+            errors.append(
+                "Password is missing or invalid. Set ELASTIC_PASSWORD environment variable "
+                "or configure password in credentials.py",
+            )
+        elif not resolved_password.strip():
+            errors.append(
+                "Password cannot be empty or whitespace-only. "
+                "Set ELASTIC_PASSWORD environment variable or configure password in credentials.py",
+            )
 
     if (
         not resolved_hosts
@@ -203,3 +221,63 @@ def get_snomed_api_key() -> str:
 
     """
     return os.environ.get("SNOMED_API_KEY", snomed_api_key)
+
+
+def get_api_key_from_file(api_key_path: str) -> str:
+    """Read API key from a simple text file containing only the API key.
+
+    This function allows users to specify a path to a file that contains
+    only an API key (with optional whitespace trimming). This is useful when
+    you want to store the API key in a separate file rather than editing
+    credentials.py directly.
+
+    The file can contain:
+        - Just the API key
+        - The API key with leading/trailing whitespace (automatically trimmed)
+        - Comments and empty lines are NOT supported (use full credentials.py)
+
+    Args:
+    ----
+        api_key_path: Path to a text file containing only the API key.
+
+    Returns:
+    -------
+        str: The API key string read from the file.
+
+    Raises:
+    ------
+        FileNotFoundError: If the provided path does not exist.
+        ValueError: If the file is empty or contains no valid API key.
+
+    Example:
+    -------
+        >>> api_key = get_api_key_from_file("/path/to/api_key.txt")
+        >>> print(f"Loaded API key: {api_key[:8]}...")
+
+    Note:
+    ----
+        For security, ensure the API key file has appropriate permissions
+        and is not committed to version control.
+
+    """
+    import os
+
+    if not api_key_path or not isinstance(api_key_path, str):
+        msg = "API key path must be a non-empty string"
+        raise ValueError(msg)
+
+    if not os.path.exists(api_key_path):
+        msg = f"API key file not found: {api_key_path}"
+        raise FileNotFoundError(msg)
+
+    with open(api_key_path) as f:
+        content = f.read().strip()
+
+    if not content:
+        msg = (
+            f"API key file '{api_key_path}' is empty. "
+            "Please add your Elasticsearch API key to the file."
+        )
+        raise ValueError(msg)
+
+    return content
