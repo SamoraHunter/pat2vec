@@ -312,7 +312,17 @@ def get_pat_batch_epr_docs(
                 if col in batch_target.columns:
                     batch_target = batch_target.drop(columns=col)
 
-            if config_obj.storage_backend == "database" and not batch_target.empty:
+            should_save = False
+            if config_obj.storage_backend == "database":
+                if not batch_target.empty:
+                    should_save = True
+                elif getattr(config_obj, "testing", False):
+                    should_save = True
+                    batch_target = pd.DataFrame(
+                        {"client_idcode": [current_pat_client_id_code]},
+                    )
+
+            if should_save:
                 try:
                     processing = getattr(config_obj, "processing", None)
                     anonymize_before_save = False

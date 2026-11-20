@@ -105,7 +105,23 @@ def get_pat_batch_diagnostics(
                 config_obj.store_pat_batch_observations
                 or config_obj.overwrite_stored_pat_observations
             ):
-                if config_obj.storage_backend == "database" and not batch_target.empty:
+                should_save = False
+
+                if config_obj.storage_backend == "database":
+
+                    if not batch_target.empty:
+
+                        should_save = True
+
+                    elif getattr(config_obj, "testing", False):
+
+                        should_save = True
+
+                        batch_target = pd.DataFrame(
+                            {"client_idcode": [current_pat_client_id_code]},
+                        )
+
+                if should_save:
                     # Drop Elasticsearch metadata columns before saving to database
 
                     cols_to_drop = ["_id", "_index", "_score"]

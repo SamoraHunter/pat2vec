@@ -100,7 +100,27 @@ def get_pat_batch_demo(
                 config_obj.store_pat_batch_observations
                 or config_obj.overwrite_stored_pat_observations
             ):
-                if config_obj.storage_backend == "database" and not batch_target.empty:
+                should_save = False
+
+                if config_obj.storage_backend == "database":
+
+                    if not batch_target.empty:
+
+                        should_save = True
+
+                    elif getattr(config_obj, "testing", False):
+
+                        should_save = True
+
+                        dummy_data = {
+                            "client_idcode": [current_pat_client_id_code],
+                        }
+                        for field in DEMOGRAPHICS_FIELDS:
+                            if field != "client_idcode":
+                                dummy_data[field] = [None]
+                        batch_target = pd.DataFrame(dummy_data)
+
+                if should_save:
                     try:
                         engine = config_obj.db_engine
                         if engine:
