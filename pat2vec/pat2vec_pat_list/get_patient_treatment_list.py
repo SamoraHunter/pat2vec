@@ -454,7 +454,9 @@ def get_all_patients_list(config_obj: Any) -> list[str]:
 
     all_patient_list = patient_ids.copy()
 
-    all_patient_list = pd.Series(all_patient_list).dropna().astype(str).to_list()
+    all_patient_list = (
+        pd.Series(all_patient_list, dtype=object).dropna().astype(str).to_list()
+    )
 
     all_epr_patient_list_path = config_obj.all_epr_patient_list_path
 
@@ -638,7 +640,9 @@ def get_all_patients_list(config_obj: Any) -> list[str]:
             )
 
             # Safely sample the DataFrame.
-            all_patient_list = pd.Series(all_patient_list).sample(n_samples).to_list()
+            all_patient_list = (
+                pd.Series(all_patient_list, dtype=object).sample(n_samples).to_list()
+            )
 
             _logger.debug("all_patient_list size now: %d", len(all_patient_list))
 
