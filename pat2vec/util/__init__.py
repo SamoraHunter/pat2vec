@@ -20,6 +20,13 @@ from pat2vec.util.path_safety import (
     safe_file_write,
     safe_path_join,
 )
+from pat2vec.util.processing_state import (
+    clear_patient_state,
+    create_state_tables,
+    get_pending_patients,
+    get_processing_state,
+    set_processing_state,
+)
 from pat2vec.util.testing_helpers import halt_if_production_credentials
 from pat2vec.util.time_series import (
     TimeSeriesFeatureResult,
@@ -36,16 +43,21 @@ __all__ = [
     "StructuredLogger",
     "TimeSeriesFeatureResult",
     "TimeSeriesFeatures",
+    "clear_patient_state",
     "create_empty_batch",
     "create_empty_epr_batch",
     "create_empty_mct_batch",
     "create_empty_reports_batch",
     "create_empty_textual_obs_batch",
+    "create_state_tables",
     "get_logger",
+    "get_pending_patients",
+    "get_processing_state",
     "halt_if_production_credentials",
     "health_endpoint",
     "run_migrations",
     "safe_file_read",
     "safe_file_write",
     "safe_path_join",
+    "set_processing_state",
 ]
