@@ -2586,3 +2586,10 @@ class main:
         if self.config_obj.remote_dump:
             if self.sftp_client:
                 self.sftp_client.close()
+
+
+from pat2vec.pat2vec_get_methods.get_method_all_patients import (
+    add_all_patients_methods_to_main,
+)
+
+add_all_patients_methods_to_main(main)
