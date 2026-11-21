@@ -1,6 +1,7 @@
 import logging
 import os
 from datetime import datetime, timezone
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -335,21 +336,17 @@ def get_current_pat_bloods(
         elem: current_pat_bloods[current_pat_bloods.basicobs_itemname_analysed == elem]
         for elem in basicobs_itemname_analysed_list
     }
-    # Initialize the DataFrame that will hold the features for the current patient
-    # It will have one row for the current_pat_client_id_code
-    df_unique_filtered = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
-    # Ensure 'today' is UTC aware to match filtered data for duration calculations
+    if not basicobs_itemname_analysed_list:
+        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+
     today = datetime.now(timezone.utc)
 
-    # The index for the single patient row in df_unique_filtered will always be 0
-    patient_row_index = 0
+    feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
 
     for col_name in basicobs_itemname_analysed_list:
         filtered_df = basicobs_itemname_analysed_df_dict.get(col_name)
 
-        # Filter out rows where basicobs_value_numeric is NaN or cannot be converted to numeric
-        # and ensure datetime is valid for sorting.
         cleaned_df = filtered_df.copy()
         cleaned_df["basicobs_value_numeric"] = pd.to_numeric(
             cleaned_df["basicobs_value_numeric"],
@@ -360,38 +357,21 @@ def get_current_pat_bloods(
         df_len = len(cleaned_df)
 
         if df_len >= 1:
-            # Mean
-            df_unique_filtered.at[patient_row_index, col_name + "_mean"] = cleaned_df[
-                "basicobs_value_numeric"
-            ].mean()
+            value_series = cleaned_df["basicobs_value_numeric"]
 
-            # Min
-            df_unique_filtered.at[patient_row_index, col_name + "_min"] = cleaned_df[
-                "basicobs_value_numeric"
-            ].min()
+            feature_dict[col_name + "_mean"] = [value_series.mean()]
+            feature_dict[col_name + "_min"] = [value_series.min()]
+            feature_dict[col_name + "_max"] = [value_series.max()]
+            feature_dict[col_name + "_num-tests"] = [df_len]
 
-            # Max
-            df_unique_filtered.at[patient_row_index, col_name + "_max"] = cleaned_df[
-                "basicobs_value_numeric"
-            ].max()
+            sorted_df = cleaned_df.sort_values(by="datetime")
+            most_recent = sorted_df.iloc[-1]["basicobs_value_numeric"]
+            earliest = sorted_df.iloc[0]["basicobs_value_numeric"]
 
-            # Number of tests
-            df_unique_filtered.at[patient_row_index, col_name + "_num-tests"] = df_len
+            feature_dict[col_name + "_most-recent"] = [most_recent]
+            feature_dict[col_name + "_earliest-test"] = [earliest]
 
-            # Most recent value
-            df_unique_filtered.at[patient_row_index, col_name + "_most-recent"] = (
-                cleaned_df.sort_values(by="datetime").iloc[-1]["basicobs_value_numeric"]
-            )
-
-            # Earliest test value
-            df_unique_filtered.at[patient_row_index, col_name + "_earliest-test"] = (
-                cleaned_df.sort_values(by="datetime").iloc[0]["basicobs_value_numeric"]
-            )
-
-            # Days since last test (using the latest datetime from cleaned_df)
-            latest_date_object = cleaned_df.sort_values(by="datetime").iloc[-1][
-                "datetime"
-            ]
+            latest_date_object = sorted_df.iloc[-1]["datetime"]
             if pd.notna(latest_date_object):
                 latest_date_object = (
                     latest_date_object.tz_localize("UTC")
@@ -399,16 +379,10 @@ def get_current_pat_bloods(
                     else latest_date_object.astimezone(timezone.utc)
                 )
             delta_days_since_last = (today - latest_date_object).days
-            df_unique_filtered.at[
-                patient_row_index,
-                col_name + "_days-since-last-test",
-            ] = delta_days_since_last
+            feature_dict[col_name + "_days-since-last-test"] = [delta_days_since_last]
 
-            # Days between earliest and last
             if df_len >= 2:
-                oldest_date_object = cleaned_df.sort_values(by="datetime").iloc[0][
-                    "datetime"
-                ]
+                oldest_date_object = sorted_df.iloc[0]["datetime"]
                 if pd.notna(oldest_date_object):
                     oldest_date_object = (
                         oldest_date_object.tz_localize("UTC")
@@ -418,46 +392,37 @@ def get_current_pat_bloods(
                 delta_between_first_last = (
                     latest_date_object - oldest_date_object
                 ).days
-                df_unique_filtered.at[
-                    patient_row_index,
-                    col_name + "_days-between-first-last",
-                ] = delta_between_first_last
+                feature_dict[col_name + "_days-between-first-last"] = [
+                    delta_between_first_last,
+                ]
 
-            # Median (requires at least 1 value, but more meaningful with >=2)
-            df_unique_filtered.at[patient_row_index, col_name + "_median"] = cleaned_df[
-                "basicobs_value_numeric"
-            ].median()
+            feature_dict[col_name + "_median"] = [value_series.median()]
 
-            # Mode (requires at least 1 value)
-            if not cleaned_df["basicobs_value_numeric"].mode().empty:
-                df_unique_filtered.at[patient_row_index, col_name + "_mode"] = (
-                    cleaned_df["basicobs_value_numeric"].mode().iloc[0]
-                )
+            mode_result = value_series.mode()
+            if not mode_result.empty:
+                feature_dict[col_name + "_mode"] = [mode_result.iloc[0]]
+            else:
+                feature_dict[col_name + "_mode"] = [np.nan]
 
-        if df_len >= 2:  # Standard deviation requires at least 2 values
-            # Std
-            df_unique_filtered.at[patient_row_index, col_name + "_std"] = cleaned_df[
-                "basicobs_value_numeric"
-            ].std()
+        if df_len >= 2:
+            std_val = cleaned_df["basicobs_value_numeric"].std()
 
-            # contains extreme low
+            feature_dict[col_name + "_std"] = [std_val]
+
             col_name_mean = cleaned_df["basicobs_value_numeric"].mean()
             col_name_std = cleaned_df["basicobs_value_numeric"].std()
 
             col_name_low = col_name_mean - (col_name_std * 3)
-
-            df_unique_filtered.at[
-                patient_row_index,
-                col_name + "_contains-extreme-low",
-            ] = int(cleaned_df["basicobs_value_numeric"].min() < col_name_low)
-
-            # contains extreme high
             col_name_high = col_name_mean + (col_name_std * 3)
 
-            df_unique_filtered.at[
-                patient_row_index,
-                col_name + "_contains-extreme-high",
-            ] = int(cleaned_df["basicobs_value_numeric"].max() > col_name_high)
+            feature_dict[col_name + "_contains-extreme-low"] = [
+                int(cleaned_df["basicobs_value_numeric"].min() < col_name_low),
+            ]
+            feature_dict[col_name + "_contains-extreme-high"] = [
+                int(cleaned_df["basicobs_value_numeric"].max() > col_name_high),
+            ]
+
+    df_unique_filtered = pd.DataFrame(feature_dict)
 
     if config_obj.verbosity >= 6:
         display(df_unique_filtered)
