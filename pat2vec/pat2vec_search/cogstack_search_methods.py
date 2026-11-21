@@ -448,6 +448,7 @@ class CogStack:
 def get_all_fields_for_method(
     method_name: str,
     cs: Optional["CogStack"] = None,
+    config_obj: Any = None,
 ) -> list[str]:
     """Retrieves all available fields from the Elasticsearch index
     associated with a given `get` method.
@@ -459,6 +460,7 @@ def get_all_fields_for_method(
         method_name: The name of the `get` method used to look up the index.
         cs: An initialized CogStack client. If not provided or None, one will be
             initialized by calling initialize_cogstack_client(config_obj).
+        config_obj: Configuration object for initializing the CogStack client.
 
     Returns:
     -------

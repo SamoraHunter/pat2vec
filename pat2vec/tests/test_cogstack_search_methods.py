@@ -233,7 +233,7 @@ class TestCogstackSearchMethods(unittest.TestCase):
         for method_name, expected_index in epic_methods.items():
             with self.subTest(method=method_name, index=expected_index):
                 # Call get_all_fields_for_method for each Epic method
-                fields = get_all_fields_for_method(method_name)
+                fields = get_all_fields_for_method(method_name, config_obj=None)
 
                 # Assert that initialize_cogstack_client was called
                 mock_initialize_cogstack_client.assert_called()
