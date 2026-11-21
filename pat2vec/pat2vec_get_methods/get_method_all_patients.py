@@ -258,7 +258,6 @@ def add_all_patients_methods_to_main(main_class):
                 {"bool": {"must": must_clauses}} if must_clauses else {"match_all": {}}
             ),
             "_source": ["client_idcode", "order_name", "order_createdwhen"],
-            "size": 10000,
         }
 
         try:
