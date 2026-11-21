@@ -149,6 +149,9 @@ from .pat2vec_clustering.clustering import (
     explain_clusters,
     find_cluster_neighbors,
 )
+from .pat2vec_get_methods.get_method_all_patients import (
+    add_all_patients_methods_to_main,
+)
 from .pat2vec_get_methods.get_method_appointments import (
     get_appointments,
     get_appointments_features,
@@ -741,6 +744,7 @@ from .util.config_validator import (
     validate_config_before_run,
 )
 from .util.credentials import (
+    get_api_key_from_file,
     get_snomed_api_key,
     get_umls_api_key,
     validate_credentials,
@@ -1656,6 +1660,7 @@ __all__ = [
     "WARD_TYPES_LIST",
     "WARD_TYPE_WEIGHTS",
     "ablate_by_stage",
+    "add_all_patients_methods_to_main",
     "add_offset_column",
     "aggregate_classification_votes",
     "aggregate_dataframe_mean",
@@ -1985,6 +1990,7 @@ __all__ = [
     "get_all_target_annots",
     "get_annotations_by_cui",
     "get_annots_joined_to_docs",
+    "get_api_key_from_file",
     "get_appointments",
     "get_appointments_features",
     "get_ascribe_translog",
