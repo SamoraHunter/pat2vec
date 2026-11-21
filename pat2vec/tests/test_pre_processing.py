@@ -304,6 +304,7 @@ class TestPreProcessing(unittest.TestCase):
             slop=1,
             testing=False,
             testing_elastic=False,
+            config_obj=self.mock_config,
             debug=False,
         )
 
@@ -437,6 +438,7 @@ class TestPreProcessing(unittest.TestCase):
             debug=False,
             testing_elastic=False,
             append=True,  # Added missing default parameter
+            config_obj=self.mock_config,
         )
         mock_search_mct.assert_called_once_with(
             term_list,
@@ -456,6 +458,7 @@ class TestPreProcessing(unittest.TestCase):
             testing=False,
             testing_elastic=False,
             additional_filters=additional_filters,  # Added missing parameter
+            config_obj=self.mock_config,
         )
         mock_search_textual_obs.assert_called_once_with(
             term_list,
@@ -474,6 +477,7 @@ class TestPreProcessing(unittest.TestCase):
             slop=1,
             testing=False,
             testing_elastic=False,
+            config_obj=self.mock_config,
             additional_filters=additional_filters,  # Added missing parameter
         )
 
