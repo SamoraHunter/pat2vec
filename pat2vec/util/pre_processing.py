@@ -379,6 +379,9 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
             escapechar="\\",
         )
 
+        if "client_idcode" not in search_results.columns:
+            return search_results
+
         print("\n=== Search Results Summary ===")
         print(f"Total documents: {len(search_results)}")
         print(
