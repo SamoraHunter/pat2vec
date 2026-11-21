@@ -9,15 +9,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-from typing import TYPE_CHECKING
-
 import pandas as pd
-
-if TYPE_CHECKING:
-    from pat2vec.util.elasticsearch_index_config import (
-        BLOODS_FIELDS,
-        DRUG_FIELDS,
-    )
 
 from pat2vec.util.elasticsearch_index_config import (
     BLOODS_FIELDS,
@@ -62,10 +54,9 @@ def add_all_patients_methods_to_main(main_class):
                 return df[[c for c in fields if c in df.columns]]
             return df[BLOODS_FIELDS]
 
-        query: dict[str, any] = {
+        query: dict[str, object] = {
             "query": {"match_all": {}},
             "_source": fields or BLOODS_FIELDS,
-            "size": 10000,
         }
 
         try:
@@ -113,17 +104,17 @@ def add_all_patients_methods_to_main(main_class):
                     df["basicobs_itemname_analysed"].str.contains(
                         item_name,
                         case=False,
-                        na=True,
+                        na=False,
                     )
                 ]
-            return df
+            return df[BLOODS_FIELDS]
 
         must_clauses: list[dict] = []
 
         if item_name:
             must_clauses.append({"match": {"basicobs_itemname_analysed": item_name}})
 
-        range_clause: dict[str, any] = {}
+        range_clause: dict[str, object] = {}
         if value_min is not None:
             range_clause["gte"] = value_min
         if value_max is not None:
@@ -142,7 +133,7 @@ def add_all_patients_methods_to_main(main_class):
                 },
             )
 
-        query: dict[str, any] = {
+        query: dict[str, object] = {
             "query": (
                 {"bool": {"must": must_clauses}} if must_clauses else {"match_all": {}}
             ),
@@ -195,10 +186,9 @@ def add_all_patients_methods_to_main(main_class):
                 return df[[c for c in fields if c in df.columns]]
             return df[DRUG_FIELDS]
 
-        query: dict[str, any] = {
+        query: dict[str, object] = {
             "query": {"match_all": {}},
             "_source": fields or DRUG_FIELDS,
-            "size": 10000,
         }
 
         try:
@@ -234,8 +224,8 @@ def add_all_patients_methods_to_main(main_class):
 
             df = pd.DataFrame(generate_drug_orders_data(5))
             if drug_name:
-                df = df[df["order_name"].str.contains(drug_name, case=False, na=True)]
-            return df
+                df = df[df["order_name"].str.contains(drug_name, case=False, na=False)]
+            return df[DRUG_FIELDS]
 
         must_clauses: list[dict] = []
 
@@ -252,7 +242,7 @@ def add_all_patients_methods_to_main(main_class):
                 },
             )
 
-        query: dict[str, any] = {
+        query: dict[str, object] = {
             "query": (
                 {"bool": {"must": must_clauses}} if must_clauses else {"match_all": {}}
             ),
@@ -297,7 +287,7 @@ def add_all_patients_methods_to_main(main_class):
             logger.info(f"Testing mode: returning dummy data for index '{index_name}'")
             return pd.DataFrame()
 
-        query = {"query": {"match_all": {}}, "size": 10000}
+        query = {"query": {"match_all": {}}}
         if additional_search_string:
             query["query"] = {
                 "query_string": {
