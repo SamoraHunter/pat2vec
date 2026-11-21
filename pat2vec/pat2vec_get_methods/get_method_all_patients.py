@@ -107,6 +107,18 @@ def add_all_patients_methods_to_main(main_class):
                         na=False,
                     )
                 ]
+            if value_min is not None or value_max is not None:
+                range_conditions = []
+                if value_min is not None:
+                    range_conditions.append(df["basicobs_value_numeric"] >= value_min)
+                if value_max is not None:
+                    range_conditions.append(df["basicobs_value_numeric"] <= value_max)
+                if range_conditions:
+                    df = pd.DataFrame({col: df[col] for col in df.columns})
+                    mask = range_conditions[0]
+                    for cond in range_conditions[1:]:
+                        mask = mask & cond
+                    df = df[mask]
             return df[BLOODS_FIELDS]
 
         must_clauses: list[dict] = []
@@ -143,7 +155,6 @@ def add_all_patients_methods_to_main(main_class):
                 "basicobs_value_numeric",
                 "basicobs_entered",
             ],
-            "size": 10000,
         }
 
         try:
