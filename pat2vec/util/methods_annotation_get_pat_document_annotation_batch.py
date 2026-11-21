@@ -9,6 +9,7 @@ from pat2vec.util.methods_annotation import (
     multi_annots_to_df_epic_imaging_reports,
     multi_annots_to_df_epic_medical_history,
     multi_annots_to_df_epic_orders,
+    multi_annots_to_df_epr_docs,
     multi_annots_to_df_mct,
     multi_annots_to_df_reports,
     multi_annots_to_df_textual_obs,
@@ -137,18 +138,31 @@ def get_pat_document_annotation_batch(
 
     # Detect unique columns that identify the data source after standardization.
     # For example, epic_orders has 'document_OrderClass' which is NOT in col_map.
+    #
+    # IMPORTANT: Epic sources use patient_durable_key while EPR/docs use client_idcode.
+    # This is a more reliable indicator than column names like document_description which
+    # can appear in both EPR and epic clinical notes data from ES indices.
+
     source_identifier = None
 
-    # Check for epic_clinical_notes unique columns (not in pre_processing col_map)
-    if "document_description" in pat_batch.columns:
-        source_identifier = "epic_clinical_notes"
-    elif "document_EncounterEpicCsn" in pat_batch.columns:
-        source_identifier = "epic_clinical_notes_appointments"
-    elif "document_ImagingModality" in pat_batch.columns:
-        source_identifier = "epic_imaging_reports"
-    # Note: document_Comment is mapped to body_analysed, so check for other identifiers
-    elif "document_OrderClass" in pat_batch.columns:
-        source_identifier = "epic_orders"
+    has_epic_patient_key = (
+        "document_PatientDurableKey" in pat_batch.columns
+        or "patient_durable_key" in pat_batch.columns
+        or "PatientDurableKey" in pat_batch.columns
+    )
+
+    # Only identify epic sources if data has patient_durable_key (not client_idcode)
+    if has_epic_patient_key:
+        # Check for epic-specific columns to determine which epic processing function to use
+        if "document_description" in pat_batch.columns:
+            source_identifier = "epic_clinical_notes"
+        elif "document_EncounterEpicCsn" in pat_batch.columns:
+            source_identifier = "epic_clinical_notes_appointments"
+        elif "document_ImagingModality" in pat_batch.columns:
+            source_identifier = "epic_imaging_reports"
+        # Note: document_Comment is mapped to body_analysed, so check for other identifiers
+        elif "document_OrderClass" in pat_batch.columns:
+            source_identifier = "epic_orders"
     elif "observation_valuetext_analysed" in pat_batch.columns:
         source_identifier = "annotations_mrc"
 
@@ -239,18 +253,51 @@ def get_pat_document_annotation_batch(
         text_column=text_col,
     )
     # create the file in its dir
-    return multi_annots_to_df_func(
-        current_pat_client_id_code,
-        pat_batch,
-        multi_annots,
-        config_obj=config_obj,
-        t=t,
-        text_column=text_col,
-        time_column=time_col,
-        guid_column=guid_col,
-        include_text_sample=config_obj.include_text_sample_in_annots,
-        full_doc=getattr(config_obj, "include_full_doc_in_annots", False),
-    )
+    # Build kwargs with proper parameter names for each function type:
+    # - base multi_annots_to_df uses 'current_pat_client_idcode' (no underscore)
+    # - epic-specific functions use 'current_pat_client_id_code'
+
+    if multi_annots_to_df_func == multi_annots_to_df:
+        call_kwargs = {
+            "current_pat_client_idcode": current_pat_client_id_code,
+            "pat_batch": pat_batch,
+            "multi_annots": multi_annots,
+            "config_obj": config_obj,
+            "t": t,
+            "text_column": text_col,
+            "time_column": time_col,
+            "guid_column": guid_col,
+            "include_text_sample": config_obj.include_text_sample_in_annots,
+        }
+    else:
+        call_kwargs = {
+            "current_pat_client_id_code": current_pat_client_id_code,
+            "pat_batch": pat_batch,
+            "multi_annots": multi_annots,
+            "config_obj": config_obj,
+            "t": t,
+            "text_column": text_col,
+            "time_column": time_col,
+            "guid_column": guid_col,
+            "include_text_sample": config_obj.include_text_sample_in_annots,
+        }
+
+    # Only pass full_doc to functions that accept it
+    if multi_annots_to_df_func in (
+        multi_annots_to_df_epr_docs,
+        multi_annots_to_df_epic_clinical_notes,
+        multi_annots_to_df_epic_orders,
+        multi_annots_to_df_epic_imaging_reports,
+        multi_annots_to_df_epic_medical_history,
+        multi_annots_to_df_mct,
+    ):
+        call_kwargs["full_doc"] = getattr(
+            config_obj,
+            "include_full_doc_in_annots",
+            False,
+        )
+
+    return multi_annots_to_df_func(**call_kwargs)
 
 
 def get_pat_document_annotation_batch_epic_imaging_reports(
