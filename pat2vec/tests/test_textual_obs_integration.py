@@ -67,6 +67,7 @@ class TestTextualObsIntegration(unittest.TestCase):
             days=1,
         )
         self.config.textual_obs_time_field = "basicobs_entered"  # Align with dummy data
+        self.config.annotations_time_field = "basicobs_entered"
         self.engine = self.config.db_engine
 
         # Mock MedCAT and CogStack client
