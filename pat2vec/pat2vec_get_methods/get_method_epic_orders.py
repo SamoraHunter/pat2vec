@@ -1,4 +1,7 @@
 import logging
+import os
+from collections.abc import Callable
+from typing import Any
 
 import pandas as pd
 from IPython.display import display
@@ -14,22 +17,22 @@ logger = logging.getLogger(__name__)
 
 
 def search_epic_orders(
-    cohort_searcher_with_terms_and_search=None,
-    patient_durable_keys=None,
-    id_field_name="document_PatientDurableKey",
-    time_field="document_UpdatedWhen",
+    cohort_searcher_with_terms_and_search: Any | None = None,
+    patient_durable_keys: str | list[str] | None = None,
+    id_field_name: str = "document_PatientDurableKey",
+    time_field: str = "document_UpdatedWhen",
     fields_override: list[str] | None = None,
     start_year: int | str = 1995,
     start_month: int | str = 1,
     start_day: int | str = 1,
-    end_year: int | str = 2025,
-    end_month: int | str = 12,
-    end_day: int | str = 12,
-    additional_custom_search_string=None,
+    end_year: int | str | None = None,
+    end_month: int | str | None = None,
+    end_day: int | str | None = None,
+    additional_custom_search_string: str | None = None,
     index_name: str = "epic_orders",
-    output_filename: str | None = "epic_orders_results.csv",
+    output_filename: str | None = None,
     overwrite: bool = False,
-    config_obj: object | None = None,
+    config_obj: Any | None = None,
     t: tqdm | None = None,
 ):
     """Searches for Epic orders data for patients within a date range.
@@ -53,15 +56,15 @@ def search_epic_orders(
         start_year (Union[int, str]): Start year for the search. Defaults to 1995.
         start_month (Union[int, str]): Start month for the search. Defaults to 1.
         start_day (Union[int, str]): Start day for the search. Defaults to 1.
-        end_year (Union[int, str]): End year for the search. Defaults to 2025.
-        end_month (Union[int, str]): End month for the search. Defaults to 12.
-        end_day (Union[int, str]): End day for the search. Defaults to 12.
+        end_year (Union[int, str]): End year for the search. Defaults to None (today).
+        end_month (Union[int, str]): End month for the search. Defaults to None (today).
+        end_day (Union[int, str]): End day for the search. Defaults to None (today).
         additional_custom_search_string (Optional[str]): An additional string to
             append to the search query. Defaults to None.
         index_name (str): The name of the Elasticsearch index to search.
             Defaults to "epic_orders".
         output_filename (Optional[str]): The filename or path to a CSV file to
-            load from or save to. Defaults to "epic_orders_results.csv".
+            load from or save to. Defaults to None (no caching).
         overwrite (bool): If True, perform the search even if `output_filename`
             exists. Defaults to False.
         config_obj (Optional[object]): Configuration object containing root_path
@@ -79,15 +82,24 @@ def search_epic_orders(
             is None, or when date components are invalid.
 
     """
-    start_year, start_month, start_day, end_year, end_month, end_day = (
-        validate_input_dates(
-            start_year,
-            start_month,
-            start_day,
-            end_year,
-            end_month,
-            end_day,
-        )
+    now = pd.Timestamp.now(tz="UTC").normalize()
+
+    if end_year is None and end_month is None and end_day is None:
+        end_year, end_month, end_day = now.year, now.month, now.day
+    else:
+        if end_year is None or end_month is None or end_day is None:
+            msg = (
+                "end_year, end_month, and end_day must all be None or all be provided."
+            )
+            raise ValueError(msg)
+
+    start_year, start_month, start_day, end_yr, end_mon, end_dy = validate_input_dates(
+        int(start_year),
+        int(start_month),
+        int(start_day),
+        int(end_year),
+        int(end_month),
+        int(end_day),
     )
 
     search_string = build_search_string(
@@ -95,15 +107,31 @@ def search_epic_orders(
         start_year=start_year,
         start_month=start_month,
         start_day=start_day,
-        end_year=end_year,
-        end_month=end_month,
-        end_day=end_day,
+        end_year=end_yr,
+        end_month=end_mon,
+        end_day=end_dy,
         additional_custom_search_string=additional_custom_search_string,
     )
 
     fields_to_use = EPIC_ORDERS_FIELDS
     if fields_override:
         fields_to_use = fields_override
+
+    if (
+        output_filename
+        and config_obj
+        and hasattr(config_obj, "root_path")
+        and hasattr(config_obj, "proj_name")
+    ):
+        output_filename = os.path.join(
+            config_obj.root_path,
+            config_obj.proj_name,
+            output_filename,
+        )
+
+    if output_filename and os.path.exists(output_filename) and not overwrite:
+        logger.debug("Loading existing epic orders data from %s", output_filename)
+        return pd.read_csv(output_filename)
 
     results = execute_search(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
@@ -118,6 +146,13 @@ def search_epic_orders(
         id_field_name=id_field_name,
     )
 
+    if cohort_searcher_with_terms_and_search is None:
+        msg = "cohort_searcher_with_terms_and_search cannot be None."
+        raise ValueError(msg)
+    if patient_durable_keys is None:
+        msg = "patient_durable_keys cannot be None."
+        raise ValueError(msg)
+
     column_mapping = {
         "document_CreatedWhen": "updatetime",
         "document_UpdatedWhen": "updatetime",
@@ -131,12 +166,12 @@ def search_epic_orders(
 
 
 def get_epic_orders(
-    current_pat_client_id_code,
-    target_date_range,
-    pat_batch,
-    config_obj=None,
-    cohort_searcher_with_terms_and_search=None,
-    t=None,
+    current_pat_client_id_code: str,
+    target_date_range: tuple[tuple[int, int], tuple[int, int]],
+    pat_batch: pd.DataFrame,
+    config_obj: Any | None = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+    t: tqdm | None = None,
 ):
     """Retrieves Epic orders features for a patient within a date range.
 
@@ -171,22 +206,25 @@ def get_epic_orders(
         msg = "config_obj cannot be None."
         raise ValueError(msg)
 
-    batch_mode = config_obj.batch_mode
+    batch_mode = bool(getattr(config_obj, "batch_mode", False))
+    getattr(config_obj, "verbosity", 0)
+    getattr(config_obj, "start_time", None)
+
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)
     )
 
     id_field_name = "document_PatientDurableKey"
 
-    # ES search time field; DB filtering uses updatetime (renamed from ES fields)
     time_field_es = getattr(
         config_obj,
         "epic_orders_time_field",
         "document_UpdatedWhen",
     )
 
-    if pat_batch.empty and batch_mode:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+    if batch_mode:
+        if pat_batch.empty and len(pat_batch.columns) == 0:
+            return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
     if batch_mode:
         # When data comes from database, timestamp columns are renamed to updatetime
@@ -234,12 +272,35 @@ def get_epic_orders(
         columns=["client_idcode"],
     )
 
+    # Add required column for datetime to preserve empty frame structure
+    if "updatetime" not in current_pat_raw.columns:
+        current_pat_raw["updatetime"] = pd.NaT
+
     if len(current_pat_raw) == 0:
         return features
 
+    updatetime_field = (
+        "document_UpdatedWhen"
+        if "document_UpdatedWhen" in current_pat_raw.columns
+        else "updatetime"
+    )
+
+    current_pat_raw["datetime"] = pd.to_datetime(
+        current_pat_raw[updatetime_field],
+        errors="coerce",
+        utc=True,
+        format="mixed",
+    )
+
     # Extract binary features based on document_OrderClass
     if "document_OrderClass" in current_pat_raw.columns:
-        unique_order_classes = current_pat_raw["document_OrderClass"].dropna().unique()
+        unique_order_classes = (
+            current_pat_raw["document_OrderClass"]
+            .dropna()
+            .astype(str)
+            .unique()
+            .tolist()
+        )
         for oc_val in unique_order_classes:
             sanitized_oc = "".join(c if c.isalnum() else "_" for c in oc_val)
             features[f"epic_order_class_{sanitized_oc}"] = 1
@@ -247,7 +308,11 @@ def get_epic_orders(
     # Extract binary features based on document_OrderStatus
     if "document_OrderStatus" in current_pat_raw.columns:
         unique_order_statuses = (
-            current_pat_raw["document_OrderStatus"].dropna().unique()
+            current_pat_raw["document_OrderStatus"]
+            .dropna()
+            .astype(str)
+            .unique()
+            .tolist()
         )
         for os_val in unique_order_statuses:
             sanitized_os = "".join(c if c.isalnum() else "_" for c in os_val)

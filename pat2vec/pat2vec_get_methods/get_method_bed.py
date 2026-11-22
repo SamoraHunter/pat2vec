@@ -1,6 +1,9 @@
 import logging
 import os
+from collections.abc import Callable
+from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from pat2vec.util.elasticsearch_index_config import BED_FIELDS
@@ -11,70 +14,76 @@ from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
 
+BED_SEARCH_TERM = "CORE_BedNumber3"
+BED_DB_SCHEMA = "raw_data"
+BED_DB_TABLE = "raw_bed"
+
+_NAME_COL = "obscatalogmasteritem_displayname"
+_VALUE_COL = "observation_valuetext_analysed"
+_DEFAULT_TIME_FIELD = "observationdocument_recordeddtm"
+
 
 def search_bed_data(
-    cohort_searcher_with_terms_and_search=None,
-    client_id_codes=None,
-    client_idcode_name="client_idcode.keyword",
-    bed_time_field="observationdocument_recordeddtm",
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+    client_id_codes: str | list[str] | None = None,
+    bed_time_field: str = _DEFAULT_TIME_FIELD,
     fields_override: list[str] | None = None,
     start_year: int | str = 1995,
     start_month: int | str = 1,
     start_day: int | str = 1,
-    end_year: int | str = 2025,
-    end_month: int | str = 12,
-    end_day: int | str = 12,
-    search_term="CORE_BedNumber3",
-    additional_custom_search_string=None,
+    end_year: int | str | None = None,
+    end_month: int | str | None = None,
+    end_day: int | str | None = None,
+    search_term: str = BED_SEARCH_TERM,
+    additional_custom_search_string: str | None = None,
     index_name: str = "observations",
-    output_filename: str | None = "bed_search_results.csv",
+    output_filename: str | None = None,
     overwrite: bool = False,
-    config_obj: object | None = None,
-):
+    config_obj: Any = None,
+) -> pd.DataFrame:
     """Searches for bed data for patients within a date range.
 
-    Uses a cohort searcher to find bed data based on a search term and date range.
+    Uses a cohort searcher to find observations whose display name matches
+    `search_term` within the date window.
 
     Args:
-    ----
-        cohort_searcher_with_terms_and_search: The function for
-            cohort searching. Defaults to None.
-        client_id_codes: The client ID code(s) of
-            the patient(s). Defaults to None.
-        client_idcode_name (str): The name of the client ID code field in the
-            index. Defaults to "client_idcode.keyword".
-        bed_time_field (str): The timestamp field for filtering bed data.
-            Defaults to 'observationdocument_recordeddtm'.
-        fields_override (Optional[List[str]]): A list of fields to override the
-            default `BED_FIELDS`. Defaults to None.
-        start_year (Union[int, str]): Start year for the search. Defaults to 1995.
-        start_month (Union[int, str]): Start month for the search. Defaults to 1.
-        start_day (Union[int, str]): Start day for the search. Defaults to 1.
-        end_year (Union[int, str]): End year for the search. Defaults to 2025.
-        end_month (Union[int, str]): End month for the search. Defaults to 12.
-        end_day (Union[int, str]): End day for the search. Defaults to 12.
-        search_term (str): The search term for bed data. Defaults to "CORE_BedNumber3".
-        additional_custom_search_string (Optional[str]): An additional string to
-            append to the search query. Defaults to None.
-        index_name (str): The name of the Elasticsearch index to search.
-            Defaults to "observations".
-        output_filename (Optional[str]): The filename or path to a CSV file to
-            load from or save to. Defaults to "bed_search_results.csv".
-        overwrite (bool): If True, perform the search even if `output_filename`
-            exists. Defaults to False.
-        config_obj (Optional[object]): Configuration object containing root_path.
-            Defaults to None.
+        cohort_searcher_with_terms_and_search: The function for cohort searching.
+        client_id_codes: The client ID code(s) of the patient(s).
+        bed_time_field: The timestamp field for filtering bed data.
+        fields_override: Fields to use instead of the default `BED_FIELDS`.
+        start_year: Start year for the search. Defaults to 1995.
+        start_month: Start month for the search. Defaults to 1.
+        start_day: Start day for the search. Defaults to 1.
+        end_year: End year for the search. Defaults to None (today).
+        end_month: End month for the search. Defaults to None (today).
+        end_day: End day for the search. Defaults to None (today).
+        search_term: The observation display name to match.
+        additional_custom_search_string: An extra query clause, combined with
+            the search term using AND.
+        index_name: The Elasticsearch index to search.
+        output_filename: Optional CSV file to load from or save to. Defaults to
+            None (no caching). Note that a cached file is returned as-is and is
+            not keyed on patients, dates or fields, so only use it for a fixed
+            query.
+        overwrite: If True, search even if `output_filename` exists.
+        config_obj: Configuration object containing root_path and proj_name.
 
     Returns:
-    -------
-        pd.DataFrame: A DataFrame containing the raw bed data.
+        A DataFrame containing the raw bed data.
 
     Raises:
-    ------
-        ValueError: If `cohort_searcher_with_terms_and_search`, `client_id_codes`,
-            or `bed_time_field` is None, or if any date component is None.
+        ValueError: If the searcher or `client_id_codes` is None, or if the end
+            date components are only partially provided.
 
     """
+    end_parts = (end_year, end_month, end_day)
+    if all(part is None for part in end_parts):
+        today = pd.Timestamp.now(tz="UTC")
+        end_year, end_month, end_day = today.year, today.month, today.day
+    elif any(part is None for part in end_parts):
+        msg = "end_year, end_month, and end_day must all be None or all be provided."
+        raise ValueError(msg)
+
     if (
         output_filename
         and config_obj
@@ -88,7 +97,7 @@ def search_bed_data(
         )
 
     if output_filename and os.path.exists(output_filename) and not overwrite:
-        logger.debug(f"Loading existing bed data from {output_filename}")
+        logger.debug("Loading existing bed data from %s", output_filename)
         return pd.read_csv(output_filename)
 
     if cohort_searcher_with_terms_and_search is None:
@@ -97,29 +106,25 @@ def search_bed_data(
     if client_id_codes is None:
         msg = "client_id_codes cannot be None."
         raise ValueError(msg)
-    if bed_time_field is None:
-        msg = "bed_time_field cannot be None."
-        raise ValueError(msg)
-    if any(
-        x is None
-        for x in [start_year, start_month, start_day, end_year, end_month, end_day]
-    ):
-        msg = "Date components cannot be None."
-        raise ValueError(msg)
 
     if isinstance(client_id_codes, str):
         client_id_codes = [client_id_codes]
 
     start_year, start_month, start_day, end_year, end_month, end_day = (
         validate_input_dates(
-            start_year,
-            start_month,
-            start_day,
-            end_year,
-            end_month,
-            end_day,
+            int(start_year),
+            int(start_month),
+            int(start_day),
+            int(end_year),
+            int(end_month),
+            int(end_day),
         )
     )
+
+    escaped_term = search_term.replace('"', '\\"')
+    clauses = [f'{_NAME_COL}:("{escaped_term}")']
+    if additional_custom_search_string:
+        clauses.append(f"({additional_custom_search_string})")
 
     search_string = build_search_string(
         time_field=bed_time_field,
@@ -129,18 +134,14 @@ def search_bed_data(
         end_year=end_year,
         end_month=end_month,
         end_day=end_day,
-        additional_custom_search_string=f'obscatalogmasteritem_displayname:("{search_term}")',
+        additional_custom_search_string=" AND ".join(clauses),
     )
 
-    fields_to_use = BED_FIELDS
-    if fields_override:
-        fields_to_use = fields_override
-
-    results = execute_search(
+    return execute_search(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
         client_id_codes=client_id_codes,
         time_field=bed_time_field,
-        fields_list=fields_to_use,
+        fields_list=fields_override or BED_FIELDS,
         index_name=index_name,
         search_string=search_string,
         output_filename=output_filename,
@@ -148,72 +149,91 @@ def search_bed_data(
         config_obj=config_obj,
     )
 
-    if output_filename:
-        if os.path.dirname(output_filename):
-            os.makedirs(os.path.dirname(output_filename), exist_ok=True)
-        logger.debug(f"Saving bed data to {output_filename}")
-        results.to_csv(output_filename, index=False)
 
-    return results
+def _load_bed_from_db(patient_id: str, config_obj: Any) -> pd.DataFrame:
+    """Load a patient's stored bed observations from the database."""
+    # Imported lazily, as elsewhere in the package, to avoid a circular import.
+    from pat2vec.util.helper_functions import get_df_from_db
+
+    try:
+        return get_df_from_db(
+            config_obj,
+            BED_DB_SCHEMA,
+            BED_DB_TABLE,
+            patient_ids=[patient_id],
+            warn_on_missing=False,
+        )
+    except Exception as e:
+        msg = f"Failed to fetch bed data from database for patient {patient_id}: {e}"
+        raise RuntimeError(msg) from e
 
 
 def get_bed(
-    current_pat_client_id_code,
-    target_date_range,
-    pat_batch,
-    config_obj=None,
-    cohort_searcher_with_terms_and_search=None,
-):
+    current_pat_client_id_code: str,
+    target_date_range: tuple[tuple[int, int], tuple[int, int]],
+    pat_batch: pd.DataFrame,
+    config_obj: Any = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+) -> pd.DataFrame:
     """Retrieves CORE_BedNumber3 features for a patient within a date range.
 
-    This function fetches bed data, either from a pre-loaded batch DataFrame or
-    by searching, and then creates one-hot encoded features for each unique
-    bed number found.
+    Fetches bed data from a pre-loaded batch, a search, or the database (in that
+    order of preference), then creates a one-hot feature and a days-since-last
+    feature for each distinct bed value found.
 
     Args:
-    ----
-        current_pat_client_id_code (str): The client ID code of the patient.
-        target_date_range (Tuple): A tuple representing the target date range.
-        pat_batch (pd.DataFrame): The DataFrame containing patient data for batch mode.
-        config_obj (Optional[object]): Configuration object. Defaults to None.
-        cohort_searcher_with_terms_and_search (Optional[Callable]): The function for
-            cohort searching. Defaults to None.
+        current_pat_client_id_code: The client ID code of the patient.
+        target_date_range: ((start_year, start_month), (end_year, end_month)).
+        pat_batch: The DataFrame containing patient data for batch mode.
+        config_obj: Configuration object.
+        cohort_searcher_with_terms_and_search: The function for cohort searching.
 
     Returns:
-    -------
-        pd.DataFrame: A DataFrame containing CORE_BedNumber3 features for the
-            specified patient. If no data is found, a DataFrame with only the
-            'client_idcode' is returned.
+        A single-row DataFrame with `client_idcode` plus `bed_<value>` and
+        `bed_<value>_days_since_last` columns. If no usable data is found, only
+        `client_idcode` is returned.
 
     Raises:
-    ------
         ValueError: If `config_obj` is None.
+        RuntimeError: If reading from the database backend fails.
 
     """
-    batch_mode = config_obj.batch_mode
+    if config_obj is None:
+        msg = "config_obj cannot be None."
+        raise ValueError(msg)
 
-    start_year, start_month, end_year, end_month, start_day, end_day = (
-        get_start_end_year_month(target_date_range, config_obj=config_obj)
+    batch_mode = bool(getattr(config_obj, "batch_mode", False))
+    bed_time_field = getattr(config_obj, "bed_time_field", _DEFAULT_TIME_FIELD)
+
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
     )
-    search_term = "CORE_BedNumber3"
-    bed_time_field = "observationdocument_recordeddtm"
 
-    if batch_mode and not pat_batch.empty:
-        current_pat_raw = filter_dataframe_by_timestamp(
-            pat_batch,
-            start_year,
-            start_month,
-            end_year,
-            end_month,
-            start_day,
-            end_day,
-            bed_time_field,
-        )
+    if batch_mode:
+        if pat_batch.empty and len(pat_batch.columns) == 0:
+            current_pat_raw = pd.DataFrame()
+        else:
+            current_pat_raw = filter_dataframe_by_timestamp(
+                pat_batch,
+                start_year,
+                start_month,
+                end_year,
+                end_month,
+                start_day,
+                end_day,
+                bed_time_field,
+            ).copy()
+            # A batch may hold several patients; keep only this one.
+            if "client_idcode" in current_pat_raw.columns:
+                current_pat_raw = current_pat_raw[
+                    current_pat_raw["client_idcode"].astype(str)
+                    == str(current_pat_client_id_code)
+                ]
     elif cohort_searcher_with_terms_and_search is not None:
         current_pat_raw = search_bed_data(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
             client_id_codes=current_pat_client_id_code,
-            client_idcode_name=config_obj.client_idcode_term_name,
             bed_time_field=bed_time_field,
             start_year=start_year,
             start_month=start_month,
@@ -221,183 +241,85 @@ def get_bed(
             end_year=end_year,
             end_month=end_month,
             end_day=end_day,
-            search_term=search_term,
+            search_term=BED_SEARCH_TERM,
             output_filename=None,
             config_obj=config_obj,
         )
-    elif config_obj.storage_backend == "database":
-        from pat2vec.util.helper_functions import get_df_from_db
-
-        safe_search_term = "".join(
-            e for e in search_term if e.isalnum() or e == "_"
-        ).lower()
-        table_name_map = {
-            "core_bednumber3": "raw_bed",
-        }
-        table_name = table_name_map.get(safe_search_term, f"raw_obs_{safe_search_term}")
-        schema_name = "raw_data"
-
-        try:
-            current_pat_raw = get_df_from_db(
-                config_obj,
-                schema_name,
-                table_name,
-                patient_ids=[current_pat_client_id_code],
-                warn_on_missing=False,
-            )
-        except Exception as e:
-            _logger = None
-            import logging
-
-            _logger = logging.getLogger(__name__)
-            if _logger:
-                _logger.error(
-                    f"Failed to fetch bed data from database: {e}. Returning empty DataFrame.",
-                )
-            current_pat_raw = pd.DataFrame()
+    elif getattr(config_obj, "storage_backend", None) == "database":
+        current_pat_raw = _load_bed_from_db(current_pat_client_id_code, config_obj)
     else:
         current_pat_raw = pd.DataFrame()
 
-    features = pd.DataFrame(
-        data=[[current_pat_client_id_code]],
-        columns=["client_idcode"],
+    id_only = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+
+    if current_pat_raw.empty:
+        return id_only
+
+    current_pat_raw = current_pat_raw.copy()
+    for col, fill in (
+        (_NAME_COL, np.nan),
+        (_VALUE_COL, np.nan),
+        (bed_time_field, pd.NaT),
+    ):
+        if col not in current_pat_raw.columns:
+            current_pat_raw[col] = fill
+
+    bed_df = current_pat_raw[current_pat_raw[_NAME_COL] == BED_SEARCH_TERM].copy()
+    bed_df = bed_df.dropna(subset=[_VALUE_COL])
+    if bed_df.empty:
+        return id_only
+
+    bed_df["datetime"] = pd.to_datetime(
+        bed_df[bed_time_field],
+        errors="coerce",
+        utc=True,
+        format="mixed",
+    )
+    n_bad_dates = int(bed_df["datetime"].isna().sum())
+    if n_bad_dates:
+        logger.warning(
+            "Dropping %d bed rows with unparseable %s for %s",
+            n_bad_dates,
+            bed_time_field,
+            current_pat_client_id_code,
+        )
+        bed_df = bed_df.dropna(subset=["datetime"])
+    if bed_df.empty:
+        return id_only
+
+    # Use the window end as the reference date so features are reproducible.
+    reference_date = pd.Timestamp(
+        year=end_year,
+        month=end_month,
+        day=end_day,
+        tz="UTC",
     )
 
-    if len(current_pat_raw) == 0:
-        return features
+    feature_dict: dict[str, list[Any]] = {
+        "client_idcode": [current_pat_client_id_code],
+    }
+    for bed_term, group_df in bed_df.groupby(_VALUE_COL):
+        latest_date = group_df["datetime"].max()
+        feature_dict[f"bed_{bed_term}"] = [1]
+        feature_dict[f"bed_{bed_term}_days_since_last"] = [
+            max(0, (reference_date - latest_date).days),
+        ]
 
-    features_data = current_pat_raw[
-        current_pat_raw["obscatalogmasteritem_displayname"] == search_term
-    ].copy()
-
-    features_data = features_data.dropna(subset=["observation_valuetext_analysed"])
-
-    if len(features_data) > 0:
-        all_bed_terms = list(features_data["observation_valuetext_analysed"].unique())
-
-        for bed_term in all_bed_terms:
-            features[f"bed_{bed_term}"] = 1
-
-    return features
+    return pd.DataFrame(feature_dict)
 
 
 def get_bed_features(
-    current_pat_client_id_code,
-    target_date_range,
-    pat_batch,
-    config_obj=None,
-    cohort_searcher_with_terms_and_search=None,
-):
-    """Retrieves BED-related features for a patient within a specified date range.
-
-    This function fetches bed number data, either from a pre-loaded batch or by
-    searching, and returns the results as a DataFrame with feature columns.
-
-    Args:
-    ----
-        current_pat_client_id_code (str): The client ID code of the patient.
-        target_date_range (Tuple[int, int, int, int, int, int]): A tuple
-            representing the target date range as (start_year, start_month,
-            end_year, end_month, start_day, end_day).
-        pat_batch (pd.DataFrame): The DataFrame containing patient data for batch mode.
-        config_obj (Optional[object]): Configuration object. Defaults to None.
-        cohort_searcher_with_terms_and_search (Optional[Callable]): The function for
-            cohort searching. Defaults to None.
-
-    Returns:
-    -------
-        pd.DataFrame: A single-row DataFrame containing BED-related features for the
-            specified patient including client_idcode and bed feature columns.
-
-    Raises:
-    ------
-        ValueError: If config_obj is None.
-
-    """
-    batch_mode = config_obj.batch_mode
-
-    start_year, start_month, end_year, end_month, start_day, end_day = (
-        get_start_end_year_month(target_date_range, config_obj=config_obj)
+    current_pat_client_id_code: str,
+    target_date_range: tuple[tuple[int, int], tuple[int, int]],
+    pat_batch: pd.DataFrame,
+    config_obj: Any = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+) -> pd.DataFrame:
+    """Wrapper around `get_bed`, kept for callers that use this name."""
+    return get_bed(
+        current_pat_client_id_code,
+        target_date_range,
+        pat_batch,
+        config_obj=config_obj,
+        cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
     )
-    search_term = "CORE_BedNumber3"
-    bed_time_field = "observationdocument_recordeddtm"
-
-    if batch_mode and not pat_batch.empty:
-        current_pat_raw = filter_dataframe_by_timestamp(
-            pat_batch,
-            start_year,
-            start_month,
-            end_year,
-            end_month,
-            start_day,
-            end_day,
-            bed_time_field,
-        )
-    elif cohort_searcher_with_terms_and_search is not None:
-        current_pat_raw = search_bed_data(
-            cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
-            client_id_codes=current_pat_client_id_code,
-            client_idcode_name=config_obj.client_idcode_term_name,
-            bed_time_field=bed_time_field,
-            start_year=start_year,
-            start_month=start_month,
-            start_day=start_day,
-            end_year=end_year,
-            end_month=end_month,
-            end_day=end_day,
-            search_term=search_term,
-            output_filename=None,
-            config_obj=config_obj,
-        )
-    elif config_obj.storage_backend == "database":
-        from pat2vec.util.helper_functions import get_df_from_db
-
-        safe_search_term = "".join(
-            e for e in search_term if e.isalnum() or e == "_"
-        ).lower()
-        table_name_map = {
-            "core_bednumber3": "raw_bed",
-        }
-        table_name = table_name_map.get(safe_search_term, f"raw_obs_{safe_search_term}")
-        schema_name = "raw_data"
-
-        try:
-            current_pat_raw = get_df_from_db(
-                config_obj,
-                schema_name,
-                table_name,
-                patient_ids=[current_pat_client_id_code],
-                warn_on_missing=False,
-            )
-        except Exception as e:
-            _logger = None
-            import logging
-
-            _logger = logging.getLogger(__name__)
-            if _logger:
-                _logger.error(
-                    f"Failed to fetch bed data from database: {e}. Returning empty DataFrame.",
-                )
-            current_pat_raw = pd.DataFrame()
-    else:
-        current_pat_raw = pd.DataFrame()
-
-    features = pd.DataFrame(
-        data=[[current_pat_client_id_code]],
-        columns=["client_idcode"],
-    )
-
-    if len(current_pat_raw) == 0:
-        return features
-
-    features_data = current_pat_raw[
-        current_pat_raw["obscatalogmasteritem_displayname"] == search_term
-    ]
-
-    if len(features_data) > 0:
-        all_bed_terms = list(features_data["observation_valuetext_analysed"].unique())
-
-        for bed_term in all_bed_terms:
-            features[f"bed_{bed_term}"] = 1
-
-    return features

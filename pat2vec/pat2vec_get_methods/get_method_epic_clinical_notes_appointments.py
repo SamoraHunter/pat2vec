@@ -1,6 +1,9 @@
 import logging
 import os
+from collections.abc import Callable
+from typing import Any
 
+import numpy as np
 import pandas as pd
 from IPython.display import display
 from tqdm import tqdm
@@ -18,22 +21,22 @@ logger = logging.getLogger(__name__)
 
 
 def search_epic_clinical_notes_appointments(
-    cohort_searcher_with_terms_and_search=None,
-    patient_durable_keys=None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+    patient_durable_keys: str | list[str] | None = None,
     id_field_name="document_PatientDurableKey",
     time_field="document_UpdatedWhen",
     fields_override: list[str] | None = None,
     start_year: int | str = 1995,
     start_month: int | str = 1,
     start_day: int | str = 1,
-    end_year: int | str = 2025,
-    end_month: int | str = 12,
-    end_day: int | str = 12,
+    end_year: int | str | None = None,
+    end_month: int | str | None = None,
+    end_day: int | str | None = None,
     additional_custom_search_string=None,
     index_name: str = "epic_clinical_notes_appointments",
     output_filename: str | None = "epic_clinical_notes_appointments_results.csv",
     overwrite: bool = False,
-    config_obj: object | None = None,
+    config_obj: Any | None = None,
     t: tqdm | None = None,
 ):
     """Searches for Epic clinical notes related to appointments within a date range.
@@ -58,9 +61,9 @@ def search_epic_clinical_notes_appointments(
         start_year: Start year for the date range filter. Defaults to 1995.
         start_month: Start month for the date range filter (1-12). Defaults to 1.
         start_day: Start day for the date range filter (1-31). Defaults to 1.
-        end_year: End year for the date range filter. Defaults to 2025.
-        end_month: End month for the date range filter (1-12). Defaults to 12.
-        end_day: End day for the date range filter (1-31). Defaults to 12.
+        end_year: End year for the date range filter. Defaults to None (today).
+        end_month: End month for the date range filter (1-12). Defaults to None (today).
+        end_day: End day for the date range filter (1-31). Defaults to None (today).
         additional_custom_search_string: Optional additional search query string to
             append to the main search. Defaults to None.
         index_name: Name of the Elasticsearch index to search. Defaults to
@@ -87,7 +90,22 @@ def search_epic_clinical_notes_appointments(
             Defaults to None.
 
     """
-    start_time = config_obj.start_time
+    now = pd.Timestamp.now(tz="UTC").normalize()
+
+    if end_year is None and end_month is None and end_day is None:
+        end_year, end_month, end_day = now.year, now.month, now.day
+    else:
+        if end_year is None or end_month is None or end_day is None:
+            msg = (
+                "end_year, end_month, and end_day must all be None or all be provided."
+            )
+            raise ValueError(msg)
+
+    start_time = getattr(config_obj, "start_time", None) if config_obj else None
+
+    if config_obj is None:
+        msg = "config_obj cannot be None."
+        raise AttributeError(msg)
 
     update_pbar(
         current_pat_client_id_code="",
@@ -111,7 +129,7 @@ def search_epic_clinical_notes_appointments(
         )
 
     if output_filename and os.path.exists(output_filename) and not overwrite:
-        logger.debug(f"Loading existing data from {output_filename}")
+        logger.debug("Loading existing data from %s", output_filename)
         return pd.read_csv(output_filename)
 
     if cohort_searcher_with_terms_and_search is None:
@@ -124,15 +142,13 @@ def search_epic_clinical_notes_appointments(
     if isinstance(patient_durable_keys, str):
         patient_durable_keys = [patient_durable_keys]
 
-    start_year, start_month, start_day, end_year, end_month, end_day = (
-        validate_input_dates(
-            start_year,
-            start_month,
-            start_day,
-            end_year,
-            end_month,
-            end_day,
-        )
+    start_year, start_month, start_day, end_yr, end_mon, end_dy = validate_input_dates(
+        int(start_year),
+        int(start_month),
+        int(start_day),
+        int(end_year),
+        int(end_month),
+        int(end_day),
     )
 
     search_string = build_search_string(
@@ -140,9 +156,9 @@ def search_epic_clinical_notes_appointments(
         start_year=start_year,
         start_month=start_month,
         start_day=start_day,
-        end_year=end_year,
-        end_month=end_month,
-        end_day=end_day,
+        end_year=end_yr,
+        end_month=end_mon,
+        end_day=end_dy,
         additional_custom_search_string=additional_custom_search_string,
     )
 
@@ -163,9 +179,6 @@ def search_epic_clinical_notes_appointments(
         id_field_name=id_field_name,
     )
 
-    if cohort_searcher_with_terms_and_search is None:
-        return pd.DataFrame()
-
     column_mapping = {
         "document_CreatedWhen": "updatetime",
         "document_UpdatedWhen": "updatetime",
@@ -183,12 +196,12 @@ def search_epic_clinical_notes_appointments(
 
 
 def get_epic_clinical_notes_appointments(
-    current_pat_client_id_code,
-    target_date_range,
-    pat_batch,
-    config_obj=None,
-    cohort_searcher_with_terms_and_search=None,
-    t=None,
+    current_pat_client_id_code: str,
+    target_date_range: tuple[tuple[int, int], tuple[int, int]],
+    pat_batch: pd.DataFrame,
+    config_obj: Any | None = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+    t: tqdm | None = None,
 ):
     """Retrieves epic_clinical_notes_appointments features for a patient.
 
@@ -222,34 +235,32 @@ def get_epic_clinical_notes_appointments(
         ValueError: If config_obj is None.
 
     """
-    if config_obj is None:
-        msg = "config_obj cannot be None."
-        raise ValueError(msg)
+    batch_mode = bool(getattr(config_obj, "batch_mode", False))
+    getattr(config_obj, "start_time", None)
+    verbosity = getattr(config_obj, "verbosity", 0)
+    time_field_db = "updatetime"
 
-    batch_mode = config_obj.batch_mode
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)
     )
 
     id_field_name = "document_PatientDurableKey"
-
     time_field_es = "document_UpdatedWhen"
-    time_field_db = "updatetime"
-
-    if pat_batch.empty and batch_mode:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
     if batch_mode:
-        current_pat_raw = filter_dataframe_by_timestamp(
-            pat_batch,
-            start_year,
-            start_month,
-            end_year,
-            end_month,
-            start_day,
-            end_day,
-            time_field_db,
-        )
+        if pat_batch.empty and len(pat_batch.columns) == 0:
+            current_pat_raw = pd.DataFrame()
+        else:
+            current_pat_raw = filter_dataframe_by_timestamp(
+                pat_batch,
+                start_year,
+                start_month,
+                end_year,
+                end_month,
+                start_day,
+                end_day,
+                time_field_db,
+            ).copy()
     else:
         current_pat_raw = search_epic_clinical_notes_appointments(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
@@ -261,36 +272,55 @@ def get_epic_clinical_notes_appointments(
             t=t,
         )
 
+    if verbosity >= 1:
+        logger.info(
+            "After appointments load: %d rows for %s",
+            len(current_pat_raw),
+            current_pat_client_id_code,
+        )
+
+    required_columns = {
+        "document_description": np.nan,
+        time_field_db: pd.NaT,
+    }
+    for col, fill in required_columns.items():
+        if col not in current_pat_raw.columns:
+            current_pat_raw[col] = fill
+
     if id_field_name in current_pat_raw.columns:
         current_pat_raw = current_pat_raw.rename(
             columns={id_field_name: "client_idcode"},
         )
 
-    if len(current_pat_raw) > 0 and "document_description" in current_pat_raw.columns:
-        unique_names = current_pat_raw["document_description"].dropna().unique()
-        features = pd.DataFrame(
-            data=[current_pat_client_id_code],
-            columns=["client_idcode"],
-        )
-        for name_val in unique_names:
-            sanitized_name = "".join(c if c.isalnum() else "_" for c in str(name_val))
-            features[f"epic_note_appt_name_{sanitized_name}"] = 1
-    elif len(current_pat_raw) > 0 and "document_Name" in current_pat_raw.columns:
-        unique_names = current_pat_raw["document_Name"].dropna().unique()
-        features = pd.DataFrame(
-            data=[current_pat_client_id_code],
-            columns=["client_idcode"],
-        )
-        for name_val in unique_names:
-            sanitized_name = "".join(c if c.isalnum() else "_" for c in str(name_val))
-            features[f"epic_note_appt_name_{sanitized_name}"] = 1
-    else:
-        features = pd.DataFrame(
-            data=[current_pat_client_id_code],
-            columns=["client_idcode"],
+    if time_field_db in current_pat_raw.columns:
+        current_pat_raw["datetime"] = pd.to_datetime(
+            current_pat_raw[time_field_db],
+            errors="coerce",
+            utc=True,
+            format="mixed",
         )
 
-    if config_obj.verbosity >= 6:
-        display(features)
+    pd.Timestamp(
+        year=int(end_year),
+        month=int(end_month),
+        day=int(end_day),
+        tz="UTC",
+    )
 
-    return features
+    feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
+
+    if not current_pat_raw.empty:
+        unique_names = list(current_pat_raw["document_description"].dropna().unique())
+        for name_val in unique_names:
+            sanitized_name = "".join(c if c.isalnum() else "_" for c in str(name_val))
+            feature_dict[f"epic_note_appt_name_{sanitized_name}"] = [1]
+
+    df_unique_filtered = pd.DataFrame(feature_dict)
+
+    if verbosity >= 6:
+        try:
+            display(df_unique_filtered)
+        except ImportError:
+            pass
+
+    return df_unique_filtered

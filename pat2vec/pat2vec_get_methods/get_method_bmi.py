@@ -1,9 +1,10 @@
 import logging
 import os
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pandas as pd
-from IPython.display import display
 
 from pat2vec.util.elasticsearch_index_config import BMI_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
@@ -13,68 +14,78 @@ from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
 
+BMI_OBS_NAME = "OBS BMI Calculation"
+HEIGHT_OBS_NAME = "OBS Height"
+WEIGHT_OBS_NAME = "OBS Weight"
+_BMI_OBS_NAMES = (BMI_OBS_NAME, HEIGHT_OBS_NAME, WEIGHT_OBS_NAME)
+
+BMI_HIGH_THRESHOLD = 24.9
+BMI_LOW_THRESHOLD = 18.5
+BMI_EXTREME_THRESHOLD = 30
+
+_NAME_COL = "obscatalogmasteritem_displayname"
+_VALUE_COL = "observation_valuetext_analysed"
+_DEFAULT_TIME_FIELD = "observationdocument_recordeddtm"
+
 
 def search_bmi_observations(
-    cohort_searcher_with_terms_and_search=None,
-    client_id_codes=None,
-    observations_time_field="observationdocument_recordeddtm",
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+    client_id_codes: str | list[str] | None = None,
+    observations_time_field: str = _DEFAULT_TIME_FIELD,
     fields_override: list[str] | None = None,
-    start_year="1995",
-    start_month="01",
-    start_day="01",
-    end_year="2025",
-    end_month="12",
-    end_day="12",
-    additional_custom_search_string=None,
+    start_year: int | str = 1995,
+    start_month: int | str = 1,
+    start_day: int | str = 1,
+    end_year: int | str | None = None,
+    end_month: int | str | None = None,
+    end_day: int | str | None = None,
+    additional_custom_search_string: str | None = None,
     index_name: str = "observations",
-    output_filename: str | None = "bmi_search_results.csv",
+    output_filename: str | None = None,
     overwrite: bool = False,
-    config_obj: object | None = None,
-):
-    """Searches for BMI-related observation data within a date range.
+    config_obj: Any = None,
+) -> pd.DataFrame:
+    """Searches for BMI, weight and height observations within a date range.
 
-    Uses a cohort searcher to find observations related to BMI, weight, and height.
-    Results can be saved to or loaded from a CSV file if specified.
+    Only observations whose display name is one of `OBS BMI Calculation`,
+    `OBS Height` or `OBS Weight` are requested from the index.
 
     Args:
-    ----
-        cohort_searcher_with_terms_and_search (Optional[Callable]): The function for
-            cohort searching. Defaults to None.
-        client_id_codes (Optional[str]): The client ID code(s) of the patient(s).
-            Can be a single string or list of strings. Defaults to None.
-        observations_time_field (str): The timestamp field for filtering
-            observations. Defaults to 'observationdocument_recordeddtm'.
-        fields_override (Optional[List[str]]): A list of fields to override the
-            default `BMI_FIELDS`. Defaults to None.
-        start_year (str): Start year for the search. Defaults to '1995'.
-        start_month (str): Start month for the search. Defaults to '01'.
-        start_day (str): Start day for the search. Defaults to '01'.
-        end_year (str): End year for the search. Defaults to '2025'.
-        end_month (str): End month for the search. Defaults to '12'.
-        end_day (str): End day for the search. Defaults to '12'.
-        additional_custom_search_string (Optional[str]): An additional string to
-            append to the search query. Defaults to None.
-        index_name (str): The name of the Elasticsearch index to search.
-            Defaults to "observations".
-        output_filename (Optional[str]): The filename or path to a CSV file to
-            load from or save to. Defaults to "bmi_search_results.csv".
-        overwrite (bool): If True, perform the search even if `output_filename`
-            exists and skip loading from cache. Defaults to False.
-        config_obj (Optional[object]): Configuration object containing root_path
-            and proj_name for output file path construction. Defaults to None.
+        cohort_searcher_with_terms_and_search: The function for cohort searching.
+        client_id_codes: One client ID code or a list of them.
+        observations_time_field: The timestamp field used for the date window.
+        fields_override: Fields to use instead of the default `BMI_FIELDS`.
+        start_year: Start year. Defaults to 1995.
+        start_month: Start month. Defaults to 1.
+        start_day: Start day. Defaults to 1.
+        end_year: End year. Defaults to None (today).
+        end_month: End month. Defaults to None (today).
+        end_day: End day. Defaults to None (today).
+        additional_custom_search_string: An extra query clause, combined with
+            the display-name filter using AND.
+        index_name: The Elasticsearch index to search.
+        output_filename: Optional CSV file to load from or save to. Defaults to
+            None (no caching). A cached file is returned as-is and is not keyed
+            on patients, dates or fields, so only use it for a fixed query.
+        overwrite: If True, search even if `output_filename` exists.
+        config_obj: Configuration object containing root_path and proj_name.
 
     Returns:
-    -------
-        pd.DataFrame: A DataFrame containing the raw BMI observation data with
-            columns defined in BMI_FIELDS.
+        A DataFrame containing the raw observations with the requested fields.
 
     Raises:
-    ------
-        ValueError: If `cohort_searcher_with_terms_and_search`, `client_id_codes`,
-            or `observations_time_field` is None.
-        ValueError: If date components are all None.
+        ValueError: If the searcher or `client_id_codes` is None, or if the end
+            date components are only partially provided.
 
     """
+    end_parts = (end_year, end_month, end_day)
+    if all(part is None for part in end_parts):
+        today = pd.Timestamp.now(tz="UTC")
+        end_year, end_month, end_day = today.year, today.month, today.day
+    elif any(part is None for part in end_parts):
+        msg = "end_year, end_month, and end_day must all be None or all be provided."
+        raise ValueError(msg)
+
     if (
         output_filename
         and config_obj
@@ -88,7 +99,7 @@ def search_bmi_observations(
         )
 
     if output_filename and os.path.exists(output_filename) and not overwrite:
-        logger.debug(f"Loading existing BMI data from {output_filename}")
+        logger.debug("Loading existing BMI data from %s", output_filename)
         return pd.read_csv(output_filename)
 
     if cohort_searcher_with_terms_and_search is None:
@@ -97,32 +108,25 @@ def search_bmi_observations(
     if client_id_codes is None:
         msg = "client_id_codes cannot be None."
         raise ValueError(msg)
-    if observations_time_field is None:
-        msg = "observations_time_field cannot be None."
-        raise ValueError(msg)
-    if any(
-        x is None
-        for x in [start_year, start_month, start_day, end_year, end_month, end_day]
-    ):
-        msg = "Date components cannot be None."
-        raise ValueError(msg)
 
-    # Ensure client_id_codes is a list for the search function
     if isinstance(client_id_codes, str):
         client_id_codes = [client_id_codes]
 
     start_year, start_month, start_day, end_year, end_month, end_day = (
         validate_input_dates(
-            start_year,
-            start_month,
-            start_day,
-            end_year,
-            end_month,
-            end_day,
+            int(start_year),
+            int(start_month),
+            int(start_day),
+            int(end_year),
+            int(end_month),
+            int(end_day),
         )
     )
 
-    search_filter_term = None
+    names = " OR ".join(f'"{name}"' for name in _BMI_OBS_NAMES)
+    clauses = [f"({_NAME_COL}:({names}))"]
+    if additional_custom_search_string:
+        clauses.append(f"({additional_custom_search_string})")
 
     search_string = build_search_string(
         time_field=observations_time_field,
@@ -132,19 +136,15 @@ def search_bmi_observations(
         end_year=end_year,
         end_month=end_month,
         end_day=end_day,
-        additional_custom_search_string=additional_custom_search_string,
-        search_filter_term=search_filter_term,
+        additional_custom_search_string=" AND ".join(clauses),
+        search_filter_term=None,
     )
-
-    fields_to_use = BMI_FIELDS
-    if fields_override:
-        fields_to_use = fields_override
 
     return execute_search(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
         client_id_codes=client_id_codes,
         time_field=observations_time_field,
-        fields_list=fields_to_use,
+        fields_list=fields_override or BMI_FIELDS,
         index_name=index_name,
         search_string=search_string,
         output_filename=output_filename,
@@ -153,141 +153,136 @@ def search_bmi_observations(
     )
 
 
-def calculate_bmi_features(bmi_sample, term_prefix="bmi", negate_biochem=False):
-    """Calculate statistical features from BMI, weight, or height observations.
+def _summarise_observations(
+    df: pd.DataFrame,
+    prefix: str,
+    reference_date: pd.Timestamp,
+    *,
+    bmi_flags: bool = False,
+) -> dict[str, list[Any]]:
+    """Build the feature columns for one observation type.
 
-    Computes mean, median, standard deviation, and other specific features
-    based on the term prefix. For BMI-specific data, includes high/low/extreme flags.
-
-    Args:
-    ----
-        bmi_sample (pd.DataFrame): DataFrame containing the observation data with
-            'observation_valuetext_analysed' column.
-        term_prefix (str): Prefix for feature column names (e.g., 'bmi',
-            'weight', 'height'). Defaults to "bmi".
-        negate_biochem (bool): If True, returns features with NaN values when
-            no data is available. Defaults to False.
-
-    Returns:
-    -------
-        Dict[str, Union[float, int]]: A dictionary of calculated features including
-            mean, median, std, and prefix-specific metrics like high/low/extreme for BMI.
-
+    Expects `_VALUE_COL` to be numeric and a tz-aware `datetime` column. Rows
+    missing either are ignored. Returns an empty dict if no valid rows remain.
     """
-    features = {}
+    cleaned = df.dropna(subset=[_VALUE_COL, "datetime"])
+    n_obs = len(cleaned)
+    if n_obs == 0:
+        return {}
 
-    if len(bmi_sample) > 0:
-        value_array = bmi_sample["observation_valuetext_analysed"].astype(float)
+    values = cleaned[_VALUE_COL]
+    mean_val = values.mean()
+    median_val = values.median()
+    min_val = values.min()
+    max_val = values.max()
+    std_val = values.std() if n_obs >= 2 else np.nan
 
-        features[f"{term_prefix}_mean"] = value_array.mean()
-        features[f"{term_prefix}_median"] = value_array.median()
-        features[f"{term_prefix}_std"] = value_array.std()
+    ordered = cleaned.sort_values(by="datetime", kind="stable")
+    latest_date = ordered["datetime"].iloc[-1]
+    earliest_date = ordered["datetime"].iloc[0]
 
-        if term_prefix == "bmi":
-            # BMI-specific features
-            features[f"{term_prefix}_high"] = int(bool(value_array.median() > 24.9))
-            features[f"{term_prefix}_low"] = int(bool(value_array.median() < 18.5))
-            features[f"{term_prefix}_extreme"] = int(bool(value_array.median() > 30))
-            features[f"{term_prefix}_max"] = max(value_array)
-            features[f"{term_prefix}_min"] = min(value_array)
-        elif term_prefix == "weight":
-            # Weight-specific features (max/min)
-            features[f"{term_prefix}_max"] = max(value_array)
-            features[f"{term_prefix}_min"] = min(value_array)
+    features: dict[str, list[Any]] = {
+        f"{prefix}_mean": [mean_val],
+        f"{prefix}_median": [median_val],
+        f"{prefix}_std": [std_val],
+        f"{prefix}_max": [max_val],
+        f"{prefix}_min": [min_val],
+        f"{prefix}_most-recent": [ordered[_VALUE_COL].iloc[-1]],
+        f"{prefix}_earliest-test": [ordered[_VALUE_COL].iloc[0]],
+        f"{prefix}_days-since-last-test": [
+            max(0, (reference_date - latest_date).days),
+        ],
+    }
 
-    elif negate_biochem:
-        # Set NaN values for all features
-        base_features = [
-            f"{term_prefix}_mean",
-            f"{term_prefix}_median",
-            f"{term_prefix}_std",
-        ]
+    days_between = (latest_date - earliest_date).days
 
-        if term_prefix == "bmi":
-            base_features.extend(
-                [
-                    f"{term_prefix}_high",
-                    f"{term_prefix}_low",
-                    f"{term_prefix}_extreme",
-                    f"{term_prefix}_max",
-                    f"{term_prefix}_min",
-                ],
-            )
-        elif term_prefix == "weight":
-            base_features.extend([f"{term_prefix}_max", f"{term_prefix}_min"])
-
-        for feature in base_features:
-            features[feature] = np.nan
+    if bmi_flags:
+        features[f"{prefix}_high"] = [int(median_val > BMI_HIGH_THRESHOLD)]
+        features[f"{prefix}_low"] = [int(median_val < BMI_LOW_THRESHOLD)]
+        features[f"{prefix}_extreme"] = [int(median_val > BMI_EXTREME_THRESHOLD)]
+        if n_obs >= 2:
+            # In-sample flags: only meaningful for patients with many readings.
+            features[f"{prefix}_contains-extreme-low"] = [
+                int(min_val < mean_val - 3 * std_val),
+            ]
+            features[f"{prefix}_contains-extreme-high"] = [
+                int(max_val > mean_val + 3 * std_val),
+            ]
+            features[f"{prefix}_days-between-first-last"] = [days_between]
+    elif n_obs >= 2:
+        features[f"{prefix}_days-between-first-last"] = [days_between]
 
     return features
 
 
 def get_bmi_features(
-    current_pat_client_id_code,
-    target_date_range,
-    pat_batch,
-    config_obj=None,
-    cohort_searcher_with_terms_and_search=None,
-):
-    """Retrieves BMI-related features for a patient within a specified date range.
+    current_pat_client_id_code: str,
+    target_date_range: tuple[tuple[int, int], tuple[int, int]],
+    pat_batch: pd.DataFrame,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+    config_obj: Any = None,
+) -> pd.DataFrame:
+    """Retrieves BMI, height and weight features for a patient in a date range.
 
-    This function fetches BMI, weight, and height data, either from a pre-loaded
-    batch or by searching, and then calculates statistical features for each.
-    Features include mean, median, std, min, max, and clinical thresholds where applicable.
+    Fetches the observations from a pre-loaded batch or by searching, then
+    computes summary statistics, recency and span features for each of BMI,
+    height and weight. BMI also gets clinical threshold flags. Days-since-last
+    values are measured from the end of the window, not the wall clock.
 
     Args:
-    ----
-        current_pat_client_id_code (str): The client ID code of the patient.
-        target_date_range (Tuple[int, int, int, int, int, int]): A tuple
-            representing the target date range as (start_year, start_month,
-            end_year, end_month, start_day, end_day).
-        pat_batch (pd.DataFrame): The DataFrame containing patient data for batch mode.
-        config_obj (Optional[object]): Configuration object containing batch_mode,
-            negate_biochem, and other settings. Defaults to None.
-        cohort_searcher_with_terms_and_search (Optional[Callable]): The function for
-            cohort searching. Defaults to None.
+        current_pat_client_id_code: The client ID code of the patient.
+        target_date_range: ((start_year, start_month), (end_year, end_month)).
+        pat_batch: The DataFrame containing patient data for batch mode.
+        cohort_searcher_with_terms_and_search: The function for cohort searching.
+        config_obj: Configuration object (`batch_mode`, `verbosity`,
+            `observations_time_field`).
 
     Returns:
-    -------
-        pd.DataFrame: A single-row DataFrame containing BMI-related features for the
-            specified patient including client_idcode and statistical metrics.
+        A single-row DataFrame with `client_idcode` and the feature columns. If
+        no usable observations are found, only `client_idcode` is returned.
 
     Raises:
-    ------
-        ValueError: If config_obj is None.
+        ValueError: If `config_obj` is None.
 
     """
     if config_obj is None:
-        msg = "config_obj cannot be None. Please provide a valid configuration object."
-        raise ValueError(
-            msg,
-        )
+        msg = "config_obj cannot be None."
+        raise ValueError(msg)
 
-    batch_mode = config_obj.batch_mode
+    batch_mode = bool(getattr(config_obj, "batch_mode", False))
+    verbosity = getattr(config_obj, "verbosity", 0)
+    time_field = getattr(config_obj, "observations_time_field", _DEFAULT_TIME_FIELD)
 
-    start_year, start_month, end_year, end_month, start_day, end_day = (
-        get_start_end_year_month(target_date_range, config_obj=config_obj)
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
     )
 
-    if pat_batch.empty:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-
     if batch_mode:
-        current_pat_raw_bmi = filter_dataframe_by_timestamp(
-            pat_batch,
-            start_year,
-            start_month,
-            end_year,
-            end_month,
-            start_day,
-            end_day,
-            "observationdocument_recordeddtm",
-        )
+        if pat_batch.empty and len(pat_batch.columns) == 0:
+            current_pat_bmi = pd.DataFrame()
+        else:
+            current_pat_bmi = filter_dataframe_by_timestamp(
+                pat_batch,
+                start_year,
+                start_month,
+                end_year,
+                end_month,
+                start_day,
+                end_day,
+                time_field,
+            ).copy()
+            # A batch may hold several patients; keep only this one.
+            if "client_idcode" in current_pat_bmi.columns:
+                current_pat_bmi = current_pat_bmi[
+                    current_pat_bmi["client_idcode"].astype(str)
+                    == str(current_pat_client_id_code)
+                ]
     else:
-        current_pat_raw_bmi = search_bmi_observations(
+        current_pat_bmi = search_bmi_observations(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
             client_id_codes=current_pat_client_id_code,
-            observations_time_field="observationdocument_recordeddtm",
+            observations_time_field=time_field,
             start_year=start_year,
             start_month=start_month,
             start_day=start_day,
@@ -298,65 +293,159 @@ def get_bmi_features(
             config_obj=config_obj,
         )
 
-    # Check if we have any relevant observation data (BMI, Height, or Weight)
-    bmi_calculation_data = current_pat_raw_bmi[  # type: ignore
-        current_pat_raw_bmi["obscatalogmasteritem_displayname"] == "OBS BMI Calculation"
-    ]
+    if verbosity >= 1:
+        logger.info(
+            "After BMI load: %d rows for %s",
+            len(current_pat_bmi),
+            current_pat_client_id_code,
+        )
 
-    height_obs = current_pat_raw_bmi[
-        current_pat_raw_bmi["obscatalogmasteritem_displayname"] == "OBS Height"
-    ]
-    weight_obs = current_pat_raw_bmi[
-        current_pat_raw_bmi["obscatalogmasteritem_displayname"] == "OBS Weight"
-    ]
+    id_only = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
-    # Initialize features DataFrame with client_idcode
-    bmi_features = pd.DataFrame(data={"client_idcode": [current_pat_client_id_code]})
+    if current_pat_bmi.empty:
+        return id_only
 
-    # Get BMI features - ensure at least basic stats exist even without data
-    bmi_sample = bmi_calculation_data[
-        (bmi_calculation_data["observation_valuetext_analysed"].astype(float) < 200)
-        & (bmi_calculation_data["observation_valuetext_analysed"].astype(float) > 6)
-    ]
+    current_pat_bmi = current_pat_bmi.copy()
+    for col, fill in (
+        (_NAME_COL, np.nan),
+        (_VALUE_COL, np.nan),
+        (time_field, pd.NaT),
+    ):
+        if col not in current_pat_bmi.columns:
+            current_pat_bmi[col] = fill
 
-    bmi_stats = calculate_bmi_features(bmi_sample, "bmi", config_obj.negate_biochem)
+    current_pat_bmi = current_pat_bmi[
+        current_pat_bmi[_NAME_COL].isin(_BMI_OBS_NAMES)
+    ].copy()
+    if current_pat_bmi.empty:
+        return id_only
 
-    # Always create bmi_mean and bmi_median even if no data (with NaN if negate_biochem is False)
-    if len(bmi_sample) == 0:
-        bmi_features["bmi_mean"] = float("nan")
-        bmi_features["bmi_median"] = float("nan")
-    for key, value in bmi_stats.items():
-        bmi_features[key] = value
-
-    # Get height features
-    height_sample = height_obs[
-        (height_obs["observation_valuetext_analysed"].astype(float) < 300)
-        & (height_obs["observation_valuetext_analysed"].astype(float) > 30)
-    ]
-
-    height_stats = calculate_bmi_features(
-        height_sample,
-        "height",
-        config_obj.negate_biochem,
+    current_pat_bmi[_VALUE_COL] = pd.to_numeric(
+        current_pat_bmi[_VALUE_COL],
+        errors="coerce",
     )
-    for key, value in height_stats.items():
-        bmi_features[key] = value
-
-    # Get weight features
-    weight_sample = weight_obs[
-        (weight_obs["observation_valuetext_analysed"].astype(float) < 800)
-        & (weight_obs["observation_valuetext_analysed"].astype(float) > 1)
-    ]
-
-    weight_stats = calculate_bmi_features(
-        weight_sample,
-        "weight",
-        config_obj.negate_biochem,
+    current_pat_bmi["datetime"] = pd.to_datetime(
+        current_pat_bmi[time_field],
+        errors="coerce",
+        utc=True,
+        format="mixed",
     )
-    for key, value in weight_stats.items():
-        bmi_features[key] = value
+    n_bad_dates = int(
+        (
+            current_pat_bmi["datetime"].isna() & current_pat_bmi[_VALUE_COL].notna()
+        ).sum(),
+    )
+    if n_bad_dates:
+        logger.warning(
+            "Ignoring %d BMI-related rows with unparseable %s for %s",
+            n_bad_dates,
+            time_field,
+            current_pat_client_id_code,
+        )
 
-    if config_obj.verbosity >= 6:
-        display(bmi_features)
+    # Use the window end as reference date so features are reproducible.
+    reference_date = pd.Timestamp(
+        year=end_year,
+        month=end_month,
+        day=end_day,
+        tz="UTC",
+    )
 
-    return bmi_features
+    feature_dict: dict[str, list[Any]] = {
+        "client_idcode": [current_pat_client_id_code],
+    }
+    for obs_name, prefix, bmi_flags in (
+        (BMI_OBS_NAME, "bmi", True),
+        (HEIGHT_OBS_NAME, "height", False),
+        (WEIGHT_OBS_NAME, "weight", False),
+    ):
+        feature_dict.update(
+            _summarise_observations(
+                current_pat_bmi[current_pat_bmi[_NAME_COL] == obs_name],
+                prefix,
+                reference_date,
+                bmi_flags=bmi_flags,
+            ),
+        )
+
+    df_unique_filtered = pd.DataFrame(feature_dict)
+
+    if verbosity >= 6:
+        try:
+            from IPython.display import display
+
+            display(df_unique_filtered)
+        except ImportError:
+            pass
+
+    return df_unique_filtered
+
+
+def calculate_bmi_features(
+    bmi_sample: pd.DataFrame,
+    term_prefix: str = "bmi",
+    negate_biochem: bool = False,
+) -> dict[str, float]:
+    """Calculate simple summary features from BMI, weight or height values.
+
+    This is a standalone helper and is not used by `get_bmi_features`. Its
+    output is a subset of that function's: no recency or span features, and
+    max/min only for BMI and weight.
+
+    Args:
+        bmi_sample: DataFrame with an `observation_valuetext_analysed` column.
+            Non-numeric values are ignored.
+        term_prefix: Prefix for the feature names (`bmi`, `weight`, `height`).
+        negate_biochem: If True and no numeric values are available, return the
+            expected feature names with NaN values instead of an empty dict.
+
+    Returns:
+        A dict of features: mean, median and std, plus high/low/extreme flags
+        and max/min for BMI, or max/min for weight.
+
+    """
+    features: dict[str, float] = {}
+
+    values = pd.Series(dtype=float)
+    if _VALUE_COL in bmi_sample.columns:
+        values = pd.to_numeric(bmi_sample[_VALUE_COL], errors="coerce").dropna()
+
+    if len(values) > 0:
+        features[f"{term_prefix}_mean"] = values.mean()
+        features[f"{term_prefix}_median"] = values.median()
+        features[f"{term_prefix}_std"] = values.std()
+
+        if term_prefix == "bmi":
+            median_val = values.median()
+            features[f"{term_prefix}_high"] = int(median_val > BMI_HIGH_THRESHOLD)
+            features[f"{term_prefix}_low"] = int(median_val < BMI_LOW_THRESHOLD)
+            features[f"{term_prefix}_extreme"] = int(median_val > BMI_EXTREME_THRESHOLD)
+            features[f"{term_prefix}_max"] = values.max()
+            features[f"{term_prefix}_min"] = values.min()
+        elif term_prefix == "weight":
+            features[f"{term_prefix}_max"] = values.max()
+            features[f"{term_prefix}_min"] = values.min()
+
+    elif negate_biochem:
+        names = [
+            f"{term_prefix}_mean",
+            f"{term_prefix}_median",
+            f"{term_prefix}_std",
+        ]
+        if term_prefix == "bmi":
+            names.extend(
+                [
+                    f"{term_prefix}_high",
+                    f"{term_prefix}_low",
+                    f"{term_prefix}_extreme",
+                    f"{term_prefix}_max",
+                    f"{term_prefix}_min",
+                ],
+            )
+        elif term_prefix == "weight":
+            names.extend([f"{term_prefix}_max", f"{term_prefix}_min"])
+
+        for name in names:
+            features[name] = np.nan
+
+    return features

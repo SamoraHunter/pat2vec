@@ -1,10 +1,13 @@
 import logging
 import os
 
+import numpy as np
 import pandas as pd
-from IPython.display import display
 from tqdm import tqdm
 
+from pat2vec.pat2vec_get_methods.get_method_epic_lab_results import (
+    search_epic_lab_results,
+)
 from pat2vec.util.elasticsearch_index_config import ASCRIBE_TRANSGLOG_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
@@ -24,9 +27,9 @@ def search_ascribe_translog(
     start_year: int | str = 1995,
     start_month: int | str = 1,
     start_day: int | str = 1,
-    end_year: int | str = 2025,
-    end_month: int | str = 12,
-    end_day: int | str = 12,
+    end_year: int | str | None = None,
+    end_month: int | str | None = None,
+    end_day: int | str | None = None,
     additional_custom_search_string=None,
     index_name: str = "ascribe_translog",
     term_name: str | None = None,
@@ -60,9 +63,9 @@ def search_ascribe_translog(
         start_year: Start year for the date range filter. Defaults to 1995.
         start_month: Start month for the date range filter (1-12). Defaults to 1.
         start_day: Start day for the date range filter (1-31). Defaults to 1.
-        end_year: End year for the date range filter. Defaults to 2025.
-        end_month: End month for the rate filter (1-12). Defaults to 12.
-        end_day: End day for the date range filter (1-31). Defaults to 12.
+        end_year: End year for the date range filter. Defaults to None (today).
+        end_month: End month for the rate filter (1-12). Defaults to None (today).
+        end_day: End day for the date range filter (1-31). Defaults to None (today).
         additional_custom_search_string: Optional additional search query string to
             append to the main search. Defaults to None.
         index_name: Name of the Elasticsearch index to search. Defaults to
@@ -89,20 +92,19 @@ def search_ascribe_translog(
     ------
         ValueError: If cohort_searcher_with_terms_and_search is None or if neither
             nhs_numbers nor casenumber is provided.
-        t: Optional tqdm progress bar instance for updating progress during search.
-            Defaults to None.
+        AttributeError: If config_obj is missing required attributes.
 
     """
-    start_time = config_obj.start_time
+    now = pd.Timestamp.now(tz="UTC").normalize()
 
-    update_pbar(
-        current_pat_client_id_code="",
-        start_time=start_time,
-        phase=ProgressBarPhase.BATCH_FETCH,
-        description="Fetching Ascribe translog data",
-        t=t,
-        config_obj=config_obj,
-    )
+    if end_year is None and end_month is None and end_day is None:
+        end_year, end_month, end_day = now.year, now.month, now.day
+    else:
+        if end_year is None or end_month is None or end_day is None:
+            msg = (
+                "end_year, end_month, and end_day must all be None or all be provided."
+            )
+            raise ValueError(msg)
 
     if (
         output_filename
@@ -117,22 +119,20 @@ def search_ascribe_translog(
         )
 
     if output_filename and os.path.exists(output_filename) and not overwrite:
-        logger.debug(f"Loading existing data from {output_filename}")
+        logger.debug("Loading existing data from %s", output_filename)
         return pd.read_csv(output_filename)
 
     if cohort_searcher_with_terms_and_search is None:
         msg = "cohort_searcher_with_terms_and_search cannot be None."
         raise ValueError(msg)
 
-    start_year, start_month, start_day, end_year, end_month, end_day = (
-        validate_input_dates(
-            start_year,
-            start_month,
-            start_day,
-            end_year,
-            end_month,
-            end_day,
-        )
+    start_year, start_month, start_day, end_yr, end_mon, end_dy = validate_input_dates(
+        int(start_year),
+        int(start_month),
+        int(start_day),
+        int(end_year),
+        int(end_month),
+        int(end_day),
     )
 
     search_string = build_search_string(
@@ -140,9 +140,9 @@ def search_ascribe_translog(
         start_year=start_year,
         start_month=start_month,
         start_day=start_day,
-        end_year=end_year,
-        end_month=end_month,
-        end_day=end_day,
+        end_year=end_yr,
+        end_month=end_mon,
+        end_day=end_dy,
         additional_custom_search_string=additional_custom_search_string,
     )
 
@@ -160,7 +160,11 @@ def search_ascribe_translog(
         raise ValueError(msg)
 
     logger.info(
-        f"Ascribe translog search query: index={index_name}, term={actual_term_name}, entered_list={entered_list[:3] if len(entered_list) > 3 else entered_list}, search_string={search_string}",
+        "Ascribe translog search query: index=%s, term=%s, entered_list=%s, search_string=%s",
+        index_name,
+        actual_term_name,
+        entered_list[:3] if len(entered_list) > 3 else entered_list,
+        search_string,
     )
 
     fields_to_use = ASCRIBE_TRANSGLOG_FIELDS
@@ -228,27 +232,39 @@ def get_ascribe_translog(
         msg = "config_obj cannot be None."
         raise ValueError(msg)
 
-    batch_mode = config_obj.batch_mode
+    batch_mode = bool(getattr(config_obj, "batch_mode", False))
+    verbosity = getattr(config_obj, "verbosity", 0)
+    start_time = getattr(config_obj, "start_time", None)
+    time_field_es = "logdatetime"
+
+    update_pbar(
+        current_pat_client_id_code=current_pat_client_id_code,
+        start_time=start_time,
+        phase=ProgressBarPhase.BATCH_FETCH,
+        description="Fetching Ascribe translog data",
+        t=t,
+        config_obj=config_obj,
+        skip_if_disabled=["ascribe_translog"],
+    )
+
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)
     )
 
-    time_field_es = "logdatetime"
-
-    if pat_batch.empty and batch_mode:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-
     if batch_mode:
-        current_pat_raw = filter_dataframe_by_timestamp(
-            pat_batch,
-            start_year,
-            start_month,
-            end_year,
-            end_month,
-            start_day,
-            end_day,
-            time_field_es,
-        )
+        if pat_batch.empty and len(pat_batch.columns) == 0:
+            current_pat_raw = pd.DataFrame()
+        else:
+            current_pat_raw = filter_dataframe_by_timestamp(
+                pat_batch,
+                start_year,
+                start_month,
+                end_year,
+                end_month,
+                start_day,
+                end_day,
+                time_field_es,
+            ).copy()
     else:
         current_pat_raw = search_ascribe_translog(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
@@ -258,6 +274,80 @@ def get_ascribe_translog(
             config_obj=config_obj,
             t=t,
         )
+
+    if verbosity >= 1:
+        logger.info(
+            "After ascribe translog load: %d rows for %s",
+            len(current_pat_raw),
+            current_pat_client_id_code,
+        )
+
+    required_columns = {
+        "nhsnumber": np.nan,
+        "casenumber": np.nan,
+        time_field_es: pd.NaT,
+    }
+    for col, fill in required_columns.items():
+        if col not in current_pat_raw.columns:
+            current_pat_raw[col] = fill
+
+    main_options = getattr(config_obj, "main_options", None) or {}
+    if main_options.get("epic_lab_results", False):
+        if verbosity >= 1:
+            logger.info("Fetching Epic Lab Results for ascribe translog.")
+
+        epic_lab_data = search_epic_lab_results(
+            cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+            patient_durable_keys=current_pat_client_id_code,
+            id_field_name="document_PatientDurableKey",
+            time_field="document_CollectedDate",
+            fields_override=[
+                "document_PatientDurableKey",
+                "document_CollectedDate",
+                "document_Name",
+                "document_Fields.valueText",
+                "id",
+            ],
+            start_year=start_year,
+            start_month=start_month,
+            start_day=start_day,
+            end_year=end_year,
+            end_month=end_month,
+            end_day=end_day,
+            output_filename=None,
+            config_obj=config_obj,
+        )
+
+        if not epic_lab_data.empty:
+            epic_lab_data = epic_lab_data.rename(
+                columns={
+                    "document_PatientDurableKey": "client_idcode",
+                    "document_CollectedDate": time_field_es,
+                    "id": "translog_guid",
+                },
+            )
+
+            for col in [
+                "description",
+                "kind",
+                "ward",
+                "consultant",
+                "specialty",
+                "transtype",
+                "storesdescription",
+                "directioncode",
+                "pack_quantity",
+            ]:
+                if col not in epic_lab_data.columns:
+                    epic_lab_data[col] = np.nan
+
+            if current_pat_raw.empty:
+                current_pat_raw = epic_lab_data.copy()
+            else:
+                current_pat_raw = pd.concat(
+                    [current_pat_raw, epic_lab_data],
+                    ignore_index=True,
+                )
 
     for old_col, new_col in [
         ("nhsnumber", "client_idcode"),
@@ -269,8 +359,13 @@ def get_ascribe_translog(
             )
             break
 
-    if len(current_pat_raw) == 0:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+    if not current_pat_raw.empty and time_field_es in current_pat_raw.columns:
+        current_pat_raw["datetime"] = pd.to_datetime(
+            current_pat_raw[time_field_es],
+            errors="coerce",
+            utc=True,
+            format="mixed",
+        )
 
     feature_columns = [
         "description",
@@ -284,19 +379,44 @@ def get_ascribe_translog(
         "pack_quantity",
     ]
 
-    features = pd.DataFrame(
-        data=[current_pat_client_id_code],
-        columns=["client_idcode"],
-    )
+    has_any_data = False
+    for col in feature_columns:
+        if col in current_pat_raw.columns and not current_pat_raw[col].dropna().empty:
+            has_any_data = True
+            break
+
+    if not has_any_data:
+        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+
+    feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
 
     for col in feature_columns:
-        if col in current_pat_raw.columns:
-            unique_values = current_pat_raw[col].dropna().unique()
-            for val in unique_values:
-                sanitized_val = "".join(c if c.isalnum() else "_" for c in str(val))
-                features[f"ascribe_translog_{col}_{sanitized_val}"] = 1
+        if col not in current_pat_raw.columns:
+            continue
 
-    if config_obj.verbosity >= 6:
-        display(features)
+        unique_values = current_pat_raw[col].dropna().unique()
+        for val in unique_values:
+            sanitized_val = "".join(c if c.isalnum() else "_" for c in str(val))
+            feature_dict[f"ascribe_translog_{col}_{sanitized_val}"] = 1
 
-    return features
+    for col in feature_columns:
+        if col not in current_pat_raw.columns:
+            continue
+
+        grouped = current_pat_raw.groupby(col)
+        for group_name, group_df in grouped:
+            sanitized_val = "".join(c if c.isalnum() else "_" for c in str(group_name))
+            count_key = f"ascribe_translog_{col}_{sanitized_val}_count"
+            feature_dict[count_key] = [len(group_df)]
+
+    df_features = pd.DataFrame(feature_dict)
+
+    if verbosity >= 6:
+        try:
+            from IPython.display import display
+
+            display(df_features)
+        except ImportError:
+            pass
+
+    return df_features

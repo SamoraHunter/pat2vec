@@ -1,456 +1,369 @@
 import logging
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pandas as pd
-from IPython.display import display
 
 from pat2vec.pat2vec_get_methods.get_method_demo import search_demographics
 from pat2vec.pat2vec_search.data_helper_functions import append_age_at_record_series
-
-# from COGStats import EthnicityAbstractor
-# from COGStats import *
 from pat2vec.util.ethnicity_abstractor import EthnicityAbstractor
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 
 logger = logging.getLogger(__name__)
 
+# Fields carried forward from a patient's earlier records when missing.
+_FILL_COLUMNS = [
+    "client_firstname",
+    "client_lastname",
+    "client_dob",
+    "client_gendercode",
+    "client_racecode",
+    "client_deceaseddtm",
+]
+_TIME_COLUMN = "updatetime"
+_SORT_COLUMN = "_updatetime_dt"
+_DEMO_COLUMNS = [*_FILL_COLUMNS, _TIME_COLUMN]
+
+_CENSUS_COLUMNS = [
+    "census_white",
+    "census_asian_or_asian_british",
+    "census_black_african_caribbean_or_black_british",
+    "census_mixed_or_multiple_ethnic_groups",
+    "census_other_ethnic_group",
+]
+_FEATURE_COLUMNS = ["client_idcode", "male", "age", "dead", *_CENSUS_COLUMNS]
+
+
+def _maybe_display(df: pd.DataFrame) -> None:
+    """Display a frame if IPython is available; otherwise do nothing."""
+    try:
+        from IPython.display import display
+    except ImportError:
+        return
+    display(df)
+
+
+def _empty_demo(patlist: list[str]) -> pd.DataFrame:
+    """One all-NaN demographics row per patient."""
+    return pd.DataFrame({"client_idcode": list(patlist)}).assign(
+        **dict.fromkeys(_DEMO_COLUMNS, np.nan),
+    )
+
+
+def _prepare_demo_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """Sort a patient's records by time and forward-fill the critical fields.
+
+    Adds a parsed UTC timestamp column (`_updatetime_dt`). Records with an
+    unparseable time sort first, so they are never picked as the latest.
+    """
+    df = df.copy()
+    for col in _DEMO_COLUMNS:
+        if col not in df.columns:
+            df[col] = np.nan
+
+    df[_SORT_COLUMN] = pd.to_datetime(
+        df[_TIME_COLUMN],
+        errors="coerce",
+        utc=True,
+        format="mixed",
+    )
+    df = df.sort_values(["client_idcode", _SORT_COLUMN], na_position="first")
+    df = df.reset_index(drop=True)
+
+    # If a critical field is missing, impute it from the most recent non-null
+    # value in the same patient's earlier records.
+    df[_FILL_COLUMNS] = df.groupby("client_idcode", dropna=False)[_FILL_COLUMNS].ffill()
+    return df
+
+
+def _latest_per_patient(df: pd.DataFrame, patlist: list[str]) -> pd.DataFrame:
+    """Keep each patient's latest record, with a NaN row for patients with none."""
+    if df.empty:
+        return _empty_demo(patlist)
+
+    df = df.sort_values(["client_idcode", _SORT_COLUMN], na_position="first").copy()
+    df[_TIME_COLUMN] = df.pop(_SORT_COLUMN)
+
+    latest = df.drop_duplicates(subset="client_idcode", keep="last")
+    latest.index = latest["client_idcode"].astype(str)
+
+    result = latest.reindex([str(p) for p in patlist])
+    result["client_idcode"] = list(patlist)
+    return result.reset_index(drop=True)
+
 
 def get_demo(
     current_pat_client_id_code: str,
     target_date_range: tuple,
     pat_batch: pd.DataFrame,
-    config_obj: object | None = None,
+    config_obj: Any = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
 ) -> pd.DataFrame:
-    """Retrieves and processes demographic features for a patient.
+    """Retrieves demographic features for a patient.
 
-    This function orchestrates the retrieval of the latest demographic record
-    for a patient within a target date range and then processes it to extract
-    features for age, sex, deceased status, and ethnicity.
+    Takes the patient's latest demographic record in the target window (see
+    `get_demographics3_batch`) and derives age, sex, deceased status and
+    one-hot census ethnicity from it.
 
     Args:
-    ----
-        current_pat_client_id_code (str): The client ID code for the patient.
-        target_date_range (Tuple): The date range for which to get data. Tuple format:
-            (start_year, start_month, end_year, end_month, start_day, end_day).
-        pat_batch (pd.DataFrame): The batch DataFrame containing demographic data.
-        config_obj (Optional[object]): Configuration object with verbosity settings.
-            Defaults to None.
+        current_pat_client_id_code: The client ID code for the patient.
+        target_date_range: The date range, in whatever form
+            `get_start_end_year_month` accepts.
+        pat_batch: The batch DataFrame containing demographic data.
+        config_obj: Configuration object (`batch_mode`, `verbosity`, ...).
+        cohort_searcher_with_terms_and_search: The function for cohort searching,
+            used when `batch_mode` is off.
 
     Returns:
-    -------
-        pd.DataFrame: A single-row DataFrame with demographic features including age,
-            male (binary), dead (binary), and one-hot encoded ethnicity columns.
+        A single-row DataFrame with `client_idcode` and the float columns `male`,
+        `age`, `dead` and the five `census_*` columns, always in that order. If
+        the patient has no demographic data, every feature is NaN.
 
     Raises:
-    ------
-        Exception: If multiple rows are processed when only one is expected.
+        ValueError: If `config_obj` is None, or if more than one row results.
 
     """
-    # Filters the raw pat batch of data to return the latest row of raw data within the target date range
-    current_pat_demo = get_demographics3_batch(
+    if config_obj is None:
+        msg = "config_obj cannot be None."
+        raise ValueError(msg)
+
+    verbosity = getattr(config_obj, "verbosity", 0)
+
+    demo = get_demographics3_batch(
         [current_pat_client_id_code],
         target_date_range,
         pat_batch,
         config_obj=config_obj,
-    )
-    current_pat_demo = current_pat_demo.reset_index()
-    if config_obj.verbosity >= 1:
-        logger.debug("Get demo: get_demographics3_batch:")
+        cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+    ).reset_index(drop=True)
 
-    # If the demo data is not empty
-    if not current_pat_demo.drop(columns="client_idcode").isna().all().all():
-        if not current_pat_demo["client_dob"].isna().any():
-            current_pat_demo = _process_age(current_pat_demo)
+    if verbosity >= 1:
+        logger.debug(
+            "get_demo: %d demographic row(s) for %s",
+            len(demo),
+            current_pat_client_id_code,
+        )
 
+    data_columns = [col for col in demo.columns if col != "client_idcode"]
+    if demo[data_columns].isna().all().all():
+        features = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+        features = features.assign(
+            **{col: np.nan for col in _FEATURE_COLUMNS if col != "client_idcode"},
+        )
+    else:
+        if demo["client_dob"].notna().all():
+            demo = _process_age(demo)
         else:
-            current_pat_demo["age"] = np.nan
+            demo["age"] = np.nan
 
-        if not current_pat_demo["client_gendercode"].isna().any():
-            current_pat_demo = _process_sex(current_pat_demo)
-
+        if demo["client_gendercode"].notna().all():
+            demo = _process_sex(demo)
         else:
-            current_pat_demo["male"] = np.nan
+            demo["male"] = np.nan
 
-        if not current_pat_demo["client_deceaseddtm"].isna().any():
-            current_pat_demo = _process_dead(current_pat_demo)
-
+        if demo["client_deceaseddtm"].notna().all():
+            demo = _process_dead(demo)
         else:
-            current_pat_demo["dead"] = 0
+            demo["dead"] = 0
 
-        if not current_pat_demo["client_racecode"].isna().any():
-            current_pat_demo = _process_ethnicity(current_pat_demo)
-
+        if demo["client_racecode"].notna().all():
+            demo = _process_ethnicity(demo)
         else:
-            current_pat_demo["census_white"] = np.nan
-            current_pat_demo["census_asian_or_asian_british"] = np.nan
-            current_pat_demo["census_black_african_caribbean_or_black_british"] = np.nan
-            current_pat_demo["census_mixed_or_multiple_ethnic_groups"] = np.nan
-            current_pat_demo["census_other_ethnic_group"] = np.nan
+            for col in _CENSUS_COLUMNS:
+                demo[col] = np.nan
 
-        current_pat_demo = current_pat_demo.reset_index()
+        features = demo[_FEATURE_COLUMNS].copy()
 
-        # Select necessary columns
-        current_pat_demo = current_pat_demo[
-            [
-                "client_idcode",
-                "male",
-                "age",
-                "dead",
-                "census_white",
-                "census_asian_or_asian_british",
-                "census_black_african_caribbean_or_black_british",
-                "census_mixed_or_multiple_ethnic_groups",
-                "census_other_ethnic_group",
-            ]
-        ].copy()
+    features = features.astype(
+        {col: "float" for col in _FEATURE_COLUMNS if col != "client_idcode"},
+    ).reset_index(drop=True)
 
-        if config_obj and config_obj.verbosity >= 6:
-            display(current_pat_demo)
-    if config_obj.verbosity >= 1:
-        logger.debug("Get demo: get_demographics3_batch: Done.")
-        logger.debug(current_pat_demo)
+    if len(features) != 1:
+        msg = f"Expected one demographics row for {current_pat_client_id_code}, got {len(features)}."
+        raise ValueError(msg)
 
-    if len(current_pat_demo) > 1:
-        display("error")
-        display(current_pat_demo)
-        msg = "more than one row process ethnicity"
-        raise Exception(msg)
+    if verbosity >= 6:
+        _maybe_display(features)
 
-    exclude_column = "client_idcode"
-    current_pat_demo = current_pat_demo.astype(
-        {col: "float" for col in current_pat_demo.columns if col != exclude_column},
-    )
-
-    return current_pat_demo.head(1)
+    return features
 
 
 def _process_age(demo_dataframe: pd.DataFrame) -> pd.DataFrame:
-    """Calculates and appends the patient's age to the DataFrame.
+    """Append the patient's age at the time of the record.
 
     Args:
-    ----
-        demo_dataframe (pd.DataFrame): DataFrame containing demographic information,
-            including a 'client_dob' column.
+        demo_dataframe: Demographics with `client_dob` and `updatetime` columns.
 
     Returns:
-    -------
-        pd.DataFrame: The DataFrame with an added 'age' column calculated from
-            date of birth to record datetime.
-
-    Raises:
-    ------
-        Exception: If the input DataFrame contains more than one row.
+        The DataFrame with an added `age` column.
 
     """
-    demo_dataframe = append_age_at_record_series(demo_dataframe)
-
-    if len(demo_dataframe) > 1:
-        display("error")
-        display(demo_dataframe)
-        msg = "more than one row process _process_age"
-        raise Exception(msg)
-
-    return demo_dataframe
+    return append_age_at_record_series(demo_dataframe)
 
 
 def _process_ethnicity(demo_dataframe: pd.DataFrame) -> pd.DataFrame:
-    """Abstracts and one-hot encodes ethnicity information.
+    """Abstract and one-hot encode ethnicity into the census columns.
 
     Args:
-    ----
-        demo_dataframe (pd.DataFrame): DataFrame containing demographic information,
-            including a 'client_racecode' column.
+        demo_dataframe: Demographics with a `client_racecode` column.
 
     Returns:
-    -------
-        pd.DataFrame: The DataFrame with added one-hot encoded census ethnicity columns
-            including 'census_white', 'census_asian_or_asian_british',
-            'census_black_african_caribbean_or_black_british',
-            'census_mixed_or_multiple_ethnic_groups', and 'census_other_ethnic_group'.
-
-    Raises:
-    ------
-        Exception: If the input DataFrame contains more than one row.
+        A copy of the DataFrame with the five `census_*` columns added. Census
+        groups that are not present are filled with 0.
 
     """
-    if len(demo_dataframe) > 1:
-        msg = "more than one row process ethnicity"
-        raise Exception(msg)
-
-    # Define the columns to ensure
-    target_columns = [
-        "census_white",
-        "census_asian_or_asian_british",
-        "census_black_african_caribbean_or_black_british",
-        "census_mixed_or_multiple_ethnic_groups",
-        "census_other_ethnic_group",
-    ]
-
-    # if latest:
-    #     demo_dataframe.dropna(subset="client_racecode", inplace=True)
-    #     # Select the latest row based on 'datetime_column'
-    #     latest_row_index = demo_dataframe[datetime_column].idxmax()
-    #     demo_dataframe = demo_dataframe.loc[[latest_row_index]]
-    #     display(type(demo_dataframe))
-    #     display(demo_dataframe)
-
     ethnicity_df = EthnicityAbstractor.abstractEthnicity(
-        demo_dataframe,
+        demo_dataframe.copy(),
         outputNameString="_census",
         ethnicityColumnString="client_racecode",
     )
 
-    # One-hot encode the extracted ethnicity
-    encoded_ethnicity = pd.get_dummies(ethnicity_df["census"], prefix="census")
+    encoded = pd.get_dummies(ethnicity_df["census"], prefix="census", dtype=int)
+    encoded = encoded.reindex(columns=_CENSUS_COLUMNS, fill_value=0)
 
-    # Impute missing columns with zeros
-    for col in target_columns:
-        if col not in encoded_ethnicity.columns:
-            encoded_ethnicity[col] = 0
-
-    # Reorder columns to match the target order
-    encoded_ethnicity = encoded_ethnicity[target_columns]
-
-    processed_df = pd.DataFrame()
-
-    processed_df["client_idcode"] = demo_dataframe["client_idcode"]
-    processed_df["updatetime"] = demo_dataframe["updatetime"]
-    processed_df["census_white"] = encoded_ethnicity["census_white"]
-    processed_df["census_asian_or_asian_british"] = encoded_ethnicity[
-        "census_asian_or_asian_british"
-    ]
-    processed_df["census_black_african_caribbean_or_black_british"] = encoded_ethnicity[
-        "census_black_african_caribbean_or_black_british"
-    ]
-    processed_df["census_mixed_or_multiple_ethnic_groups"] = encoded_ethnicity[
-        "census_mixed_or_multiple_ethnic_groups"
-    ]
-    processed_df["census_other_ethnic_group"] = encoded_ethnicity[
-        "census_other_ethnic_group"
-    ]
-    for col in demo_dataframe.columns:
-        if col not in processed_df.columns:
-            processed_df[col] = demo_dataframe[col]
-
-    if len(processed_df) > 1:
-        logger.debug("error")
-        msg = "more than one row process ethnicity"
-        raise Exception(msg)
-
-    return processed_df
+    out = demo_dataframe.copy()
+    for col in _CENSUS_COLUMNS:
+        out[col] = encoded[col]
+    return out
 
 
 def _process_sex(demo_dataframe: pd.DataFrame) -> pd.DataFrame:
-    """Maps gender information to a binary 'male' column.
+    """Map `client_gendercode` to a binary `male` column.
+
+    Matching is case-insensitive. Anything other than male or female becomes NaN.
 
     Args:
-    ----
-        demo_dataframe (pd.DataFrame): DataFrame containing demographic information,
-            including a 'client_gendercode' column with values like 'Male', 'Female'.
+        demo_dataframe: Demographics with a `client_gendercode` column.
 
     Returns:
-    -------
-        pd.DataFrame: The DataFrame with an added 'male' column (1 for Male, 0 for Female).
-
-    Raises:
-    ------
-        Exception: If the input DataFrame contains more than one row.
+        A copy of the DataFrame with a `male` column (1 male, 0 female).
 
     """
-    sex_map = {"Male": 1, "Female": 0, "male": 1, "female": 0}
-    demo_dataframe["male"] = demo_dataframe["client_gendercode"].map(sex_map)
+    out = demo_dataframe.copy()
+    normalised = out["client_gendercode"].astype(str).str.strip().str.lower()
+    out["male"] = normalised.map({"male": 1, "female": 0})
 
-    if len(demo_dataframe) > 1:
-        display("error")
-        display(demo_dataframe)
-        msg = "more than one row process _process_sex"
-        raise Exception(msg)
-    return demo_dataframe
+    n_unmapped = int(out["male"].isna().sum())
+    if n_unmapped:
+        logger.warning(
+            "%d record(s) with an unrecognised client_gendercode",
+            n_unmapped,
+        )
+    return out
+
+
+def _is_deceased(value: Any) -> int:
+    """1 if a deceased date or flag is present, else 0."""
+    return int(pd.notna(value) and str(value).strip() != "")
 
 
 def _process_dead(demo_dataframe: pd.DataFrame) -> pd.DataFrame:
-    """Maps deceased status to a binary 'dead' column.
+    """Map `client_deceaseddtm` to a binary `dead` column.
+
+    Any non-empty value counts as deceased, whether it is a string or a
+    datetime.
 
     Args:
-    ----
-        demo_dataframe (pd.DataFrame): DataFrame containing demographic information,
-            including a 'client_deceaseddtm' column with datetime values or strings.
+        demo_dataframe: Demographics with a `client_deceaseddtm` column.
 
     Returns:
-    -------
-        pd.DataFrame: The DataFrame with an added 'dead' column (1 if deceased, 0 otherwise).
-
-    Raises:
-    ------
-        Exception: If the input DataFrame contains more than one row.
+        A copy of the DataFrame with a `dead` column (1 deceased, 0 otherwise).
 
     """
-    demo_dataframe["dead"] = demo_dataframe["client_deceaseddtm"].apply(
-        lambda x: int(isinstance(x, str)),
-    )
-    if len(demo_dataframe) > 1:
-        display("error")
-        display(demo_dataframe)
-        msg = "more than one row process _process_dead"
-        raise Exception(msg)
-    return demo_dataframe
+    out = demo_dataframe.copy()
+    out["dead"] = out["client_deceaseddtm"].map(_is_deceased)
+    return out
 
 
 def get_demographics3_batch(
     patlist: list[str],
     target_date_range: tuple,
     pat_batch: pd.DataFrame,
-    config_obj: object | None = None,
-    cohort_searcher_with_terms_and_search: Callable | None = None,
+    config_obj: Any = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
 ) -> pd.DataFrame:
-    """Retrieves the latest demographic record for patients within a date range.
+    """Retrieves the latest demographic record for each patient in a window.
 
-    This function either filters a pre-loaded batch DataFrame or searches for
-    demographic data. It forward-fills missing critical information and returns
-    the single most recent record for each patient within the specified time window.
+    In batch mode the records come from `pat_batch`; otherwise they are searched
+    for. Missing critical fields are forward-filled from the patient's earlier
+    records. In batch mode that uses the patient's full history before the date
+    window is applied; in search mode only records inside the window exist.
 
     Args:
-    ----
-        patlist (List[str]): A list of patient client ID codes.
-        target_date_range (Tuple): The date range for which to retrieve data. Tuple format:
-            (start_year, start_month, end_year, end_month, start_day, end_day).
-        pat_batch (pd.DataFrame): The DataFrame containing patient data for batch mode.
-        config_obj (Optional[object]): Configuration object with settings like `batch_mode`.
-            Defaults to None.
-        cohort_searcher_with_terms_and_search (Optional[Callable]): The function for
-            cohort searching. Defaults to None.
+        patlist: Patient client ID codes.
+        target_date_range: The date range, in whatever form
+            `get_start_end_year_month` accepts.
+        pat_batch: The DataFrame containing patient data for batch mode. Ignored
+            when `batch_mode` is off.
+        config_obj: Configuration object (`batch_mode`, `verbosity`, ...).
+        cohort_searcher_with_terms_and_search: The function for cohort searching,
+            used when `batch_mode` is off.
 
     Returns:
-    -------
-        pd.DataFrame: A DataFrame containing the most recent demographic record
-            for the patient(s) in the date range. Includes all demographic fields.
+        One row per patient in `patlist`, in `patlist` order: the patient's
+        latest record in the window, or an all-NaN row (apart from
+        `client_idcode`) if they have none.
 
     Raises:
-    ------
-        Exception: If batch processing returns multiple rows unexpectedly.
+        ValueError: If `config_obj` is None.
 
     """
-    batch_mode = config_obj.batch_mode
+    if config_obj is None:
+        msg = "config_obj cannot be None."
+        raise ValueError(msg)
 
-    if pat_batch.empty:
-        demo = pd.DataFrame(data=None, columns=None)
-        demo["client_idcode"] = patlist
-        # Define the columns to be set to NaN
-        columns_to_set_nan = [
-            "client_firstname",
-            "client_lastname",
-            "client_dob",
-            "client_gendercode",
-            "client_racecode",
-            "client_deceaseddtm",
-            "updatetime",
-        ]
-        for column in columns_to_set_nan:
-            demo[column] = np.nan
-        return demo.head(1)
+    patlist = list(patlist)
+    batch_mode = bool(getattr(config_obj, "batch_mode", False))
+    verbosity = getattr(config_obj, "verbosity", 0)
 
-    # patlist = config_obj.patlist #is present?
-
-    start_year, start_month, end_year, end_month, start_day, end_day = (
-        get_start_end_year_month(target_date_range, config_obj=config_obj)
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
     )
-    pat_batch = pat_batch.sort_values(["client_idcode", "updatetime"])
-
-    # if critical field is nan, lets impute from its most recent non nan
-    pat_batch[
-        [
-            "client_firstname",
-            "client_lastname",
-            "client_dob",
-            "client_gendercode",
-            "client_racecode",
-            "client_deceaseddtm",
-        ]
-    ] = (
-        pat_batch.groupby("client_idcode")[
-            [
-                "client_firstname",
-                "client_lastname",
-                "client_dob",
-                "client_gendercode",
-                "client_racecode",
-                "client_deceaseddtm",
-            ]
-        ]
-        .ffill()
-        .copy()
-    )
-
-    pat_batch = pat_batch.reset_index(drop=True)
 
     if batch_mode:
+        if pat_batch.empty or "client_idcode" not in pat_batch.columns:
+            return _empty_demo(patlist)
+
+        wanted = {str(p) for p in patlist}
+        pat_rows = pat_batch[pat_batch["client_idcode"].astype(str).isin(wanted)]
+        if pat_rows.empty:
+            return _empty_demo(patlist)
+
+        # Forward-fill over each patient's full history, then apply the window.
+        prepared = _prepare_demo_frame(pat_rows)
         demo = filter_dataframe_by_timestamp(
-            pat_batch,
+            prepared,
             start_year,
             start_month,
             end_year,
             end_month,
             start_day,
             end_day,
-            "updatetime",
-        )
-
+            _TIME_COLUMN,
+        ).copy()
     else:
-        demo = search_demographics(
+        found = search_demographics(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
             client_id_codes=patlist,
-            demographics_time_field="updatetime",
+            demographics_time_field=_TIME_COLUMN,
             start_year=start_year,
             start_month=start_month,
             start_day=start_day,
             end_year=end_year,
             end_month=end_month,
             end_day=end_day,
+            output_filename=None,
+            config_obj=config_obj,
         )
+        if found.empty or "client_idcode" not in found.columns:
+            demo = pd.DataFrame()
+        else:
+            demo = _prepare_demo_frame(found)
 
-    demo["updatetime"] = pd.to_datetime(demo["updatetime"], errors="coerce", utc=True)
-    # .drop_duplicates(subset = ["client_idcode"], keep = "last", inplace = True)
-    demo = demo.sort_values(["client_idcode", "updatetime"])
+    if demo.empty and verbosity >= 1:
+        logger.info("No demographics data found for %s", patlist)
 
-    # Reset index if necessary
-    demo = demo.reset_index(drop=True)
-
-    # if more than one in the range return the nearest the end of the period
-    if len(demo) > 1:
-        try:
-            # print("case1")
-            return demo.tail(1)
-            # return demo.iloc[-1].to_frame()
-        except Exception as e:
-            logger.debug(e)
-
-    # if only one return it
-    elif len(demo) == 1:
-        return demo
-
-    # otherwise return only the client id
-    else:
-        if config_obj.verbosity >= 1:
-            display(f"no demo data found for {patlist}")
-            display(pat_batch)
-
-        demo = pd.DataFrame(data=None, columns=None)
-        demo["client_idcode"] = patlist
-        # Define the columns to be set to NaN
-        columns_to_set_nan = [
-            "client_firstname",
-            "client_lastname",
-            "client_dob",
-            "client_gendercode",
-            "client_racecode",
-            "client_deceaseddtm",
-            "updatetime",
-        ]
-
-        # Add these columns to the DataFrame and set their values to NaN
-        for column in columns_to_set_nan:
-            demo[column] = np.nan
-
-        return demo.head(1)
+    return _latest_per_patient(demo, patlist)

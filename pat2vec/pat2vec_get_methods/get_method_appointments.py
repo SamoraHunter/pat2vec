@@ -1,11 +1,9 @@
 import logging
-
-_logger = logging.getLogger(__name__)
-
 import os
+from typing import Any
 
+import numpy as np
 import pandas as pd
-from IPython.display import display
 
 from pat2vec.util.elasticsearch_index_config import APPOINTMENT_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
@@ -13,22 +11,23 @@ from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.parse_date import validate_input_dates
 from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
+logger = logging.getLogger(__name__)
+
 
 def search_appointments(
     cohort_searcher_with_terms_and_search=None,
     client_id_codes=None,
     appointments_time_field="AppointmentDateTime",
     fields_override: list[str] | None = None,
-    start_year="1995",
-    start_month="01",
-    start_day="01",
-    end_year="2025",
-    end_month="12",
-    end_day="12",
+    start_year: int | str = 1995,
+    start_month: int | str = 1,
+    start_day: int | str = 1,
+    end_year: int | str | None = None,
+    end_month: int | str | None = None,
+    end_day: int | str | None = None,
     additional_custom_search_string=None,
     index_name: str = "pims_apps*",
-    term_name: str = "HospitalID",
-    output_filename: str | None = "appointments_search_results.csv",
+    output_filename: str | None = None,
     overwrite: bool = False,
     config_obj: object | None = None,
 ):
@@ -49,19 +48,17 @@ def search_appointments(
         fields_override (Optional[List[str]]): A list of fields to override the
             default `APPOINTMENT_FIELDS`. Defaults to None.
         start_year (str): Start year for the search. Defaults to '1995'.
-        start_month (str): Start month for the search. Defaults to '01'.
-        start_day (str): Start day for the search. Defaults to '01'.
-        end_year (str): End year for the search. Defaults to '2025'.
-        end_month (str): End month for the search. Defaults to '12'.
-        end_day (str): End day for the search. Defaults to '12'.
-        additional_custom_search_string (Optional[str]): An additional string to
+        start_month (int | str): Start month for the search. Defaults to '01'.
+        start_day (str): Start day for the search. Defaults to 1.
+        end_year (Optional[str]): End year for the search. Defaults to None (today).
+        end_month (Optional[int | str]): End month for the search. Defaults to None (today).
+        end_day (Optional[int | str]): End day for the search. Defaults to None (today).
+        additional_custom_search_string (Optional[int | str]): An additional string to
             append to the search query. Defaults to None.
         index_name (str): The name of the Elasticsearch index to search.
             Defaults to "pims_apps*".
-        term_name (str): The field to filter on for the `client_id_codes`.
-            Defaults to "HospitalID.keyword".
         output_filename (Optional[str]): The filename or path to a CSV file to
-            load from or save to. Defaults to "appointments_search_results.csv".
+            load from or save to. Defaults to None.
         overwrite (bool): If True, perform the search even if `output_filename`
             exists. Defaults to False.
         config_obj (Optional[object]): Configuration object containing root_path.
@@ -77,6 +74,17 @@ def search_appointments(
             `appointments_time_field`, or date components are None.
 
     """
+    now = pd.Timestamp.now(tz="UTC").normalize()
+
+    if end_year is None and end_month is None and end_day is None:
+        end_year, end_month, end_day = now.year, now.month, now.day
+    else:
+        if end_year is None or end_month is None or end_day is None:
+            msg = (
+                "end_year, end_month, and end_day must all be None or all be provided."
+            )
+            raise ValueError(msg)
+
     if output_filename and config_obj:
         if hasattr(config_obj, "root_path") and hasattr(
             config_obj,
@@ -89,7 +97,7 @@ def search_appointments(
             )
 
     if output_filename and os.path.exists(output_filename) and not overwrite:
-        _logger.debug(f"Loading existing appointment data from {output_filename}")
+        logger.debug("Loading existing appointment data from %s", output_filename)
         return pd.read_csv(output_filename)
 
     if cohort_searcher_with_terms_and_search is None:
@@ -101,25 +109,17 @@ def search_appointments(
     if appointments_time_field is None:
         msg = "appointments_time_field cannot be None."
         raise ValueError(msg)
-    if any(
-        x is None
-        for x in [start_year, start_month, start_day, end_year, end_month, end_day]
-    ):
-        msg = "Date components cannot be None."
-        raise ValueError(msg)
-    # Ensure client_id_codes is a list for the search function
+
     if isinstance(client_id_codes, str):
         client_id_codes = [client_id_codes]
 
-    start_year, start_month, start_day, end_year, end_month, end_day = (
-        validate_input_dates(
-            start_year,
-            start_month,
-            start_day,
-            end_year,
-            end_month,
-            end_day,
-        )
+    start_year, start_month, start_day, end_yr, end_mon, end_dy = validate_input_dates(
+        int(start_year),
+        int(start_month),
+        int(start_day),
+        int(end_year),
+        int(end_month),
+        int(end_day),
     )
 
     search_string = build_search_string(
@@ -127,9 +127,9 @@ def search_appointments(
         start_year=start_year,
         start_month=start_month,
         start_day=start_day,
-        end_year=end_year,
-        end_month=end_month,
-        end_day=end_day,
+        end_year=end_yr,
+        end_month=end_mon,
+        end_day=end_dy,
         additional_custom_search_string=additional_custom_search_string,
     )
 
@@ -151,12 +151,12 @@ def search_appointments(
 
 
 def get_appointments(
-    current_pat_client_id_code,
-    target_date_range,
-    pat_batch,
+    current_pat_client_id_code: str,
+    target_date_range: tuple,
+    pat_batch: pd.DataFrame,
     config_obj=None,
     cohort_searcher_with_terms_and_search=None,
-):
+) -> pd.DataFrame:
     """Retrieves pims_apps features for a given patient within a date range.
 
     This function retrieves appointment data, either from a pre-loaded batch
@@ -176,203 +176,142 @@ def get_appointments(
     -------
         pd.DataFrame: A DataFrame containing pims_apps features for the
             specified patient. If no data is found, a DataFrame with only the
+            client_idcode column.
+
+    Raises:
+    ------
+        ValueError: If config_obj is None.
 
     """
-    _logger.debug(
-        f"get_appointments CALLED: client={current_pat_client_id_code}, date_range={target_date_range}",
+    if config_obj is None:
+        msg = "config_obj cannot be None."
+        raise ValueError(msg)
+
+    batch_mode = bool(getattr(config_obj, "batch_mode", False))
+    verbosity = getattr(config_obj, "verbosity", 0)
+    appointments_time_field = getattr(
+        config_obj,
+        "appointments_time_field",
+        "AppointmentDateTime",
     )
 
-    if config_obj is None:
-        msg = "config_obj cannot be None. Please provide a valid configuration."
-        raise ValueError(
-            msg,
-            get_appointments,
+    if verbosity >= 1:
+        logger.info(
+            "get_appointments CALLED: client=%s, date_range=%s",
+            current_pat_client_id_code,
+            target_date_range,
         )
-
-    batch_mode = config_obj.batch_mode
 
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)
     )
-
-    appointments_time_field = config_obj.appointments_time_field
-
-    _logger.debug(
-        f"get_appointments: batch_mode={batch_mode}, pat_batch.empty={pat_batch.empty}",
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        (start_year, start_month, end_year, end_month, start_day, end_day),
     )
-    if not pat_batch.empty:
-        _logger.debug(
-            f"get_appointments: pat_batch.shape={pat_batch.shape}, columns={list(pat_batch.columns)}",
+
+    if verbosity >= 2:
+        logger.info(
+            "get_appointments: batch_mode=%s, pat_batch.empty=%s",
+            batch_mode,
+            getattr(pat_batch, "empty", False),
         )
 
-        _logger.debug(
-            f"appointments search: {start_year}-{start_month}-{start_day} to {end_year}-{end_month}-{end_day}, time_field={appointments_time_field}",
-        )
-
-    if pat_batch.empty:
-        if batch_mode and cohort_searcher_with_terms_and_search is not None:
-            current_pat_raw = search_appointments(
-                cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
-                client_id_codes=current_pat_client_id_code,
-                appointments_time_field=appointments_time_field,
-                start_year=start_year,
-                start_month=start_month,
-                start_day=start_day,
-                end_year=end_year,
-                end_month=end_month,
-                end_day=end_day,
-                output_filename=None,
-                config_obj=config_obj,
-            )
+    if batch_mode:
+        if pat_batch.empty and len(pat_batch.columns) == 0:
+            current_pat_raw = pd.DataFrame()
         else:
-            return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-    elif batch_mode:
-        current_pat_raw = filter_dataframe_by_timestamp(
-            pat_batch,
-            start_year,
-            start_month,
-            end_year,
-            end_month,
-            start_day,
-            end_day,
-            timestamp_string=appointments_time_field,
-        )
+            current_pat_raw = filter_dataframe_by_timestamp(
+                pat_batch,
+                start_year,
+                start_month,
+                end_year,
+                end_month,
+                start_day,
+                end_day,
+                timestamp_string=appointments_time_field,
+            ).copy()
+            if "client_idcode" in current_pat_raw.columns:
+                current_pat_raw = current_pat_raw[
+                    current_pat_raw["client_idcode"] == current_pat_client_id_code
+                ]
     else:
         current_pat_raw = search_appointments(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
             client_id_codes=current_pat_client_id_code,
             appointments_time_field=appointments_time_field,
-            start_year=start_year,
-            start_month=start_month,
-            start_day=start_day,
-            end_year=end_year,
-            end_month=end_month,
-            end_day=end_day,
+            start_year=str(start_year),
+            start_month=str(start_month),
+            start_day=str(start_day),
+            end_year=str(end_year),
+            end_month=str(end_month),
+            end_day=str(end_day),
             output_filename=None,
             config_obj=config_obj,
         )
 
     if "HospitalID" in current_pat_raw.columns:
-        _logger.debug(
-            f"Renaming HospitalID to client_idcode, shape before: {current_pat_raw.shape}",
-        )
         current_pat_raw = current_pat_raw.rename(
             columns={"HospitalID": "client_idcode"},
         )
 
-    # Ensure client_idcode is present for grouping
-    # Drop any existing client_idcode first to avoid duplicates
-    client_code_cols = [c for c in current_pat_raw.columns if c == "client_idcode"]
-    if len(client_code_cols) > 1:
-        # Keep only the first occurrence, remove duplicates
+    if "client_idcode" in current_pat_raw.columns:
         current_pat_raw = current_pat_raw.loc[:, ~current_pat_raw.columns.duplicated()]
 
     if "client_idcode" not in current_pat_raw.columns:
         current_pat_raw["client_idcode"] = current_pat_client_id_code
 
-    if len(current_pat_raw) == 0:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+    if verbosity >= 1:
+        logger.info(
+            "After appointments load: %d rows for %s",
+            len(current_pat_raw),
+            current_pat_client_id_code,
+        )
+    for col in ("ConsultantCode", "ClinicCode", "AppointmentType"):
+        if col not in current_pat_raw.columns:
+            current_pat_raw[col] = np.nan
 
     if "Attended" in current_pat_raw.columns:
-        current_pat_raw = current_pat_raw[current_pat_raw["Attended"].astype(int) == 1]
-
-    if not current_pat_raw.empty:
-        # One-hot encode and sum up attendances per patient
-        consultant_features = pd.DataFrame(
-            {"client_idcode": [current_pat_client_id_code]},
+        original_len = len(current_pat_raw)
+        current_pat_raw["Attended"] = pd.to_numeric(
+            current_pat_raw["Attended"],
+            errors="coerce",
         )
-        clinic_features = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-        appointment_type_features = pd.DataFrame(
-            {"client_idcode": [current_pat_client_id_code]},
-        )
+        invalid_count = current_pat_raw["Attended"].isna().sum()
+        if invalid_count > 0:
+            logger.info("Dropped %d rows with invalid Attended values", invalid_count)
+        current_pat_raw = current_pat_raw[current_pat_raw["Attended"] == 1]
+        filtered_count = original_len - len(current_pat_raw) - invalid_count
+        if filtered_count > 0:
+            logger.info("Filtered out %d non-attended appointments", filtered_count)
 
-        if "ConsultantCode" in current_pat_raw.columns:
-            consultant_features = (
-                pd.get_dummies(
-                    current_pat_raw,
-                    columns=["ConsultantCode"],
-                    prefix="ConsultantCode",
-                )
-                .groupby("client_idcode")
-                .sum(numeric_only=True)
-                .reset_index()
-            )
-            # Convert counts to binary (0 or 1) for presence/absence indicators
-            consultant_cols = [
-                c
-                for c in consultant_features.columns
-                if c.startswith("ConsultantCode_")
-            ]
-            for col in consultant_cols:
-                consultant_features[col] = (consultant_features[col] > 0).astype(int)
+    if current_pat_raw.empty:
+        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
-        if "ClinicCode" in current_pat_raw.columns:
-            clinic_features = (
-                pd.get_dummies(
-                    current_pat_raw,
-                    columns=["ClinicCode"],
-                    prefix="ClinicCode",
-                )
-                .groupby("client_idcode")
-                .sum(numeric_only=True)
-                .reset_index()
-            )
-            # Convert counts to binary (0 or 1) for presence/absence indicators
-            clinic_cols = [
-                c for c in clinic_features.columns if c.startswith("ClinicCode_")
-            ]
-            for col in clinic_cols:
-                clinic_features[col] = (clinic_features[col] > 0).astype(int)
+    feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
 
-        if "AppointmentType" in current_pat_raw.columns:
-            appointment_type_features = (
-                pd.get_dummies(
-                    current_pat_raw,
-                    columns=["AppointmentType"],
-                    prefix="AppointmentType",
-                )
-                .groupby("client_idcode")
-                .sum(numeric_only=True)
-                .reset_index()
-            )
-            # Convert counts to binary (0 or 1) for presence/absence indicators
-            type_cols = [
-                c
-                for c in appointment_type_features.columns
-                if c.startswith("AppointmentType_")
-            ]
-            for col in type_cols:
-                appointment_type_features[col] = (
-                    appointment_type_features[col] > 0
-                ).astype(int)
+    for consultant_code in (
+        current_pat_raw["ConsultantCode"].dropna().astype(str).unique()
+    ):
+        feature_dict[f"ConsultantCode_{consultant_code}"] = [1]
 
-        # Merge all features
-        features = consultant_features.merge(
-            clinic_features,
-            on="client_idcode",
-            how="outer",
-        ).merge(appointment_type_features, on="client_idcode", how="outer")
-        # Fill any missing columns with 0 for binary feature columns
-        expected_cols = [
-            c
-            for c in features.columns
-            if (c.startswith(("ConsultantCode_", "ClinicCode_", "AppointmentType_")))
-        ]
-        for col in expected_cols:
-            if col in features.columns:
-                features[col] = features[col].fillna(0).astype(int)
-    else:
-        features = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+    for clinic_code in current_pat_raw["ClinicCode"].dropna().astype(str).unique():
+        feature_dict[f"ClinicCode_{clinic_code}"] = [1]
 
-    # Ensure all requested patients are in the output, filling missing ones with NaN/0
-    all_clients_df = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-    all_clients_df["client_idcode"] = all_clients_df["client_idcode"].astype(str)
-    features["client_idcode"] = features["client_idcode"].astype(str)
+    for appointment_type in (
+        current_pat_raw["AppointmentType"].dropna().astype(str).unique()
+    ):
+        feature_dict[f"AppointmentType_{appointment_type}"] = [1]
 
-    features = pd.merge(all_clients_df, features, on="client_idcode", how="left")
+    features = pd.DataFrame(feature_dict)
 
-    if config_obj.verbosity >= 6:
-        display(features)
+    if verbosity >= 6:
+        try:
+            from IPython.display import display
+
+            display(features)
+        except ImportError:
+            pass
 
     return features
 
@@ -384,25 +323,7 @@ def get_appointments_features(
     config_obj=None,
     cohort_searcher_with_terms_and_search=None,
 ):
-    """Wrapper function for get_appointments following BMI pattern.
-
-    Args:
-    ----
-        current_pat_client_id_code: The client ID code of the patient.
-        target_date_range: A tuple representing the target date range.
-        pat_batch: The DataFrame containing patient data for batch mode.
-        config_obj: Configuration object. Defaults to None.
-        cohort_searcher_with_terms_and_search: The function for cohort searching.
-
-    Returns:
-    -------
-        pd.DataFrame or list: Appointments features for the specified patient(s).
-
-    Raises:
-    ------
-        ValueError: If config_obj is None.
-
-    """
+    """Wrapper function for get_appointments."""
     return get_appointments(
         current_pat_client_id_code,
         target_date_range,

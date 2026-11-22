@@ -1,15 +1,16 @@
 import logging
 import os
 from collections.abc import Callable
+from typing import Any
 
 import pandas as pd
-from IPython.display import display
 
 from pat2vec.pat2vec_search.cogstack_search_methods import (
-    cohort_searcher_with_terms_and_search,
+    cohort_searcher_with_terms_and_search as _default_cohort_searcher,
 )
 from pat2vec.util.elasticsearch_index_config import DEMOGRAPHICS_FIELDS
 from pat2vec.util.ethnicity_abstractor import EthnicityAbstractor
+from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.parse_date import validate_input_dates
 from pat2vec.util.pre_processing import calculate_age_append, demo_to_latest
@@ -17,62 +18,102 @@ from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
 
+_DEFAULT_TIME_FIELD = "updatetime"
+_DEFAULT_ETHNICITY_COL = "Ethnicity"
+
+
+def _maybe_display(df: pd.DataFrame) -> None:
+    """Display a frame if IPython is available; otherwise do nothing."""
+    try:
+        from IPython.display import display
+    except ImportError:
+        return
+    display(df)
+
+
+def _filter_to_patient(df: pd.DataFrame, patient_id: str) -> pd.DataFrame:
+    """Keep only one patient's rows, if the frame has a `client_idcode` column."""
+    if "client_idcode" not in df.columns:
+        return df
+    return df[df["client_idcode"].astype(str) == str(patient_id)]
+
+
+def _config_date_window(config: Any) -> tuple[int, int, int, int, int, int]:
+    """Read the global date window from config, defaulting the end to today.
+
+    Returns (start_year, start_month, start_day, end_year, end_month, end_day).
+    """
+    start = (
+        getattr(config, "global_start_year", 1995),
+        getattr(config, "global_start_month", 1),
+        getattr(config, "global_start_day", 1),
+    )
+    end = (
+        getattr(config, "global_end_year", None),
+        getattr(config, "global_end_month", None),
+        getattr(config, "global_end_day", None),
+    )
+    if any(part is None for part in end):
+        today = pd.Timestamp.now(tz="UTC")
+        end = (today.year, today.month, today.day)
+    return tuple(int(part) for part in (*start, *end))  # type: ignore[return-value]
+
 
 def search_demographics(
-    cohort_searcher_with_terms_and_search: Callable | None = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
     client_id_codes: str | list[str] | None = None,
-    demographics_time_field: str = "updatetime",
+    demographics_time_field: str = _DEFAULT_TIME_FIELD,
     fields_override: list[str] | None = None,
-    start_year: str = "1995",
-    start_month: str = "01",
-    start_day: str = "01",
-    end_year: str = "2025",
-    end_month: str = "12",
-    end_day: str = "12",
+    start_year: int | str = 1995,
+    start_month: int | str = 1,
+    start_day: int | str = 1,
+    end_year: int | str | None = None,
+    end_month: int | str | None = None,
+    end_day: int | str | None = None,
     additional_custom_search_string: str | None = None,
     index_name: str = "epr_documents",
-    output_filename: str | None = "demographics_search_results.csv",
+    output_filename: str | None = None,
     overwrite: bool = False,
-    config_obj: object | None = None,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Searches for demographics data for patients within a date range.
 
     Args:
-    ----
-        cohort_searcher_with_terms_and_search (Optional[Callable]): The function for
-            cohort searching. Defaults to None.
-        client_id_codes (Optional[Union[str, List[str]]]): The client ID code(s) of
-            the patient(s). Defaults to None.
-        demographics_time_field (str): The timestamp field for filtering
-            demographics. Defaults to 'updatetime'.
-        fields_override (Optional[List[str]]): A list of fields to override the
-            default `DEMOGRAPHICS_FIELDS`. Defaults to None.
-        start_year (str): Start year for the search. Defaults to '1995'.
-        start_month (str): Start month for the search. Defaults to '01'.
-        start_day (str): Start day for the search. Defaults to '01'.
-        end_year (str): End year for the search. Defaults to '2025'.
-        end_month (str): End month for the search. Defaults to '12'.
-        end_day (str): End day for the search. Defaults to '12'.
-        additional_custom_search_string (Optional[str]): An additional string to
-            append to the search query. Defaults to None.
-        index_name (str): The name of the Elasticsearch index to search.
-            Defaults to "epr_documents".
-        output_filename (Optional[str]): The filename or path to a CSV file to
-            load from or save to. Defaults to "demographics_search_results.csv".
-        overwrite (bool): If True, perform the search even if `output_filename`
-            exists. Defaults to False.
-        config_obj (Optional[object]): Configuration object containing root_path.
-            Defaults to None.
+        cohort_searcher_with_terms_and_search: The function for cohort searching.
+        client_id_codes: One client ID code or a list of them.
+        demographics_time_field: The timestamp field used for the date window.
+        fields_override: Fields to use instead of the default
+            `DEMOGRAPHICS_FIELDS`.
+        start_year: Start year. Defaults to 1995.
+        start_month: Start month. Defaults to 1.
+        start_day: Start day. Defaults to 1.
+        end_year: End year. Defaults to None (today).
+        end_month: End month. Defaults to None (today).
+        end_day: End day. Defaults to None (today).
+        additional_custom_search_string: An extra query clause.
+        index_name: The Elasticsearch index to search.
+        output_filename: Optional CSV file to load from or save to. Defaults to
+            None (no caching). A cached file is returned as-is and is not keyed
+            on patients, dates or fields, so only use it for a fixed query.
+        overwrite: If True, search even if `output_filename` exists.
+        config_obj: Configuration object containing root_path and proj_name.
 
     Returns:
-    -------
-        pd.DataFrame: A DataFrame containing the raw demographics data.
+        A DataFrame containing the raw demographics data.
 
     Raises:
-    ------
-        ValueError: If essential arguments are None.
+        ValueError: If the searcher or `client_id_codes` is None, or if the end
+            date components are only partially provided.
 
     """
+    end_parts = (end_year, end_month, end_day)
+    if all(part is None for part in end_parts):
+        today = pd.Timestamp.now(tz="UTC")
+        end_year, end_month, end_day = today.year, today.month, today.day
+    elif any(part is None for part in end_parts):
+        msg = "end_year, end_month, and end_day must all be None or all be provided."
+        raise ValueError(msg)
+
     if (
         output_filename
         and config_obj
@@ -86,7 +127,7 @@ def search_demographics(
         )
 
     if output_filename and os.path.exists(output_filename) and not overwrite:
-        logger.debug(f"Loading existing demographics data from {output_filename}")
+        logger.debug("Loading existing demographics data from %s", output_filename)
         return pd.read_csv(output_filename)
 
     if cohort_searcher_with_terms_and_search is None:
@@ -95,28 +136,18 @@ def search_demographics(
     if client_id_codes is None:
         msg = "client_id_codes cannot be None."
         raise ValueError(msg)
-    if demographics_time_field is None:
-        msg = "demographics_time_field cannot be None."
-        raise ValueError(msg)
-    if any(
-        x is None
-        for x in [start_year, start_month, start_day, end_year, end_month, end_day]
-    ):
-        msg = "Date components cannot be None."
-        raise ValueError(msg)
 
-    # Ensure client_id_codes is a list for the search function
     if isinstance(client_id_codes, str):
         client_id_codes = [client_id_codes]
 
     start_year, start_month, start_day, end_year, end_month, end_day = (
         validate_input_dates(
-            start_year,
-            start_month,
-            start_day,
-            end_year,
-            end_month,
-            end_day,
+            int(start_year),
+            int(start_month),
+            int(start_day),
+            int(end_year),
+            int(end_month),
+            int(end_day),
         )
     )
 
@@ -131,15 +162,11 @@ def search_demographics(
         additional_custom_search_string=additional_custom_search_string,
     )
 
-    fields_to_use = DEMOGRAPHICS_FIELDS
-    if fields_override:
-        fields_to_use = fields_override
-
     return execute_search(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
         client_id_codes=client_id_codes,
         time_field=demographics_time_field,
-        fields_list=fields_to_use,
+        fields_list=fields_override or DEMOGRAPHICS_FIELDS,
         index_name=index_name,
         search_string=search_string,
         output_filename=output_filename,
@@ -148,161 +175,334 @@ def search_demographics(
     )
 
 
-def get_demographics_data(pat2vec_obj: object, pat_list: list[str]) -> pd.DataFrame:
+def get_demographics_data(
+    pat2vec_obj: Any,
+    pat_list: list[str],
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+) -> pd.DataFrame:
     """Retrieves and processes demographics data for a list of patients.
 
+    The date window comes from the config's `global_*` attributes, with a start
+    of 1995-01-01 and an end of today when they are absent.
+
     Args:
-    ----
-        pat2vec_obj (object): The pat2vec object containing configuration.
-        pat_list (List[str]): List of patient IDs.
+        pat2vec_obj: The pat2vec object holding `config_obj`.
+        pat_list: List of patient IDs.
+        cohort_searcher_with_terms_and_search: The search function. Defaults to
+            the package's CogStack searcher.
 
     Returns:
-    -------
-        pd.DataFrame: Processed demographics data.
+        Processed demographics data, reduced to each patient's latest record
+        with age appended. If nothing is found, a frame with an empty
+        `client_idcode` column.
 
     Raises:
-    ------
-        ValueError: If config attributes are missing or search fails.
+        ValueError: If `pat2vec_obj` is None.
+        AttributeError: If `pat2vec_obj` has no `config_obj`.
 
     """
-    config = pat2vec_obj.config_obj
+    if pat2vec_obj is None:
+        msg = "pat2vec_obj cannot be None."
+        raise ValueError(msg)
+    if not hasattr(pat2vec_obj, "config_obj"):
+        msg = "pat2vec_obj must have a config_obj attribute."
+        raise AttributeError(msg)
 
-    # Call the searcher
-    results = cohort_searcher_with_terms_and_search(
+    config = pat2vec_obj.config_obj
+    searcher = cohort_searcher_with_terms_and_search or _default_cohort_searcher
+
+    start_year, start_month, start_day, end_year, end_month, end_day = (
+        validate_input_dates(*_config_date_window(config))
+    )
+    search_string = build_search_string(
+        time_field=_DEFAULT_TIME_FIELD,
+        start_year=start_year,
+        start_month=start_month,
+        start_day=start_day,
+        end_year=end_year,
+        end_month=end_month,
+        end_day=end_day,
+        additional_custom_search_string=None,
+    )
+
+    results = searcher(
         index_name="epr_documents",
         fields_list=DEMOGRAPHICS_FIELDS,
-        term_name=config.client_idcode_term_name,
+        term_name=getattr(config, "client_idcode_term_name", "client_idcode"),
         entered_list=pat_list,
-        search_string=(
-            f"updatetime:[{config.global_start_year}-{config.global_start_month}-{config.global_start_day} "
-            f"TO {config.global_end_year}-{config.global_end_month}-{config.global_end_day}]"
-        ),
+        search_string=search_string,
     )
 
     if results.empty:
-        return results
+        return pd.DataFrame({"client_idcode": []})
 
-    # Apply processing steps
     results = demo_to_latest(results)
     results = calculate_age_append(results)
 
-    # Optional ethnicity abstraction
-    if (
-        hasattr(config, "ethnicity_abstractor_enabled")
-        and config.ethnicity_abstractor_enabled
-    ):
+    if getattr(config, "ethnicity_abstractor_enabled", False):
         results = EthnicityAbstractor.abstractEthnicity(
             results,
-            config.ethnicity_column,
+            getattr(config, "ethnicity_column", _DEFAULT_ETHNICITY_COL),
         )
 
     return results
 
 
 def process_demographics_data(
-    demo_data: pd.DataFrame,
+    demo_dataframe: pd.DataFrame,
     patlist: list[str],
+    time_field: str = _DEFAULT_TIME_FIELD,
 ) -> pd.DataFrame:
-    """Processes raw demographics data to return the most recent record per patient.
+    """Reduce demographics data to the most recent record per patient.
 
     Args:
-    ----
-        demo_data (pd.DataFrame): Raw demographics data from the search.
-        patlist (List[str]): List of patient IDs that were requested.
+        demo_dataframe: The raw demographics dataframe.
+        patlist: List of patient IDs to process.
+        time_field: Column used to decide which record is most recent. If it is
+            missing, the first record per patient in input order is kept.
 
     Returns:
-    -------
-        pd.DataFrame: Processed demographics data containing the single most
-            recent record for the patient(s).
-
-    Raises:
-    ------
-        Exception: Annotated but caught; returns fallback DataFrame on error.
+        One row per patient in `patlist` (in `patlist` order, duplicates
+        removed). Patients with no data get a row containing only
+        `client_idcode`.
 
     """
-    if len(demo_data) == 0:
-        # No data found, return DataFrame with just patient IDs
-        return pd.DataFrame({"client_idcode": patlist})
+    patients = list(dict.fromkeys(patlist))
+    id_only = pd.DataFrame({"client_idcode": patients})
 
-    # Convert updatetime to datetime and sort
-    demo_data = demo_data.copy()
-    demo_data["updatetime"] = pd.to_datetime(
-        demo_data["updatetime"],
+    if (
+        demo_dataframe.empty
+        or not patients
+        or "client_idcode" not in demo_dataframe.columns
+    ):
+        return id_only
+
+    filtered = demo_dataframe[demo_dataframe["client_idcode"].isin(patients)]
+    if filtered.empty:
+        return id_only
+
+    if time_field in filtered.columns:
+        recorded = pd.to_datetime(
+            filtered[time_field],
+            errors="coerce",
+            utc=True,
+            format="mixed",
+        )
+        filtered = filtered.assign(_recorded=recorded).sort_values(
+            by="_recorded",
+            ascending=False,
+            kind="stable",
+            na_position="last",
+        )
+        filtered = filtered.drop(columns="_recorded")
+
+    latest = filtered.drop_duplicates(subset="client_idcode", keep="first")
+    return id_only.merge(latest, on="client_idcode", how="left")
+
+
+def _demographic_features(
+    demo_df: pd.DataFrame,
+    patient_id: str,
+    time_field: str,
+    ethnicity_col: str,
+    reference_date: pd.Timestamp,
+) -> pd.DataFrame:
+    """Build one patient's features: days since each ethnicity value was recorded."""
+    id_only = pd.DataFrame({"client_idcode": [patient_id]})
+
+    if demo_df.empty or ethnicity_col not in demo_df.columns:
+        return id_only
+    if time_field not in demo_df.columns:
+        return id_only
+
+    recorded = pd.to_datetime(
+        demo_df[time_field],
         errors="coerce",
         utc=True,
+        format="mixed",
     )
-    demo_data = demo_data.sort_values(["client_idcode", "updatetime"])
+    valid = pd.DataFrame({"value": demo_df[ethnicity_col], "datetime": recorded})
+    valid = valid.dropna(subset=["value"])
 
-    if len(demo_data) > 1:
-        try:
-            # Get the most recent record (last row after sorting)
-            # Use [[-1]] to keep DataFrame structure
-            return demo_data.iloc[[-1]]
-        except Exception as e:
-            logger.debug(f"Error processing demographics data: {e}")
-            # Fallback: return DataFrame with patient IDs
-            return pd.DataFrame({"client_idcode": patlist})
-    elif len(demo_data) == 1:
-        return demo_data
+    n_bad_dates = int(valid["datetime"].isna().sum())
+    if n_bad_dates:
+        logger.warning(
+            "Ignoring %d demographics rows with unparseable %s for %s",
+            n_bad_dates,
+            time_field,
+            patient_id,
+        )
+
+    latest_by_value = (
+        valid.dropna(subset=["datetime"]).groupby("value")["datetime"].max()
+    )
+
+    feature_dict: dict[str, list[Any]] = {"client_idcode": [patient_id]}
+    for value, latest in latest_by_value.items():
+        feature_dict[f"{value}_days-since-last"] = [
+            max(0, (reference_date - latest).days),
+        ]
+
+    return pd.DataFrame(feature_dict)
+
+
+def get_current_pat_demographics(
+    current_pat_client_id_code: str,
+    target_date_range: tuple[tuple[int, int], tuple[int, int]],
+    pat_batch: pd.DataFrame,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+    config_obj: Any = None,
+) -> pd.DataFrame:
+    """Retrieves demographics features for a patient.
+
+    Fetches the patient's demographics records from a pre-loaded batch or by
+    searching, then returns, for each distinct ethnicity value recorded, the
+    number of days from that value's latest record to the end of the window.
+
+    Args:
+        current_pat_client_id_code: The client ID code of the patient.
+        target_date_range: ((start_year, start_month), (end_year, end_month)).
+        pat_batch: The DataFrame containing patient data for batch mode.
+        cohort_searcher_with_terms_and_search: The function for cohort searching.
+        config_obj: Configuration object (`batch_mode`, `verbosity`,
+            `demographics_time_field`, `ethnicity_column`).
+
+    Returns:
+        A single-row DataFrame with `client_idcode` and one
+        `<value>_days-since-last` column per ethnicity value found. If there is
+        no usable data, only `client_idcode` is returned.
+
+    Raises:
+        ValueError: If `config_obj` is None.
+
+    """
+    if config_obj is None:
+        msg = "config_obj cannot be None."
+        raise ValueError(msg)
+
+    batch_mode = bool(getattr(config_obj, "batch_mode", False))
+    verbosity = getattr(config_obj, "verbosity", 0)
+    time_field = getattr(config_obj, "demographics_time_field", _DEFAULT_TIME_FIELD)
+    ethnicity_col = getattr(config_obj, "ethnicity_column", _DEFAULT_ETHNICITY_COL)
+
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
+    )
+
+    if batch_mode:
+        if pat_batch.empty and len(pat_batch.columns) == 0:
+            current_pat_demo = pd.DataFrame()
+        else:
+            current_pat_demo = _filter_to_patient(
+                filter_dataframe_by_timestamp(
+                    pat_batch,
+                    start_year,
+                    start_month,
+                    end_year,
+                    end_month,
+                    start_day,
+                    end_day,
+                    time_field,
+                ),
+                current_pat_client_id_code,
+            ).copy()
     else:
-        # This shouldn't happen given the len check above, but keeping for safety
-        return pd.DataFrame({"client_idcode": patlist})
+        current_pat_demo = search_demographics(
+            cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+            client_id_codes=current_pat_client_id_code,
+            demographics_time_field=time_field,
+            start_year=start_year,
+            start_month=start_month,
+            start_day=start_day,
+            end_year=end_year,
+            end_month=end_month,
+            end_day=end_day,
+            output_filename=None,
+            config_obj=config_obj,
+        )
+
+    if verbosity >= 1:
+        logger.info(
+            "After demographics load: %d rows for %s",
+            len(current_pat_demo),
+            current_pat_client_id_code,
+        )
+
+    # Use the window end as reference date so features are reproducible.
+    reference_date = pd.Timestamp(
+        year=end_year,
+        month=end_month,
+        day=end_day,
+        tz="UTC",
+    )
+
+    features = _demographic_features(
+        current_pat_demo,
+        current_pat_client_id_code,
+        time_field,
+        ethnicity_col,
+        reference_date,
+    )
+
+    if verbosity >= 6:
+        _maybe_display(features)
+
+    return features
 
 
 def get_demographics3(
     patlist: list[str],
     target_date_range: tuple,
-    cohort_searcher_with_terms_and_search: Callable,
-    config_obj: object | None = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
-    """Gets demographics information for patients within a specified date range.
+    """Gets demographics features for a list of patients in one search.
+
+    Runs a single search for all patients, then builds each patient's features
+    from their own rows. Unlike `get_current_pat_demographics`, it never
+    searches per patient, whatever `config_obj.batch_mode` is.
 
     Args:
-    ----
-        patlist (List[str]): List of patient IDs.
-        target_date_range (Tuple): A tuple representing the target date range as
-            (start_year, start_month, end_year, end_month, start_day, end_day).
-        cohort_searcher_with_terms_and_search (Callable): The function for cohort
-            searching. Must accept index_name, fields_list, term_name,
-            entered_list, and search_string parameters.
-        config_obj (Optional[object]): Configuration object containing settings
-            like global_start_year, global_end_year, verbosity, etc. Defaults
-            to None.
+        patlist: List of patient IDs.
+        target_date_range: The date range, in whatever form
+            `get_start_end_year_month` accepts.
+        cohort_searcher_with_terms_and_search: The function for cohort searching.
+        config_obj: Configuration object (`verbosity`,
+            `demographics_time_field`, `ethnicity_column`, and so on).
 
     Returns:
-    -------
-        pd.DataFrame: Demographics information for the specified patients, with
-            the most recent record per patient.
+        One row per patient, in `patlist` order, as produced by
+        `get_current_pat_demographics`.
 
     Raises:
-    ------
-        ValueError: If `config_obj` or `cohort_searcher_with_terms_and_search` is
-            None, or if `patlist` is empty.
+        ValueError: If `config_obj` or the searcher is None, or if `patlist` is
+            empty.
 
     """
     if config_obj is None:
         msg = "config_obj cannot be None. Please provide a valid configuration."
-        raise ValueError(
-            msg,
-        )
-
+        raise ValueError(msg)
     if cohort_searcher_with_terms_and_search is None:
         msg = "cohort_searcher_with_terms_and_search cannot be None."
         raise ValueError(msg)
-
-    if not patlist:
+    if len(patlist) == 0:
         msg = "patlist cannot be empty."
         raise ValueError(msg)
 
-    start_year, start_month, end_year, end_month, start_day, end_day = (
-        get_start_end_year_month(target_date_range, config_obj=config_obj)
+    verbosity = getattr(config_obj, "verbosity", 0)
+    time_field = getattr(config_obj, "demographics_time_field", _DEFAULT_TIME_FIELD)
+    ethnicity_col = getattr(config_obj, "ethnicity_column", _DEFAULT_ETHNICITY_COL)
+
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
     )
 
-    # Search for demographics data
     demo_data = search_demographics(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
         client_id_codes=patlist,
-        demographics_time_field="updatetime",
+        demographics_time_field=time_field,
         start_year=start_year,
         start_month=start_month,
         start_day=start_day,
@@ -313,17 +513,44 @@ def get_demographics3(
         config_obj=config_obj,
     )
 
-    # Process the demographics data
-    processed_demo = process_demographics_data(demo_data, patlist)
+    if not demo_data.empty and time_field in demo_data.columns:
+        demo_data = filter_dataframe_by_timestamp(
+            demo_data,
+            start_year,
+            start_month,
+            end_year,
+            end_month,
+            start_day,
+            end_day,
+            time_field,
+        ).copy()
 
-    if config_obj.verbosity >= 6:
-        display(processed_demo)
+    demo_by_patient: dict[str, pd.DataFrame] = {}
+    if not demo_data.empty and "client_idcode" in demo_data.columns:
+        demo_by_patient = {
+            str(pid): group for pid, group in demo_data.groupby("client_idcode")
+        }
+
+    reference_date = pd.Timestamp(
+        year=end_year,
+        month=end_month,
+        day=end_day,
+        tz="UTC",
+    )
+
+    all_features = [
+        _demographic_features(
+            demo_by_patient.get(str(pat_id), pd.DataFrame()),
+            pat_id,
+            time_field,
+            ethnicity_col,
+            reference_date,
+        )
+        for pat_id in patlist
+    ]
+    processed_demo = pd.concat(all_features, ignore_index=True)
+
+    if verbosity >= 6:
+        _maybe_display(processed_demo)
 
     return processed_demo
-
-
-# Example usage (commented out):
-# patlist_example = ["patient_id1", "patient_id2"]
-# target_date_range = (2023, 1, 1, 2023, 12, 31)  # Proper tuple format
-# result = get_demographics3(patlist_example, target_date_range, searcher_function, config_obj)
-# print(result)

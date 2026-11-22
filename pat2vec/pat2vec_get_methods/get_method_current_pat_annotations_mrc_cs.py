@@ -2,7 +2,6 @@ import logging
 from collections.abc import Callable
 
 import pandas as pd
-from IPython.display import display
 
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
@@ -59,11 +58,15 @@ def get_current_pat_annotations_mrc_cs(
     """
     if config_obj is None:
         msg = "config_obj cannot be None. Please provide a valid configuration. (get_current_pat_annotations_mrc_cs)"
-        raise ValueError(
-            msg,
-        )
+        raise ValueError(msg)
 
-    start_time = config_obj.start_time
+    start_time = getattr(config_obj, "start_time", None)
+    verbosity = getattr(config_obj, "verbosity", 0)
+    time_field = getattr(
+        config_obj,
+        "annotations_time_field",
+        "observationdocument_recordeddtm",
+    )
 
     update_pbar(
         current_pat_client_id_code=current_pat_client_id_code,
@@ -91,8 +94,6 @@ def get_current_pat_annotations_mrc_cs(
             batch_mct_docs_annotations["pretty_name"].dropna().unique()
         )
 
-    # display(batch_epr_docs_annotations)
-
     filtered_batch_mct_docs_annotations = None
     if batch_mct_docs_annotations is not None and len(batch_mct_docs_annotations) > 0:
         filtered_batch_mct_docs_annotations = filter_dataframe_by_timestamp(
@@ -103,7 +104,7 @@ def get_current_pat_annotations_mrc_cs(
             end_month,
             start_day,
             end_day,
-            "observationdocument_recordeddtm",
+            time_field,
             dropna=True,
         )
 
@@ -124,7 +125,12 @@ def get_current_pat_annotations_mrc_cs(
             columns=["client_idcode"],
         )
 
-    if config_obj.verbosity >= 6:
-        display(df_pat_target)
+    if verbosity >= 6:
+        try:
+            from IPython.display import display
+
+            display(df_pat_target)
+        except ImportError:
+            pass
 
     return df_pat_target

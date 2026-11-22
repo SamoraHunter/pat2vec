@@ -2,7 +2,6 @@ import logging
 from collections.abc import Callable
 
 import pandas as pd
-from IPython.display import display
 
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
@@ -28,7 +27,6 @@ def get_current_pat_report_annotations(
     features from the 'pretty_name' of the annotations.
 
     Args:
-    ----
         current_pat_client_id_code (str): The unique identifier for the patient.
         target_date_range (Tuple): The date range to filter annotations by.
         report_annotations (Optional[pd.DataFrame]): DataFrame containing
@@ -44,23 +42,22 @@ def get_current_pat_report_annotations(
             implementation. Defaults to None.
 
     Returns:
-    -------
         pd.DataFrame: A DataFrame containing the calculated annotation features
             for the specified patient. If no annotations are found, a DataFrame
             with only the 'client_idcode' is returned.
 
     Raises:
-    ------
-        ValueError: If `config_obj` is None.
+        ValueError: If `config_obj` is None or missing required attributes.
+        AttributeError: If config_obj attributes cannot be retrieved.
 
     """
     if config_obj is None:
-        msg = "config_obj cannot be None. Please provide a valid configuration."
-        raise ValueError(
-            msg,
-        )
+        msg = "config_obj cannot be None."
+        raise ValueError(msg)
 
-    start_time = config_obj.start_time
+    verbosity = getattr(config_obj, "verbosity", 0)
+    reports_time_field = getattr(config_obj, "reports_time_field", "updatetime")
+    start_time = getattr(config_obj, "start_time", None)
 
     update_pbar(
         current_pat_client_id_code=current_pat_client_id_code,
@@ -69,34 +66,16 @@ def get_current_pat_report_annotations(
         description="annotations_report",
         t=t,
         config_obj=config_obj,
-        n_docs_to_annotate=None,
+        skip_if_disabled=["annotations_reports"],
     )
 
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)
     )
 
-    # Get all unique pretty names from the full batch for expected_names
-    # This ensures even when filtered results are empty, we have consistent feature structure
-    unique_pretty_names = None
-    if (
-        report_annotations is not None
-        and not report_annotations.empty
-        and "pretty_name" in report_annotations.columns
-    ):
-        # Get all unique pretty names, then filter out NULL/empty ones
-        all_values = report_annotations["pretty_name"].unique()
-        # Filter to non-null, non-empty strings
-        unique_pretty_names = [
-            v for v in all_values if pd.notna(v) and str(v).strip() != ""
-        ]
-
     if report_annotations is not None:
-        # Use reports_time_field from config, default to "updatetime"
-        time_column = getattr(config_obj, "reports_time_field", "updatetime")
+        time_column = reports_time_field
 
-        # Standardize time column names to match the configured field
-        # Check for alternative time columns that might exist in reports data
         if time_column not in report_annotations.columns:
             alternative_columns = [
                 "basicobs_entered",
@@ -110,7 +89,6 @@ def get_current_pat_report_annotations(
                     found_col = alt_col
                     break
 
-            # Rename to time_column if a source column was found
             if found_col and found_col != time_column:
                 report_annotations = report_annotations.rename(
                     columns={found_col: time_column},
@@ -127,28 +105,37 @@ def get_current_pat_report_annotations(
             time_column,
             dropna=True,
         )
-
-        if len(filtered_report_annotations) > 0:
-            processed_annotations = calculate_pretty_name_count_features(
-                filtered_report_annotations,
-                suffix="reports",
-                patient_id=current_pat_client_id_code,
-                expected_names=unique_pretty_names,
-            )
-        else:
-            # When filtered annotations are empty, return just client_idcode (no features)
-            processed_annotations = pd.DataFrame(
-                data=[current_pat_client_id_code],
-                columns=["client_idcode"],
-            )
-
     else:
-        processed_annotations = pd.DataFrame(
-            data=[current_pat_client_id_code],
-            columns=["client_idcode"],
+        filtered_report_annotations = pd.DataFrame()
+
+    if verbosity >= 1 and report_annotations is not None:
+        logger.info(
+            "After report_annotations load: %d rows for %s",
+            len(filtered_report_annotations),
+            current_pat_client_id_code,
         )
 
-    if config_obj.verbosity >= 6:
-        display(processed_annotations)
+    unique_pretty_names = None
+    if (
+        report_annotations is not None
+        and not report_annotations.empty
+        and "pretty_name" in report_annotations.columns
+    ):
+        all_values = report_annotations["pretty_name"].unique()
+        unique_pretty_names = [
+            v for v in all_values if pd.notna(v) and str(v).strip() != ""
+        ]
 
-    return processed_annotations
+    feature_df = calculate_pretty_name_count_features(
+        filtered_report_annotations,
+        suffix="reports",
+        patient_id=current_pat_client_id_code,
+        expected_names=unique_pretty_names,
+    )
+
+    if config_obj.verbosity >= 6:
+        from IPython.display import display
+
+        display(feature_df)
+
+    return feature_df

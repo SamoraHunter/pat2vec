@@ -29,42 +29,91 @@ def get_current_pat_problem_list(
         pd.DataFrame: A single-row DataFrame containing problem list features.
 
     """
-    if pat_batch is None or pat_batch.empty:
-        return pd.DataFrame()
+    if config_obj is None:
+        msg = "config_obj cannot be None."
+        raise AttributeError(msg)
 
-    df = pat_batch[pat_batch["client_idcode"] == current_pat_client_id_code].copy()
-
-    if df.empty:
-        return pd.DataFrame()
-
-    # Temporal filtering
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)
     )
-    time_field = getattr(config_obj, "problem_list_time_field", "updatetime")  # type: ignore
 
-    df = filter_dataframe_by_timestamp(
-        df,
-        start_year,
-        start_month,
-        end_year,
-        end_month,
-        start_day,
-        end_day,
-        timestamp_string=time_field,
-    )
+    time_field = getattr(config_obj, "problem_list_time_field", "updatetime")
+
+    if pat_batch.empty and len(pat_batch.columns) == 0:
+        current_pat_problem_list = pd.DataFrame()
+    else:
+        current_pat_problem_list = filter_dataframe_by_timestamp(
+            pat_batch,
+            start_year,
+            start_month,
+            end_year,
+            end_month,
+            start_day,
+            end_day,
+            timestamp_string=time_field,
+        ).copy()
+
+    if current_pat_problem_list.empty:
+        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+
+    df = current_pat_problem_list[
+        current_pat_problem_list["client_idcode"] == current_pat_client_id_code
+    ].copy()
 
     if df.empty:
-        return pd.DataFrame()
+        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
-    # Binary indicators for statuses
-    res = pd.get_dummies(df["problem_status"], prefix="problem_status", dtype=float)
-    res["client_idcode"] = current_pat_client_id_code
+    # Coerce numeric values once after merge
+    df["problem_status"] = pd.to_numeric(df["problem_status"], errors="coerce")
 
-    # Aggregate by patient
-    res = res.groupby("client_idcode").sum().reset_index()
+    # Use window end as reference date for reproducible features
+    reference_date = pd.Timestamp(
+        year=int(end_year),
+        month=int(end_month),
+        day=int(end_day),
+        tz="UTC",
+    )
 
-    # Add count of total problems
-    res["problem_list_count"] = float(len(df))
+    feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
 
-    return res
+    # Group by instead of manual per-item filtering
+    grouped_data = df.groupby("problem_status")
+
+    for status_value, group_df in grouped_data:
+        status_str = str(status_value)
+        cleaned_df = group_df.dropna(subset=["problem_status"]).copy()
+
+        df_len = len(cleaned_df)
+
+        feature_dict[f"problem_status_{status_str}"] = [df_len]
+
+    # Compute stats once and reuse
+    total_count = len(df)
+    feature_dict["problem_list_count"] = [float(total_count)]
+
+    if "updatetime" in df.columns:
+        df["datetime"] = pd.to_datetime(
+            df["updatetime"],
+            errors="coerce",
+            utc=True,
+            format="mixed",
+        )
+
+        valid_datetimes = df.dropna(subset=["datetime"])
+
+        if len(valid_datetimes) >= 1:
+            sorted_df = valid_datetimes.sort_values(by="datetime", kind="stable")
+            latest_date_object = sorted_df.iloc[-1]["datetime"]
+            delta_days_since_last = max(0, (reference_date - latest_date_object).days)
+            feature_dict["problem_list_days_since_last"] = [delta_days_since_last]
+
+            if len(valid_datetimes) >= 2:
+                oldest_date_object = sorted_df.iloc[0]["datetime"]
+                delta_between_first_last = (
+                    latest_date_object - oldest_date_object
+                ).days
+                feature_dict["problem_list_days_between_first_last"] = [
+                    delta_between_first_last,
+                ]
+
+    return pd.DataFrame(feature_dict)

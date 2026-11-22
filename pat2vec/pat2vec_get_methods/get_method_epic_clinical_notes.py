@@ -4,7 +4,6 @@ import logging
 from typing import Any
 
 import pandas as pd
-from IPython.display import display
 
 from pat2vec.util.elasticsearch_index_config import EPIC_CLINICAL_NOTES_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
@@ -80,12 +79,12 @@ def search_epic_clinical_notes(
     """
     start_year, start_month, start_day, end_year, end_month, end_day = (
         validate_input_dates(
-            start_year,
-            start_month,
-            start_day,
-            end_year,
-            end_month,
-            end_day,
+            int(start_year),
+            int(start_month),
+            int(start_day),
+            int(end_year),
+            int(end_month),
+            int(end_day),
         )
     )
 
@@ -160,7 +159,8 @@ def get_epic_clinical_notes(
         msg = "config_obj cannot be None."
         raise ValueError(msg)
 
-    batch_mode = config_obj.batch_mode
+    batch_mode = bool(getattr(config_obj, "batch_mode", False))
+    verbosity = getattr(config_obj, "verbosity", 0)
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)
     )
@@ -168,20 +168,20 @@ def get_epic_clinical_notes(
     id_field_name = "document_PatientDurableKey"
     time_field = "document_CreatedWhen"
 
-    if pat_batch.empty and batch_mode:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-
     if batch_mode:
-        current_pat_raw = filter_dataframe_by_timestamp(
-            pat_batch,
-            start_year,
-            start_month,
-            end_year,
-            end_month,
-            start_day,
-            end_day,
-            time_field,
-        )
+        if pat_batch.empty and len(pat_batch.columns) == 0:
+            current_pat_raw = pd.DataFrame()
+        else:
+            current_pat_raw = filter_dataframe_by_timestamp(
+                pat_batch,
+                start_year,
+                start_month,
+                end_year,
+                end_month,
+                start_day,
+                end_day,
+                time_field,
+            )
     else:
         current_pat_raw = search_epic_clinical_notes(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
@@ -193,26 +193,44 @@ def get_epic_clinical_notes(
             t=t,
         )
 
+    if verbosity >= 1:
+        logger.info(
+            "After clinical notes load: %d rows for %s",
+            len(current_pat_raw),
+            current_pat_client_id_code,
+        )
+
     if id_field_name in current_pat_raw.columns:
         current_pat_raw = current_pat_raw.rename(
             columns={id_field_name: "client_idcode"},
         )
 
-    features = pd.DataFrame(
-        data=[current_pat_client_id_code],
-        columns=["client_idcode"],
-    )
+    if "document_CreatedWhen" in current_pat_raw.columns:
+        current_pat_raw["datetime"] = pd.to_datetime(
+            current_pat_raw["document_CreatedWhen"],
+            errors="coerce",
+            utc=True,
+            format="mixed",
+        )
+
+    feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
 
     if len(current_pat_raw) == 0:
-        return features
+        return pd.DataFrame(feature_dict)
 
-    if "document_Name" in current_pat_raw.columns:
-        unique_names = current_pat_raw["document_Name"].dropna().unique()
-        for name_val in unique_names:
-            sanitized_name = "".join(c if c.isalnum() else "_" for c in str(name_val))
-            features[f"epic_note_{sanitized_name}"] = 1
+    for col_name, group_df in current_pat_raw.groupby("document_Name"):
+        nan_count = group_df["client_idcode"].isna().sum()
+        total_count = len(group_df)
+        feature_dict[f"epic_note_{col_name}"] = [int(total_count - nan_count > 0)]
 
-    if config_obj.verbosity >= 6:
-        display(features)
+    df_unique_filtered = pd.DataFrame(feature_dict)
 
-    return features
+    if verbosity >= 6:
+        try:
+            from IPython.display import display
+
+            display(df_unique_filtered)
+        except ImportError:
+            pass
+
+    return df_unique_filtered

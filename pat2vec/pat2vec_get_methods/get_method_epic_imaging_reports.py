@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
 
+import numpy as np
 import pandas as pd
 from IPython.display import display
 
@@ -24,9 +26,9 @@ def search_epic_imaging_reports(
     start_year: int | str = 1995,
     start_month: int | str = 1,
     start_day: int | str = 1,
-    end_year: int | str = 2025,
-    end_month: int | str = 12,
-    end_day: int | str = 12,
+    end_year: int | str | None = None,
+    end_month: int | str | None = None,
+    end_day: int | str | None = None,
     additional_custom_search_string=None,
     index_name: str = "epic_imaging_reports",
     output_filename: str | None = "epic_imaging_reports_results.csv",
@@ -51,9 +53,9 @@ def search_epic_imaging_reports(
         start_year: Starting year for date range filtering. Defaults to 1995.
         start_month: Starting month for date range filtering. Defaults to 1.
         start_day: Starting day for date range filtering. Defaults to 1.
-        end_year: Ending year for date range filtering. Defaults to 2025.
-        end_month: Ending month for date range filtering. Defaults to 12.
-        end_day: Ending day for date range filtering. Defaults to 12.
+        end_year: Ending year for date range filtering. Defaults to None (today).
+        end_month: Ending month for date range filtering. Defaults to None (today).
+        end_day: Ending day for date range filtering. Defaults to None (today).
         additional_custom_search_string: Optional custom search string to append
             to the main search query.
         index_name: Name of the Elasticsearch index to search. Defaults to
@@ -78,15 +80,53 @@ def search_epic_imaging_reports(
         ValueError: If `patient_durable_keys` is None.
 
     """
-    start_year, start_month, start_day, end_year, end_month, end_day = (
-        validate_input_dates(
-            start_year,
-            start_month,
-            start_day,
-            end_year,
-            end_month,
-            end_day,
+    now = pd.Timestamp.now(tz="UTC").normalize()
+
+    if end_year is None and end_month is None and end_day is None:
+        end_year, end_month, end_day = now.year, now.month, now.day
+    else:
+        if end_year is None or end_month is None or end_day is None:
+            msg = (
+                "end_year, end_month, and end_day must all be None or all be provided."
+            )
+            raise ValueError(msg)
+
+    if (
+        output_filename
+        and config_obj
+        and hasattr(config_obj, "root_path")
+        and hasattr(config_obj, "proj_name")
+    ):
+        output_filename = os.path.join(
+            config_obj.root_path,
+            config_obj.proj_name,
+            output_filename,
         )
+
+    if output_filename and os.path.exists(output_filename) and not overwrite:
+        logger.debug(
+            "Loading existing epic imaging reports data from %s",
+            output_filename,
+        )
+        return pd.read_csv(output_filename)
+
+    if cohort_searcher_with_terms_and_search is None:
+        msg = "cohort_searcher_with_terms_and_search cannot be None."
+        raise ValueError(msg)
+    if patient_durable_keys is None:
+        msg = "patient_durable_keys cannot be None."
+        raise ValueError(msg)
+
+    if isinstance(patient_durable_keys, str):
+        patient_durable_keys = [patient_durable_keys]
+
+    start_year, start_month, start_day, end_yr, end_mon, end_dy = validate_input_dates(
+        int(start_year),
+        int(start_month),
+        int(start_day),
+        int(end_year),
+        int(end_month),
+        int(end_day),
     )
 
     search_string = build_search_string(
@@ -94,9 +134,9 @@ def search_epic_imaging_reports(
         start_year=start_year,
         start_month=start_month,
         start_day=start_day,
-        end_year=end_year,
-        end_month=end_month,
-        end_day=end_day,
+        end_year=end_yr,
+        end_month=end_mon,
+        end_day=end_dy,
         additional_custom_search_string=additional_custom_search_string,
     )
 
@@ -160,7 +200,9 @@ def get_epic_imaging_reports(
         msg = "config_obj cannot be None."
         raise ValueError(msg)
 
-    batch_mode = config_obj.batch_mode
+    batch_mode = bool(getattr(config_obj, "batch_mode", False))
+    verbosity = getattr(config_obj, "verbosity", 0)
+
     start_year, start_month, end_year, end_month, start_day, end_day = (
         get_start_end_year_month(target_date_range, config_obj=config_obj)
     )
@@ -168,20 +210,20 @@ def get_epic_imaging_reports(
     id_field_name = "document_PatientDurableKey"
     time_field = "document_CreatedWhen"
 
-    if pat_batch.empty and batch_mode:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-
     if batch_mode:
-        current_pat_raw = filter_dataframe_by_timestamp(
-            pat_batch,
-            start_year,
-            start_month,
-            end_year,
-            end_month,
-            start_day,
-            end_day,
-            time_field,
-        )
+        if pat_batch.empty and len(pat_batch.columns) == 0:
+            current_pat_raw = pd.DataFrame()
+        else:
+            current_pat_raw = filter_dataframe_by_timestamp(
+                pat_batch,
+                start_year,
+                start_month,
+                end_year,
+                end_month,
+                start_day,
+                end_day,
+                time_field,
+            ).copy()
     else:
         current_pat_raw = search_epic_imaging_reports(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
@@ -193,26 +235,80 @@ def get_epic_imaging_reports(
             t=t,
         )
 
-    if id_field_name in current_pat_raw.columns:
-        current_pat_raw = current_pat_raw.rename(
-            columns={id_field_name: "client_idcode"},
+    if verbosity >= 1:
+        logger.info(
+            "After epic imaging reports load: %d rows for %s",
+            len(current_pat_raw),
+            current_pat_client_id_code,
         )
 
-    features = pd.DataFrame(
-        data=[current_pat_client_id_code],
-        columns=["client_idcode"],
+    required_columns = {
+        id_field_name: np.nan,
+        time_field: pd.NaT,
+        "document_Name": np.nan,
+    }
+    for col, fill in required_columns.items():
+        if col not in current_pat_raw.columns:
+            current_pat_raw[col] = fill
+
+    if verbosity >= 1:
+        logger.info(
+            "After adding missing columns: %d rows for %s",
+            len(current_pat_raw),
+            current_pat_client_id_code,
+        )
+
+    current_pat_raw["datetime"] = pd.to_datetime(
+        current_pat_raw[time_field],
+        errors="coerce",
+        utc=True,
+        format="mixed",
     )
 
-    if len(current_pat_raw) == 0:
-        return features
+    if verbosity >= 1:
+        logger.info(
+            "After datetime conversion: %d rows for %s",
+            len(current_pat_raw),
+            current_pat_client_id_code,
+        )
 
-    if "document_Name" in current_pat_raw.columns:
-        unique_names = current_pat_raw["document_Name"].dropna().unique()
-        for name_val in unique_names:
-            sanitized_name = "".join(c if c.isalnum() else "_" for c in str(name_val))
-            features[f"epic_imaging_report_{sanitized_name}"] = 1
+    reference_date = pd.Timestamp(
+        year=int(end_year),
+        month=int(end_month),
+        day=int(end_day),
+        tz="UTC",
+    )
 
-    if config_obj.verbosity >= 6:
-        display(features)
+    unique_names = list(current_pat_raw["document_Name"].dropna().unique())
 
-    return features
+    if not unique_names:
+        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+
+    feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
+
+    grouped_data = current_pat_raw.groupby("document_Name")
+
+    for doc_name, group_df in grouped_data:
+        cleaned_df = group_df.dropna(subset=["datetime"]).copy()
+
+        if len(cleaned_df) >= 1:
+            sanitized_name = "".join(c if c.isalnum() else "_" for c in str(doc_name))
+
+            sorted_df = cleaned_df.sort_values(by="datetime", kind="stable")
+            latest_date_object = sorted_df.iloc[-1]["datetime"]
+            delta_days_since_last = max(0, (reference_date - latest_date_object).days)
+
+            feature_dict[f"epic_imaging_report_{sanitized_name}"] = 1
+            feature_dict[f"epic_imaging_report_{sanitized_name}_days_since"] = [
+                delta_days_since_last,
+            ]
+
+    df_features = pd.DataFrame(feature_dict)
+
+    if verbosity >= 6:
+        try:
+            display(df_features)
+        except ImportError:
+            pass
+
+    return df_features
