@@ -14,7 +14,40 @@ from pat2vec.util.parse_date import validate_input_dates
 from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
+
 SEARCH_TERM = "CORE_SmokingStatus"
+
+_NAME_COL = "obscatalogmasteritem_displayname"
+_VALUE_COL = "observation_valuetext_analysed"
+
+_SMOKING_TERM = "smoking_status"
+# Regex patterns, matched case-sensitively as substrings of the status text.
+# "non" covers never-smokers and ex-smokers.
+SMOKING_CATEGORIES = {
+    "current": "Current smoker|Smoker",
+    "non": "Never smoked|Ex-smoker",
+}
+
+
+def prepare_smoking_data(raw_data: pd.DataFrame) -> pd.DataFrame:
+    """Keeps only CORE_SmokingStatus rows that have a status value.
+
+    Args:
+        raw_data: The raw observation data.
+
+    Returns:
+        A copy containing only rows whose display name is `SEARCH_TERM` and
+        whose status value is not null. An empty DataFrame if `raw_data` is
+        empty or lacks the display-name or value column.
+
+    """
+    if raw_data.empty or _NAME_COL not in raw_data.columns:
+        return pd.DataFrame()
+    if _VALUE_COL not in raw_data.columns:
+        return pd.DataFrame()
+
+    data = raw_data[raw_data[_NAME_COL] == SEARCH_TERM].copy()
+    return data.dropna(subset=[_VALUE_COL])
 
 
 def calculate_smoking_features(
@@ -22,43 +55,48 @@ def calculate_smoking_features(
     current_pat_client_id_code: str,
     negate_biochem: bool = False,
 ) -> dict[str, Any]:
-    """Generates binary smoking status features from observation values.
+    """Generates binary smoking status flags from observation values.
 
-    Creates binary flags indicating if a patient has records for being a
-    'Current Smoker' or 'Non-Smoker'.
+    Each flag is 1 if any of the patient's records matches that category's
+    pattern in `SMOKING_CATEGORIES`, else 0. The flags are not time-aware: a
+    patient with both an ex-smoker and a current-smoker record gets both.
 
     Args:
-        features_data (pd.DataFrame): The prepared smoking status data.
-        current_pat_client_id_code (str): The patient's client ID.
-        negate_biochem (bool): If True, returns features with NaN values when
-            no data is available. Defaults to False.
+        features_data: The prepared smoking status data (see
+            `prepare_smoking_data`).
+        current_pat_client_id_code: The patient's client ID.
+        negate_biochem: If True and there is no usable data, return the flags
+            as NaN instead of only `client_idcode`.
 
     Returns:
-        dict[str, Any]: A dictionary of calculated features for smoking status.
+        A dict with `client_idcode` and, if there is usable data (or
+        `negate_biochem` is set), a `smoking_status_<category>` entry per
+        category.
 
     """
-    term = "smoking_status"
-    categories = {
-        "current": "Current smoker|Smoker",
-        "non": "Never smoked|Ex-smoker",
-    }
-
     features: dict[str, Any] = {"client_idcode": current_pat_client_id_code}
 
-    if len(features_data) > 0 and len(features_data.columns) > 0:
-        if "observation_valuetext_analysed" in features_data.columns:
-            value_array = (
-                features_data["observation_valuetext_analysed"].dropna().astype(str)
-            )
-            for suffix, match_str in categories.items():
-                matches = value_array.str.contains(match_str, na=False).astype(int)
-                if not matches.empty:
-                    features[f"{term}_{suffix}"] = int(matches.max())
-                else:
-                    features[f"{term}_{suffix}"] = 0
-    elif negate_biochem:
-        for suffix in categories:
-            features[f"{term}_{suffix}"] = np.nan
+    if features_data.empty or _VALUE_COL not in features_data.columns:
+        if negate_biochem:
+            for suffix in SMOKING_CATEGORIES:
+                features[f"{_SMOKING_TERM}_{suffix}"] = np.nan
+        return features
+
+    values = features_data[_VALUE_COL].dropna().astype(str)
+
+    matched_any = pd.Series(False, index=values.index)
+    for suffix, pattern in SMOKING_CATEGORIES.items():
+        matches = values.str.contains(pattern, na=False)
+        matched_any |= matches
+        features[f"{_SMOKING_TERM}_{suffix}"] = int(matches.any())
+
+    n_unmatched = int((~matched_any).sum())
+    if n_unmatched:
+        logger.info(
+            "%d smoking status value(s) matched no category for %s",
+            n_unmatched,
+            current_pat_client_id_code,
+        )
 
     return features
 
@@ -79,56 +117,46 @@ def search_smoking(
     index_name: str = "observations",
     output_filename: str | None = None,
     overwrite: bool = False,
-    config_obj: Any | None = None,
+    config_obj: Any = None,
 ) -> pd.DataFrame:
     """Searches for CORE_SmokingStatus observations.
 
     Args:
-        cohort_searcher_with_terms_and_search (Optional[Callable]): The function for
-            cohort searching. Defaults to None.
-        client_id_codes (Optional[Union[str, List[str]]]): The client ID code(s) of
-            the patient(s). Defaults to None.
-        observations_time_field (str): The timestamp field for filtering
-            observations. Defaults to 'observationdocument_recordeddtm'.
-        fields_override (Optional[List[str]]): A list of fields to override the
-            default `SMOKING_FIELDS`. Defaults to None.
-        start_year (Union[int, str]): Start year for the search. Defaults to 1995.
-        start_month (Union[int, str]): Start month for the search. Defaults to 1.
-        start_day (Union[int, str]): Start day for the search. Defaults to 1.
-        end_year (Union[int, str]): End year for the search. Defaults to None (today).
-        end_month (Union[int, str]): End month for the search. Defaults to None (today).
-        end_day (Union[int, str]): End day for the search. Defaults to None (today).
-        additional_custom_search_string (Optional[str]): An additional string to
-            append to the search query. Defaults to None.
-        client_idcode_term_name (str): The name of the client ID code field in
-            the index. Defaults to "client_idcode.keyword".
-        index_name (str): The name of the Elasticsearch index to search.
-            Defaults to "observations".
-        output_filename (Optional[str]): The filename or path to a CSV file to
-            load from or save to. Defaults to None (no caching).
-        overwrite (bool): If True, perform the search even if `output_filename`
-            exists. Defaults to False.
-        config_obj (Optional[object]): Configuration object containing root_path.
-            Defaults to None.
+        cohort_searcher_with_terms_and_search: The function for cohort searching.
+        client_id_codes: One client ID code or a list of them.
+        observations_time_field: The timestamp field used for the date window.
+        fields_override: Fields to use instead of the default `SMOKING_FIELDS`.
+        start_year: Start year. Defaults to 1995.
+        start_month: Start month. Defaults to 1.
+        start_day: Start day. Defaults to 1.
+        end_year: End year. Defaults to None (today).
+        end_month: End month. Defaults to None (today).
+        end_day: End day. Defaults to None (today).
+        additional_custom_search_string: An extra query clause.
+        client_idcode_term_name: The name of the client ID code field in the
+            index.
+        index_name: The Elasticsearch index to search.
+        output_filename: Optional CSV file to load from or save to. Defaults to
+            None (no caching). A cached file is returned as-is and is not keyed
+            on patients, dates or fields, so only use it for a fixed query.
+        overwrite: If True, search even if `output_filename` exists.
+        config_obj: Configuration object containing root_path and proj_name.
 
     Returns:
-        pd.DataFrame: A DataFrame containing the raw smoking status observation data.
+        A DataFrame containing the raw smoking status observation data.
 
     Raises:
-        ValueError: If `cohort_searcher_with_terms_and_search` or `client_id_codes`
-            is None.
+        ValueError: If the searcher or `client_id_codes` is None, or if the end
+            date components are only partially provided.
 
     """
-    now = pd.Timestamp.now(tz="UTC").normalize()
-
-    if end_year is None and end_month is None and end_day is None:
-        end_year, end_month, end_day = now.year, now.month, now.day
-    else:
-        if end_year is None or end_month is None or end_day is None:
-            msg = (
-                "end_year, end_month, and end_day must all be None or all be provided."
-            )
-            raise ValueError(msg)
+    end_parts = (end_year, end_month, end_day)
+    if all(part is None for part in end_parts):
+        today = pd.Timestamp.now(tz="UTC")
+        end_year, end_month, end_day = today.year, today.month, today.day
+    elif any(part is None for part in end_parts):
+        msg = "end_year, end_month, and end_day must all be None or all be provided."
+        raise ValueError(msg)
 
     if (
         output_filename
@@ -156,13 +184,15 @@ def search_smoking(
     if isinstance(client_id_codes, str):
         client_id_codes = [client_id_codes]
 
-    start_year, start_month, start_day, end_yr, end_mon, end_dy = validate_input_dates(
-        int(start_year),
-        int(start_month),
-        int(start_day),
-        int(end_year),
-        int(end_month),
-        int(end_day),
+    start_year, start_month, start_day, end_year, end_month, end_day = (
+        validate_input_dates(
+            int(start_year),
+            int(start_month),
+            int(start_day),
+            int(end_year),
+            int(end_month),
+            int(end_day),
+        )
     )
 
     search_string = build_search_string(
@@ -170,22 +200,18 @@ def search_smoking(
         start_year=start_year,
         start_month=start_month,
         start_day=start_day,
-        end_year=end_yr,
-        end_month=end_mon,
-        end_day=end_dy,
+        end_year=end_year,
+        end_month=end_month,
+        end_day=end_day,
         additional_custom_search_string=additional_custom_search_string,
         search_filter_term=SEARCH_TERM,
     )
-
-    fields_to_use = SMOKING_FIELDS
-    if fields_override:
-        fields_to_use = fields_override
 
     return execute_search(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
         client_id_codes=client_id_codes,
         time_field=observations_time_field,
-        fields_list=fields_to_use,
+        fields_list=fields_override or SMOKING_FIELDS,
         index_name=index_name,
         search_string=search_string,
         output_filename=output_filename,
@@ -197,28 +223,31 @@ def search_smoking(
 
 def get_current_pat_smoking(
     current_pat_client_id_code: str,
-    target_date_range: tuple[tuple[int, int], tuple[int, int]],
+    target_date_range: tuple,
     pat_batch: pd.DataFrame,
-    config_obj: Any | None = None,
+    config_obj: Any = None,
     cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
 ) -> pd.DataFrame:
     """Retrieves CORE_SmokingStatus features for a patient within a date range.
 
-    This function fetches smoking status observation data, either from a pre-loaded
-    batch or by searching Elasticsearch, and then creates binary features indicating
-    the presence of records for different smoking statuses.
+    Fetches smoking status observations from a pre-loaded batch or by searching,
+    then creates binary flags for whether the patient has a record of being a
+    current smoker or a non-smoker (see `calculate_smoking_features`).
 
     Args:
-        current_pat_client_id_code (str): The client ID code of the patient.
-        target_date_range (Tuple): A tuple representing the target date range.
-        pat_batch (pd.DataFrame): The DataFrame containing patient data for batch mode.
-        config_obj (Optional[object]): Configuration object with settings like
-            `batch_mode` and `negate_biochem`. Defaults to None.
-        cohort_searcher_with_terms_and_search (Optional[Callable]): The function for
-            cohort searching. Defaults to None.
+        current_pat_client_id_code: The client ID code of the patient.
+        target_date_range: The date range, in whatever form
+            `get_start_end_year_month` accepts.
+        pat_batch: The DataFrame containing patient data for batch mode.
+        config_obj: Configuration object (`batch_mode`, `verbosity`,
+            `observations_time_field`, `client_idcode_term_name`,
+            `negate_biochem`).
+        cohort_searcher_with_terms_and_search: The function for cohort searching.
 
     Returns:
-        pd.DataFrame: A DataFrame containing smoking status features for the patient.
+        A single-row DataFrame of smoking status features. With no usable data,
+        only `client_idcode` is returned, or NaN-filled flags if
+        `config_obj.negate_biochem` is set.
 
     Raises:
         ValueError: If `config_obj` is None.
@@ -247,12 +276,12 @@ def get_current_pat_smoking(
         skip_if_disabled=["smoking"],
     )
 
-    start_year, start_month, end_year, end_month, start_day, end_day = (
-        get_start_end_year_month(target_date_range, config_obj=config_obj)
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
     )
 
     if batch_mode:
-        # Guard against empty_pat_batch with no columns before filtering
         if pat_batch.empty and len(pat_batch.columns) == 0:
             current_pat_smoking = pd.DataFrame()
         else:
@@ -266,6 +295,12 @@ def get_current_pat_smoking(
                 end_day,
                 observations_time_field,
             ).copy()
+            # A batch may hold several patients; keep only this one.
+            if "client_idcode" in current_pat_smoking.columns:
+                current_pat_smoking = current_pat_smoking[
+                    current_pat_smoking["client_idcode"].astype(str)
+                    == str(current_pat_client_id_code)
+                ]
     else:
         current_pat_smoking = search_smoking(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
@@ -293,60 +328,12 @@ def get_current_pat_smoking(
             current_pat_client_id_code,
         )
 
-    # Add required columns as scalars to maintain empty frame or existing column count
-    required_columns = {
-        "obscatalogmasteritem_displayname": np.nan,
-        "observation_valuetext_analysed": np.nan,
-        observations_time_field: pd.NaT,
-    }
-    for col, fill in required_columns.items():
-        if col not in current_pat_smoking.columns:
-            current_pat_smoking[col] = fill
-
-    # Ensure 'datetime' column is always a proper datetime object
-    if observations_time_field in current_pat_smoking.columns:
-        current_pat_smoking["datetime"] = pd.to_datetime(
-            current_pat_smoking[observations_time_field],
-            errors="coerce",
-            utc=True,
-            format="mixed",
-        )
-
-    smoking_itemname_list = list(
-        current_pat_smoking["obscatalogmasteritem_displayname"].dropna().unique(),
+    features = calculate_smoking_features(
+        prepare_smoking_data(current_pat_smoking),
+        current_pat_client_id_code,
+        negate_biochem=bool(getattr(config_obj, "negate_biochem", False)),
     )
-
-    if not smoking_itemname_list or SEARCH_TERM not in smoking_itemname_list:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-
-    # Filter for valid CORE_SmokingStatus records
-    current_pat_smoking = current_pat_smoking[
-        current_pat_smoking["obscatalogmasteritem_displayname"] == SEARCH_TERM
-    ].copy()
-
-    if current_pat_smoking.empty:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-
-    value_series = (
-        current_pat_smoking["observation_valuetext_analysed"].dropna().astype(str)
-    )
-
-    term = "smoking_status"
-    categories = {
-        "current": "Current smoker|Smoker",
-        "non": "Never smoked|Ex-smoker",
-    }
-
-    feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
-
-    for suffix, match_str in categories.items():
-        matches = value_series.str.contains(match_str, na=False).astype(int)
-        if not matches.empty:
-            feature_dict[f"{term}_{suffix}"] = [int(matches.max())]
-        else:
-            feature_dict[f"{term}_{suffix}"] = [0]
-
-    df_unique_filtered = pd.DataFrame(feature_dict)
+    df_unique_filtered = pd.DataFrame({key: [val] for key, val in features.items()})
 
     if verbosity >= 6:
         try:
@@ -361,22 +348,3 @@ def get_current_pat_smoking(
 
 get_smoking_features = get_current_pat_smoking
 get_smoking = get_current_pat_smoking
-
-
-def prepare_smoking_data(raw_data: pd.DataFrame) -> pd.DataFrame:
-    """Filters for valid CORE_SmokingStatus records and drops NAs.
-
-    Args:
-        raw_data (pd.DataFrame): The raw observation data.
-
-    Returns:
-        pd.DataFrame: A cleaned DataFrame containing only valid smoking status records.
-
-    Raises:
-        KeyError: If required columns are missing from the input DataFrame.
-
-    """
-    if raw_data.empty or "obscatalogmasteritem_displayname" not in raw_data.columns:
-        return pd.DataFrame()
-    data = raw_data[raw_data["obscatalogmasteritem_displayname"] == SEARCH_TERM].copy()
-    return data.dropna(subset=["observation_valuetext_analysed"])

@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -11,73 +12,153 @@ from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
 
 logger = logging.getLogger(__name__)
 
+_NAME_COL = "pretty_name"
+_DEFAULT_TIME_FIELD = "updatetime"
+# Used, in this order, if the configured time column is missing from the data.
+_TIME_FIELD_FALLBACKS = (
+    "basicobs_entered",
+    "observationdocument_recordeddtm",
+    "document_CreatedWhen",
+    "document_CollectedDate",
+)
+
+
+def _epr_annotation_features(
+    patient_id: str,
+    batch: pd.DataFrame | None,
+    window: tuple[int, int, int, int, int, int],
+    time_column: str,
+    filter_arguments: Any,
+) -> pd.DataFrame:
+    """Count features for one patient's EPR annotations inside the date window."""
+    id_only = pd.DataFrame({"client_idcode": [patient_id]})
+
+    if batch is None or batch.empty:
+        return id_only
+
+    # Taken from the whole batch, before any filtering, so the helper always
+    # sees the same expected names.
+    expected_names = None
+    if _NAME_COL in batch.columns:
+        expected_names = batch[_NAME_COL].dropna().unique()
+
+    # A batch may hold several patients; keep only this one.
+    if "client_idcode" in batch.columns:
+        annotations = batch[
+            batch["client_idcode"].astype(str) == str(patient_id)
+        ].copy()
+    else:
+        annotations = batch.copy()
+    if annotations.empty:
+        return id_only
+
+    if filter_arguments:
+        from pat2vec.util.post_processing_annotations import filter_annot_dataframe2
+
+        annotations = filter_annot_dataframe2(annotations, filter_arguments)
+        if annotations.empty:
+            return id_only
+
+    # If the configured time column is missing, use the first fallback present.
+    # (Renaming only when it is missing avoids creating duplicate columns.)
+    if time_column not in annotations.columns:
+        for alt_col in _TIME_FIELD_FALLBACKS:
+            if alt_col in annotations.columns:
+                annotations = annotations.rename(columns={alt_col: time_column})
+                break
+
+    if time_column not in annotations.columns:
+        logger.warning(
+            "EPR annotations have no '%s' column or fallback; no features for %s",
+            time_column,
+            patient_id,
+        )
+        return id_only
+
+    for col in (_NAME_COL, "cui"):
+        if col not in annotations.columns:
+            annotations[col] = np.nan
+
+    start_year, start_month, end_year, end_month, start_day, end_day = window
+    filtered = filter_dataframe_by_timestamp(
+        annotations,
+        start_year,
+        start_month,
+        end_year,
+        end_month,
+        start_day,
+        end_day,
+        time_column,
+        dropna=True,
+    ).copy()
+
+    if filtered.empty:
+        return id_only
+
+    return calculate_pretty_name_count_features(
+        filtered,
+        suffix="epr",
+        patient_id=patient_id,
+        expected_names=expected_names,
+    )
+
 
 def get_current_pat_annotations(
     current_pat_client_id_code: str,
     target_date_range: tuple,
     batch_epr_docs_annotations: pd.DataFrame | None,
-    config_obj: object | None = None,
-    t: object | None = None,
-    cohort_searcher_with_terms_and_search: Callable | None = None,
-    cat: object | None = None,
+    config_obj: Any = None,
+    t: Any = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+    cat: Any = None,
 ) -> pd.DataFrame:
-    """Retrieves and processes EPR document annotations for a patient.
+    """Retrieves count features from a patient's EPR document annotations.
 
-    This function filters a batch of pre-existing EPR document annotations for a
-    specific patient within a given date range. It then calculates count-based
-    features from the 'pretty_name' of the annotations.
+    Selects the patient's rows from a pre-existing batch of annotations, applies
+    the optional annotation filters from the config, keeps rows inside the
+    target date window, and computes count features from their `pretty_name`
+    values. The batch is used whatever `batch_mode` is set to.
 
     Args:
-        current_pat_client_id_code (str): The unique identifier for the patient.
-        target_date_range (Tuple): A tuple containing the start and end dates for
-            filtering annotations as (start_year, start_month, end_year, end_month).
-            Used with config_obj to determine date range.
-        batch_epr_docs_annotations (Optional[pd.DataFrame]): DataFrame containing
-            EPR document annotations for a batch of patients. Can be None if no
-            batch data is available.
-        config_obj (Optional[object]): Configuration object with settings such as
-            `batch_mode`, `verbosity`, `start_time`, and optionally
-            `filter_arguments`. Required for determining processing behavior.
-        t (Optional[object]): A progress bar object for updating status during
-            processing. Defaults to None.
-        cohort_searcher_with_terms_and_search (Optional[Callable]): Optional callable
-            search function for direct database queries. Currently unused but included
-            for API consistency. Defaults to None.
-        cat (Optional[object]): Optional MedCAT object for annotation processing.
-            Currently unused but included for API consistency. Defaults to None.
+        current_pat_client_id_code: The unique identifier for the patient.
+        target_date_range: The date range, in whatever form
+            `get_start_end_year_month` accepts.
+        batch_epr_docs_annotations: Annotations for a batch of patients, or None.
+            If a `client_idcode` column is present, only this patient's rows are
+            used.
+        config_obj: Configuration object (`verbosity`, `start_time`,
+            `annotations_time_field`, and optionally `filter_arguments`).
+            Cannot be None.
+        t: Optional progress bar object.
+        cohort_searcher_with_terms_and_search: Unused. Kept for signature
+            compatibility.
+        cat: Unused. Kept for signature compatibility.
 
     Returns:
-        pd.DataFrame: A DataFrame containing the calculated annotation features for
-            the specified patient. Includes 'client_idcode' column and count-based
-            features derived from 'pretty_name' values (e.g., epr_pretty_name_X).
+        A single-row DataFrame with `client_idcode` and count features derived
+        from `pretty_name`. If the patient has no annotations in the window,
+        only `client_idcode` is returned.
 
     Raises:
         ValueError: If `config_obj` is None.
-        TypeError: If `batch_epr_docs_annotations` is provided and is not a
-            pandas DataFrame.
-
-    Examples:
-        >>> config = ConfigObject(batch_mode=True, verbosity=0)
-        >>> result = get_current_pat_annotations(
-        ...     current_pat_client_id_code="12345",
-        ...     target_date_range=(2020, 1, 2021, 12),
-        ...     batch_epr_docs_annotations=batch_df,
-        ...     config_obj=config
-        ... )
+        TypeError: If `batch_epr_docs_annotations` is neither None nor a
+            DataFrame.
 
     """
     if config_obj is None:
         msg = "config_obj cannot be None."
         raise ValueError(msg)
+    if batch_epr_docs_annotations is not None and not isinstance(
+        batch_epr_docs_annotations,
+        pd.DataFrame,
+    ):
+        msg = "batch_epr_docs_annotations must be a pandas DataFrame or None."
+        raise TypeError(msg)
 
-    batch_mode = bool(getattr(config_obj, "batch_mode", False))
     start_time = getattr(config_obj, "start_time", None)
     verbosity = getattr(config_obj, "verbosity", 0)
-    time_column = getattr(
-        config_obj,
-        "annotations_time_field",
-        "updatetime",
-    )
+    time_column = getattr(config_obj, "annotations_time_field", _DEFAULT_TIME_FIELD)
+    filter_arguments = getattr(config_obj, "filter_arguments", None)
 
     update_pbar(
         current_pat_client_id_code=current_pat_client_id_code,
@@ -90,118 +171,33 @@ def get_current_pat_annotations(
         skip_if_disabled=["annotations"],
     )
 
-    start_year, start_month, end_year, end_month, start_day, end_day = (
-        get_start_end_year_month(target_date_range, config_obj=config_obj)
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
     )
 
-    if batch_mode:
-        if (
-            batch_epr_docs_annotations is not None
-            and not batch_epr_docs_annotations.empty
-        ):
-            current_pat_annotations = batch_epr_docs_annotations.copy()
-        else:
-            current_pat_annotations = pd.DataFrame()
-    else:
-        current_pat_annotations = pd.DataFrame()
-
-    # Apply annotation filters if provided in config_obj
-    if hasattr(config_obj, "filter_arguments") and config_obj.filter_arguments:
-        from pat2vec.util.post_processing_annotations import filter_annot_dataframe2
-
-        current_pat_annotations = filter_annot_dataframe2(
-            current_pat_annotations,
-            config_obj.filter_arguments,
-        )
-
-    # Add required columns as scalars to maintain empty frame or existing column count
-    required_columns = {
-        "pretty_name": np.nan,
-        "cui": np.nan,
-        time_column: pd.NaT,
-    }
-    for col, fill in required_columns.items():
-        if col not in current_pat_annotations.columns:
-            current_pat_annotations[col] = fill
-
-    # Ensure 'datetime' column is always a proper datetime object
-    if time_column in current_pat_annotations.columns:
-        current_pat_annotations["datetime"] = pd.to_datetime(
-            current_pat_annotations[time_column],
-            errors="coerce",
-            utc=True,
-            format="mixed",
-        )
-
-    # Get all unique pretty names from the full batch for expected_names
-    # This ensures even when filtered results are empty, we have consistent feature structure
-    unique_pretty_names = None
-    if (
-        batch_epr_docs_annotations is not None
-        and not batch_epr_docs_annotations.empty
-        and "pretty_name" in batch_epr_docs_annotations.columns
-    ):
-        unique_pretty_names = (
-            batch_epr_docs_annotations["pretty_name"].dropna().unique()
-        )
-
-    # Filter the batch_epr_docs_annotations DataFrame based on the target_date_range
-    if not current_pat_annotations.empty:
-        # Standardize time column names to 'updatetime' for EPR document annotations
-        if time_column not in current_pat_annotations.columns:
-            time_columns_to_check = [
-                ("basicobs_entered", time_column),
-                ("observationdocument_recordeddtm", time_column),
-                ("document_CreatedWhen", time_column),
-                ("document_CollectedDate", time_column),
-            ]
-            for old_col, new_col in time_columns_to_check:
-                if old_col in current_pat_annotations.columns:
-                    current_pat_annotations = current_pat_annotations.rename(
-                        columns={old_col: new_col},
-                    )
-
-        # Filter the dataframe based on the target date range
-        filtered_batch_epr_docs_annotations = filter_dataframe_by_timestamp(
-            current_pat_annotations,
-            start_year,
-            start_month,
-            end_year,
-            end_month,
-            start_day,
-            end_day,
-            time_column,
-            dropna=True,
-        ).copy()
-    else:
-        filtered_batch_epr_docs_annotations = pd.DataFrame()
+    df_pat_target = _epr_annotation_features(
+        current_pat_client_id_code,
+        batch_epr_docs_annotations,
+        (start_year, start_month, end_year, end_month, start_day, end_day),
+        time_column,
+        filter_arguments,
+    )
 
     if verbosity >= 1:
         logger.info(
-            "After annotations load: %d rows for %s",
-            len(filtered_batch_epr_docs_annotations),
+            "After annotations: %d feature column(s) for %s",
+            len(df_pat_target.columns),
             current_pat_client_id_code,
         )
 
-    if not filtered_batch_epr_docs_annotations.empty:
-        # Calculate pretty name count features for the filtered dataframe
-        df_pat_target = calculate_pretty_name_count_features(
-            filtered_batch_epr_docs_annotations,
-            suffix="epr",
-            patient_id=current_pat_client_id_code,
-            expected_names=unique_pretty_names,
-        )
-    else:
-        # When filtered annotations are empty, return just client_idcode (no features)
-        df_pat_target = pd.DataFrame(
-            data=[current_pat_client_id_code],
-            columns=["client_idcode"],
-        )
-
     if verbosity >= 6:
-        from IPython.display import display
+        try:
+            from IPython.display import display
 
-        display(df_pat_target)
+            display(df_pat_target)
+        except ImportError:
+            pass
 
     return df_pat_target
 
@@ -210,35 +206,26 @@ def get_current_pat_annotations_features(
     current_pat_client_id_code: str,
     target_date_range: tuple,
     pat_batch: pd.DataFrame,
-    config_obj: object | None = None,
-    cohort_searcher_with_terms_and_search: Callable | None = None,
+    config_obj: Any = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
 ) -> pd.DataFrame:
-    """Retrieves and processes EPR document annotations for a patient.
-
-    This function is a wrapper around get_current_pat_annotations() that provides
-    feature extraction capabilities. It filters pre-existing EPR document annotations
-    for a specific patient within a given date range, and calculates count-based
-    features from the 'pretty_name' of the annotations.
+    """Wrapper around `get_current_pat_annotations` that takes the batch as `pat_batch`.
 
     Args:
-        current_pat_client_id_code (str): The unique identifier for the patient.
-        target_date_range (Tuple[int, int, int, int, int, int]): A tuple representing
-            the target date range as (start_year, start_month, end_year, end_month,
-            start_day, end_day).
-        pat_batch (pd.DataFrame): The DataFrame containing patient data for batch mode.
-        config_obj (Optional[object]): Configuration object containing batch_mode,
-            verbosity, and other settings. Defaults to None.
-        cohort_searcher_with_terms_and_search (Optional[Callable]): Optional callable
-            search function for direct database queries. Currently unused but included
-            for API consistency. Defaults to None.
+        current_pat_client_id_code: The unique identifier for the patient.
+        target_date_range: Passed unchanged to `get_current_pat_annotations`.
+        pat_batch: The annotations DataFrame for batch mode.
+        config_obj: Configuration object. Cannot be None.
+        cohort_searcher_with_terms_and_search: Unused. Kept for signature
+            compatibility.
 
     Returns:
-        pd.DataFrame: A DataFrame containing the calculated annotation features for
-            the specified patient. Includes 'client_idcode' column and count-based
-            features derived from 'pretty_name' values (e.g., epr_pretty_name_X).
+        The patient's annotation features, as returned by
+        `get_current_pat_annotations`.
 
     Raises:
         ValueError: If `config_obj` is None.
+        TypeError: If `pat_batch` is neither None nor a DataFrame.
 
     """
     return get_current_pat_annotations(

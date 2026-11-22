@@ -1,72 +1,125 @@
 import logging
 from collections.abc import Callable
+from typing import Any
 
 import pandas as pd
 
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
-from pat2vec.util.methods_annotation import (
-    calculate_pretty_name_count_features,
-)
+from pat2vec.util.methods_annotation import calculate_pretty_name_count_features
 from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
 
 logger = logging.getLogger(__name__)
+
+_NAME_COL = "pretty_name"
+_DEFAULT_TIME_FIELD = "observationdocument_recordeddtm"
+
+
+def _annotation_features(
+    patient_id: str,
+    annotations: pd.DataFrame | None,
+    window: tuple[int, int, int, int, int, int],
+    time_field: str,
+) -> pd.DataFrame:
+    """Count features for one patient's annotations inside the date window."""
+    id_only = pd.DataFrame({"client_idcode": [patient_id]})
+
+    if annotations is None or annotations.empty:
+        return id_only
+
+    # Taken from the whole batch, before filtering to this patient and window,
+    # so the helper always sees the same expected names.
+    expected_names = None
+    if _NAME_COL in annotations.columns:
+        expected_names = annotations[_NAME_COL].dropna().unique()
+
+    # A batch may hold several patients; keep only this one.
+    if "client_idcode" in annotations.columns:
+        annotations = annotations[
+            annotations["client_idcode"].astype(str) == str(patient_id)
+        ]
+        if annotations.empty:
+            return id_only
+
+    if time_field not in annotations.columns:
+        msg = (
+            f"Annotations have no '{time_field}' column to filter by "
+            f"(columns: {list(annotations.columns)})."
+        )
+        raise ValueError(msg)
+
+    start_year, start_month, end_year, end_month, start_day, end_day = window
+    filtered = filter_dataframe_by_timestamp(
+        annotations,
+        start_year,
+        start_month,
+        end_year,
+        end_month,
+        start_day,
+        end_day,
+        time_field,
+        dropna=True,
+    ).copy()
+
+    if filtered.empty:
+        return id_only
+
+    return calculate_pretty_name_count_features(
+        filtered,
+        suffix="mct",
+        patient_id=patient_id,
+        expected_names=expected_names,
+    )
 
 
 def get_current_pat_annotations_mrc_cs(
     current_pat_client_id_code: str,
     target_date_range: tuple,
     batch_mct_docs_annotations: pd.DataFrame | None,
-    config_obj: object | None = None,
-    t: object | None = None,
-    cohort_searcher_with_terms_and_search: Callable | None = None,
-    cat: object | None = None,
+    config_obj: Any = None,
+    t: Any = None,
+    cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
+    cat: Any = None,
 ) -> pd.DataFrame:
-    """Retrieves and processes MRC document annotations for a patient.
+    """Retrieves count features from a patient's MRC document annotations.
 
-    This function filters a batch of pre-existing MRC (Minimum-Risk-of-Bias
-    Clinical Synopsis) document annotations for a specific patient within a
-    given date range. It then calculates count-based features from the
-    'pretty_name' of the annotations.
+    Selects the patient's rows from a pre-existing batch of annotations, keeps
+    those inside the target date window, and computes count features from their
+    `pretty_name` values.
 
     Args:
-    ----
-        current_pat_client_id_code (str): The unique identifier for the patient.
-        target_date_range (Tuple): The date range to filter annotations by.
-        batch_mct_docs_annotations (Optional[pd.DataFrame]): DataFrame containing
-            MCT document annotations for a batch of patients.
-        config_obj (Optional[object]): Configuration object with settings such as
-            `verbosity` and `start_time`. Defaults to None.
-        t (Optional[object]): A progress bar object for updating status. Defaults
-            to None.
-        cohort_searcher_with_terms_and_search (Optional[Callable]): Placeholder
-            for a cohort searcher function, unused in this implementation.
-            Defaults to None.
-        cat (Optional[object]): Placeholder for a MedCAT object, unused in this
-            implementation. Defaults to None.
+        current_pat_client_id_code: The unique identifier for the patient.
+        target_date_range: The date range, in whatever form
+            `get_start_end_year_month` accepts.
+        batch_mct_docs_annotations: Annotations for a batch of patients. Needs a
+            `pretty_name` column and the configured time column. If a
+            `client_idcode` column is present, only this patient's rows are used.
+        config_obj: Configuration object (`verbosity`, `start_time`,
+            `annotations_time_field`). Cannot be None.
+        t: Optional progress bar object.
+        cohort_searcher_with_terms_and_search: Unused. Kept for signature
+            compatibility.
+        cat: Unused. Kept for signature compatibility.
 
     Returns:
-    -------
-        pd.DataFrame: A DataFrame containing the calculated annotation features
-            for the specified patient. If no annotations are found, a DataFrame
-            with only the 'client_idcode' is returned.
+        A single-row DataFrame of annotation count features. If the patient has
+        no annotations in the window, only `client_idcode` is returned.
 
     Raises:
-    ------
-        ValueError: If `config_obj` is None.
+        ValueError: If `config_obj` is None, or if the annotations lack the
+            configured time column.
 
     """
     if config_obj is None:
-        msg = "config_obj cannot be None. Please provide a valid configuration. (get_current_pat_annotations_mrc_cs)"
+        msg = (
+            "config_obj cannot be None. Please provide a valid configuration. "
+            "(get_current_pat_annotations_mrc_cs)"
+        )
         raise ValueError(msg)
 
     start_time = getattr(config_obj, "start_time", None)
     verbosity = getattr(config_obj, "verbosity", 0)
-    time_field = getattr(
-        config_obj,
-        "annotations_time_field",
-        "observationdocument_recordeddtm",
-    )
+    time_field = getattr(config_obj, "annotations_time_field", _DEFAULT_TIME_FIELD)
 
     update_pbar(
         current_pat_client_id_code=current_pat_client_id_code,
@@ -78,52 +131,17 @@ def get_current_pat_annotations_mrc_cs(
         n_docs_to_annotate=None,
     )
 
-    start_year, start_month, end_year, end_month, start_day, end_day = (
-        get_start_end_year_month(target_date_range, config_obj=config_obj)
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
     )
 
-    # Get all unique pretty names from the full batch for expected_names
-    # This ensures even when filtered results are empty, we have consistent feature structure
-    unique_pretty_names = None
-    if (
-        batch_mct_docs_annotations is not None
-        and not batch_mct_docs_annotations.empty
-        and "pretty_name" in batch_mct_docs_annotations.columns
-    ):
-        unique_pretty_names = (
-            batch_mct_docs_annotations["pretty_name"].dropna().unique()
-        )
-
-    filtered_batch_mct_docs_annotations = None
-    if batch_mct_docs_annotations is not None and len(batch_mct_docs_annotations) > 0:
-        filtered_batch_mct_docs_annotations = filter_dataframe_by_timestamp(
-            batch_mct_docs_annotations,
-            start_year,
-            start_month,
-            end_year,
-            end_month,
-            start_day,
-            end_day,
-            time_field,
-            dropna=True,
-        )
-
-    if (
-        filtered_batch_mct_docs_annotations is not None
-        and len(filtered_batch_mct_docs_annotations) > 0
-    ):
-        df_pat_target = calculate_pretty_name_count_features(
-            filtered_batch_mct_docs_annotations,
-            suffix="mct",
-            patient_id=current_pat_client_id_code,
-            expected_names=unique_pretty_names,
-        )
-    else:
-        # When filtered annotations are empty, return just client_idcode (no features)
-        df_pat_target = pd.DataFrame(
-            data=[current_pat_client_id_code],
-            columns=["client_idcode"],
-        )
+    df_pat_target = _annotation_features(
+        current_pat_client_id_code,
+        batch_mct_docs_annotations,
+        (start_year, start_month, end_year, end_month, start_day, end_day),
+        time_field,
+    )
 
     if verbosity >= 6:
         try:
