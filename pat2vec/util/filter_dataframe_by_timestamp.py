@@ -48,7 +48,10 @@ def filter_dataframe_by_timestamp(
     df_copy = df.copy()
 
     def _parse_to_utc(value):
-        if pd.isna(value) or value is None:
+        is_na = pd.isna(value)
+        if hasattr(is_na, "__iter__") and not isinstance(is_na, str):
+            is_na = is_na.any() if len(is_na) > 0 else False
+        if is_na or value is None:
             return pd.NaT
         try:
             ts = pd.Timestamp(value)

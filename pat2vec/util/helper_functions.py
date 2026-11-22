@@ -85,7 +85,10 @@ def normalize_datetime_column(series: pd.Series) -> pd.Series:
     """
 
     def normalize_value(val):
-        if pd.isna(val) or val is None or val is pd.NaT:
+        is_na = pd.isna(val)
+        if hasattr(is_na, "__iter__") and not isinstance(is_na, str):
+            is_na = is_na.any() if len(is_na) > 0 else False
+        if is_na or val is None or val is pd.NaT:
             return ""
         try:
             dt = pd.to_datetime(val, utc=True)
