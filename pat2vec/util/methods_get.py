@@ -1236,9 +1236,9 @@ def add_offset_column(
         if not str_value or str_value.lower() in ["nan", "nat", "none", "null"]:
             return pd.NaT
 
-        # Method 1: Try pandas to_datetime
+        # Method 1: Try pandas to_datetime with dayfirst=True for DD/MM/YYYY format
         try:
-            result = pd.to_datetime(str_value)
+            result = pd.to_datetime(str_value, dayfirst=True)
             if pd.notna(result):
                 return result
         except Exception:
@@ -1253,16 +1253,16 @@ def add_offset_column(
             except Exception:
                 continue
 
-        # Method 3: Try dateutil parser (fuzzy parsing)
+        # Method 3: Try dateutil parser (fuzzy parsing) with dayfirst=True
         try:
-            result = parse(str_value, fuzzy=True)
+            result = parse(str_value, fuzzy=True, dayfirst=True)
             return pd.to_datetime(result)
         except Exception:
             pass
 
-        # Method 4: Try pandas to_datetime with errors='coerce'
+        # Method 4: Try pandas to_datetime with errors='coerce' and dayfirst=True
         try:
-            result = pd.to_datetime(str_value, errors="coerce")
+            result = pd.to_datetime(str_value, errors="coerce", dayfirst=True)
             if pd.notna(result):
                 return result
         except Exception:
