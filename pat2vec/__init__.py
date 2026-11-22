@@ -207,11 +207,7 @@ from .pat2vec_get_methods.get_method_demographics import (
     get_demographics3_batch,
 )
 from .pat2vec_get_methods.get_method_diagnostics import (
-    calculate_diagnostic_features,
-    COLUMNS_TO_DROP,
-    create_diagnostic_features_dataframe,
     get_current_pat_diagnostics,
-    prepare_diagnostic_datetime,
     search_diagnostic_orders,
 )
 from .pat2vec_get_methods.get_method_drugs import (
@@ -1717,7 +1713,6 @@ __all__ = [
     "calculate_core_o2_features",
     "calculate_core_resus_features",
     "calculate_covid_features",
-    "calculate_diagnostic_features",
     "calculate_drug_features",
     "calculate_height_features",
     "calculate_hospital_site_features",
@@ -1825,7 +1820,6 @@ __all__ = [
     "create_argument_parser",
     "create_config_from_tables",
     "create_credentials_file",
-    "create_diagnostic_features_dataframe",
     "create_drug_features_dataframe",
     "create_empty_batch",
     "create_empty_epr_batch",
@@ -2247,7 +2241,6 @@ __all__ = [
     "populate_elastic_with_dummy_data",
     "predict_with_custom_threshold",
     "prefetch_batches",
-    "prepare_diagnostic_datetime",
     "prepare_drug_datetime",
     "prepare_hospital_site_data",
     "prepare_smoking_data",
