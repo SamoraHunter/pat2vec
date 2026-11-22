@@ -242,8 +242,8 @@ def get_epic_patients(
     current_pat_raw["datetime"] = pd.to_datetime(
         current_pat_raw[time_field],
         errors="coerce",
-        utc=True,
-        format="mixed",
+        utc=False,
+        format=None,
     )
 
     if verbosity >= 1:
@@ -324,14 +324,12 @@ def get_epic_patients(
                 else:
                     features["epic_pat_deceased"] = 0
 
-    grouped_features = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-
     if verbosity >= 6:
         try:
             from IPython.display import display
 
-            display(grouped_features)
+            display(features)
         except ImportError:
             pass
 
-    return grouped_features
+    return features

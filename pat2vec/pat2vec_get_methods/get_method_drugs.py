@@ -370,63 +370,68 @@ def get_current_pat_drugs(
 
     main_options = getattr(config_obj, "main_options", None) or {}
     if main_options.get("epic_orders", False):
-        if verbosity >= 1:
-            logger.info("Fetching Epic Orders for drugs.")
+        if cohort_searcher_with_terms_and_search is not None:
+            if verbosity >= 1:
+                logger.info("Fetching Epic Orders for drugs.")
 
-        epic_order_data = search_epic_orders(
-            cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
-            patient_durable_keys=current_pat_client_id_code,
-            id_field_name="document_PatientDurableKey",
-            time_field="document_UpdatedWhen",
-            fields_override=[
-                "document_PatientDurableKey",
-                "document_UpdatedWhen",
-                "document_Name",
-                "document_Content",
-                "document_OrderClass",
-                "id",
-            ],
-            start_year=start_year,
-            start_month=start_month,
-            start_day=start_day,
-            end_year=end_year,
-            end_month=end_month,
-            end_day=end_day,
-            additional_custom_search_string='document_OrderClass:("Medication")',
-            index_name="epic_orders",
-            output_filename=None,
-            config_obj=config_obj,
-        )
-
-        if not epic_order_data.empty:
-            epic_order_data = epic_order_data.rename(
-                columns={
-                    "document_PatientDurableKey": "client_idcode",
-                    "document_UpdatedWhen": drug_time_field,
-                    "document_Name": "order_name",
-                    "document_Content": "order_summaryline",
-                    "id": "order_guid",
-                },
+            epic_order_data = search_epic_orders(
+                cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+                patient_durable_keys=current_pat_client_id_code,
+                id_field_name="document_PatientDurableKey",
+                time_field="document_UpdatedWhen",
+                fields_override=[
+                    "document_PatientDurableKey",
+                    "document_UpdatedWhen",
+                    "document_Name",
+                    "document_Content",
+                    "document_OrderClass",
+                    "id",
+                ],
+                start_year=start_year,
+                start_month=start_month,
+                start_day=start_day,
+                end_year=end_year,
+                end_month=end_month,
+                end_day=end_day,
+                additional_custom_search_string='document_OrderClass:("Medication")',
+                index_name="epic_orders",
+                output_filename=None,
+                config_obj=config_obj,
             )
 
-            for col in [
-                "order_entered",
-                "order_performeddtm",
-                "order_holdreasontext",
-                "clientvisit_visitidcode",
-            ]:
-                if col not in epic_order_data.columns:
-                    epic_order_data[col] = np.nan
-
-            epic_order_data["order_typecode"] = "medication"
-
-            if current_pat_drugs.empty:
-                current_pat_drugs = epic_order_data.copy()
-            else:
-                current_pat_drugs = pd.concat(
-                    [current_pat_drugs, epic_order_data],
-                    ignore_index=True,
+            if not epic_order_data.empty:
+                epic_order_data = epic_order_data.rename(
+                    columns={
+                        "document_PatientDurableKey": "client_idcode",
+                        "document_UpdatedWhen": drug_time_field,
+                        "document_Name": "order_name",
+                        "document_Content": "order_summaryline",
+                        "id": "order_guid",
+                    },
                 )
+
+                for col in [
+                    "order_entered",
+                    "order_performeddtm",
+                    "order_holdreasontext",
+                    "clientvisit_visitidcode",
+                ]:
+                    if col not in epic_order_data.columns:
+                        epic_order_data[col] = np.nan
+
+                epic_order_data["order_typecode"] = "medication"
+
+                if current_pat_drugs.empty:
+                    current_pat_drugs = epic_order_data.copy()
+                else:
+                    current_pat_drugs = pd.concat(
+                        [current_pat_drugs, epic_order_data],
+                        ignore_index=True,
+                    )
+        elif verbosity >= 1:
+            logger.info(
+                "Epic Orders option enabled but cohort_searcher_with_terms_and_search is None, skipping Epic data fetch.",
+            )
 
     if "order_name" in current_pat_drugs.columns:
         current_pat_drugs["order_name"] = pd.to_numeric(

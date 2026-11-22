@@ -265,57 +265,58 @@ def get_epic_lab_results(
 
     main_options = getattr(config_obj, "main_options", None) or {}
     if main_options.get("epic_lab_results", False):
-        if verbosity >= 1:
-            logger.info("Fetching Epic Lab Results for epic lab results.")
+        if cohort_searcher_with_terms_and_search is not None:
+            if verbosity >= 1:
+                logger.info("Fetching Epic Lab Results for epic lab results.")
 
-        epic_lab_data = search_epic_lab_results(
-            cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
-            patient_durable_keys=current_pat_client_id_code,
-            id_field_name="document_PatientDurableKey",
-            time_field="document_CollectedDate",
-            fields_override=[
-                "document_PatientDurableKey",
-                "document_CollectedDate",
-                "document_Name",
-                "document_Fields.valueText",
-                "id",
-            ],
-            start_year=start_year,
-            start_month=start_month,
-            start_day=start_day,
-            end_year=end_year,
-            end_month=end_month,
-            end_day=end_day,
-            output_filename=None,
-            config_obj=config_obj,
-        )
-
-        if not epic_lab_data.empty:
-            epic_lab_data = epic_lab_data.rename(
-                columns={
-                    "document_PatientDurableKey": "client_idcode",
-                    "document_CollectedDate": time_field,
-                    "document_Name": "document_description",
-                    "document_Fields.valueText": "value_numeric",
-                },
+            epic_lab_data = search_epic_lab_results(
+                cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
+                patient_durable_keys=current_pat_client_id_code,
+                id_field_name="document_PatientDurableKey",
+                time_field="document_CollectedDate",
+                fields_override=[
+                    "document_PatientDurableKey",
+                    "document_CollectedDate",
+                    "document_Name",
+                    "document_Fields.valueText",
+                    "id",
+                ],
+                start_year=start_year,
+                start_month=start_month,
+                start_day=start_day,
+                end_year=end_year,
+                end_month=end_month,
+                end_day=end_day,
+                output_filename=None,
+                config_obj=config_obj,
             )
 
-            for col in ["clientvisit_serviceguid", "updatetime"]:
-                if col not in epic_lab_data.columns:
-                    epic_lab_data[col] = np.nan
-
-            epic_lab_data["value_numeric"] = pd.to_numeric(
-                epic_lab_data["value_numeric"],
-                errors="coerce",
-            )
-
-            if current_pat_raw.empty:
-                current_pat_raw = epic_lab_data.copy()
-            else:
-                current_pat_raw = pd.concat(
-                    [current_pat_raw, epic_lab_data],
-                    ignore_index=True,
+            if not epic_lab_data.empty:
+                epic_lab_data = epic_lab_data.rename(
+                    columns={
+                        "document_PatientDurableKey": "client_idcode",
+                        "document_CollectedDate": time_field,
+                        "document_Name": "document_description",
+                        "document_Fields.valueText": "value_numeric",
+                    },
                 )
+
+                for col in ["clientvisit_serviceguid", "updatetime"]:
+                    if col not in epic_lab_data.columns:
+                        epic_lab_data[col] = np.nan
+
+                epic_lab_data["value_numeric"] = pd.to_numeric(
+                    epic_lab_data["value_numeric"],
+                    errors="coerce",
+                )
+
+                if current_pat_raw.empty:
+                    current_pat_raw = epic_lab_data.copy()
+                else:
+                    current_pat_raw = pd.concat(
+                        [current_pat_raw, epic_lab_data],
+                        ignore_index=True,
+                    )
 
     for col in ["datetime", "document_CollectedDate"]:
         if col in current_pat_raw.columns:
@@ -332,6 +333,9 @@ def get_epic_lab_results(
             current_pat_raw["value_numeric"],
             errors="coerce",
         )
+
+    if "document_description" not in current_pat_raw.columns:
+        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
     doc_description_list = list(
         current_pat_raw["document_description"].dropna().unique(),

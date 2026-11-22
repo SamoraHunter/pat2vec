@@ -190,7 +190,19 @@ def search_epic_clinical_notes_appointments(
 
     for old_col, new_col in column_mapping.items():
         if old_col in results.columns:
-            results = results.rename(columns={old_col: new_col})
+            results = results.rename(columns={old_col: f"{new_col}_temp"})
+
+    duplicate_cols = [col for col in results.columns if "updatetime_temp" in col]
+    if len(duplicate_cols) > 1:
+        results = results.drop(columns=list(duplicate_cols[1:]))
+    duplicates_to_fix = {
+        f"{new_col}_temp": new_col
+        for old_col, new_col in column_mapping.items()
+        if old_col.endswith("When") and f"{new_col}_temp" in results.columns
+    }
+    results = results.rename(
+        columns={k: v.replace("_temp", "") for k, v in duplicates_to_fix.items()},
+    )
 
     return results
 

@@ -22,6 +22,14 @@ _NAME_COL = "obscatalogmasteritem_displayname"
 _VALUE_COL = "observation_valuetext_analysed"
 _DEFAULT_TIME_FIELD = "observationdocument_recordeddtm"
 
+# Forms passed through to `get_start_end_year_month`: nested (year, month)
+# pairs, a flat 6-tuple, or a (year, month, day) 3-tuple.
+DateRange = (
+    tuple[tuple[int, int], tuple[int, int]]
+    | tuple[int, int, int, int, int, int]
+    | tuple[int, int, int]
+)
+
 
 def search_obs_data(
     cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
@@ -212,7 +220,7 @@ def _summarise_observation(
 
 def get_current_pat_obs(
     current_pat_client_id_code: str,
-    target_date_range: tuple[int, int, int] | tuple[int, int, int, int, int, int],
+    target_date_range: DateRange,
     pat_batch: pd.DataFrame,
     search_term: str,
     cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
@@ -226,7 +234,9 @@ def get_current_pat_obs(
 
     Args:
         current_pat_client_id_code: The patient's client ID code.
-        target_date_range: ((start_year, start_month), (end_year, end_month)).
+        target_date_range: Passed unchanged to `get_start_end_year_month`. See
+            `DateRange` for the accepted forms; that function defines the exact
+            element order and how days are resolved.
         pat_batch: DataFrame of observation records, used in batch mode.
         search_term: The observation display name to extract features for.
         cohort_searcher_with_terms_and_search: The function for cohort searching.
@@ -340,17 +350,14 @@ def get_current_pat_obs(
         )
 
         if not epic_lab_data.empty:
-            epic_lab_data = (
-                epic_lab_data.rename(
-                    columns={
-                        "document_CollectedDate": obs_time_field,
-                        "document_Name": _NAME_COL,
-                        "document_Fields.valueText": _VALUE_COL,
-                    },
-                )
-                .reindex(columns=[_NAME_COL, _VALUE_COL, obs_time_field])
-                .query(f"`{_NAME_COL}` == @search_term")
-            )
+            epic_lab_data = epic_lab_data.rename(
+                columns={
+                    "document_CollectedDate": obs_time_field,
+                    "document_Name": _NAME_COL,
+                    "document_Fields.valueText": _VALUE_COL,
+                },
+            ).reindex(columns=[_NAME_COL, _VALUE_COL, obs_time_field])
+            epic_lab_data = epic_lab_data[epic_lab_data[_NAME_COL] == search_term]
 
             if not epic_lab_data.empty:
                 if current_pat_obs.empty:
@@ -423,7 +430,7 @@ def get_current_pat_obs(
 
 def get_obs_features(
     current_pat_client_id_code: str,
-    target_date_range: tuple,
+    target_date_range: DateRange,
     pat_batch: pd.DataFrame,
     search_term: str,
     config_obj: Any = None,
@@ -431,16 +438,13 @@ def get_obs_features(
 ) -> pd.DataFrame:
     """Retrieves observation features for a patient within a date range.
 
-    Wrapper around `get_current_pat_obs` that also accepts the flat form of the
-    date range.
+    Thin wrapper around `get_current_pat_obs`; it differs only in argument
+    order (`config_obj` comes before the searcher).
 
     Args:
         current_pat_client_id_code: The client ID code of the patient.
-        target_date_range: Either ((start_year, start_month), (end_year,
-            end_month)), or the flat 6-tuple (start_year, start_month, end_year,
-            end_month, start_day, end_day). In the flat form the two day values
-            are discarded, so the window is resolved at month level. Also allows
-            3-tuple (year, month, day) for single-point date windows.
+        target_date_range: Passed unchanged to `get_current_pat_obs`. See
+            `DateRange` for the accepted forms.
         pat_batch: DataFrame of observation records, used in batch mode.
         search_term: The observation display name to extract features for.
         config_obj: Configuration object.

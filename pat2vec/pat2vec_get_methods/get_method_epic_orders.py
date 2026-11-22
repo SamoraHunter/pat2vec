@@ -160,9 +160,15 @@ def search_epic_orders(
 
     for old_col, new_col in column_mapping.items():
         if old_col in results.columns:
-            results = results.rename(columns={old_col: new_col})
+            results = results.rename(columns={old_col: f"{new_col}_temp"})
 
-    return results
+    duplicate_cols = [col for col in results.columns if "updatetime_temp" in col]
+    if len(duplicate_cols) > 1:
+        results = results.drop(columns=list(duplicate_cols[1:]))
+
+    return results.rename(
+        columns={duplicate_cols[0]: "updatetime"} if duplicate_cols else {},
+    )
 
 
 def get_epic_orders(
@@ -284,6 +290,9 @@ def get_epic_orders(
         if "document_UpdatedWhen" in current_pat_raw.columns
         else "updatetime"
     )
+
+    if "datetime" in current_pat_raw.columns:
+        del current_pat_raw["datetime"]
 
     current_pat_raw["datetime"] = pd.to_datetime(
         current_pat_raw[updatetime_field],
