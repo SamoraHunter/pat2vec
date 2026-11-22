@@ -1532,7 +1532,7 @@ def extract_date_range(
         None
 
     """
-    pattern = r"(\d{4})-(\d{2})-(\d{2}) TO (\d{4})-(\d{2})-(\d{2})"
+    pattern = r"(\d{4})-(\d{1,2})-(\d{1,2}) TO (\d{4})-(\d{1,2})-(\d{1,2})"
     match = re.search(pattern, date_string)  # type: ignore
     if not match:
         logger.warning(
@@ -2499,6 +2499,8 @@ def cohort_searcher_with_terms_and_search_dummy(
 
     elif index_name == "observations":
         # Single entry point for the 'observations' index with nested triage
+        df_list = []
+
         if "OBS Weight" in search_string:
             if verbose:
                 logger.debug("Generating data for 'weight'")
@@ -2506,56 +2508,67 @@ def cohort_searcher_with_terms_and_search_dummy(
             num_rows = random.choices(range(1, 6), probabilities)[0]
             base_date = datetime(2023, 6, 15)
 
-            df = generate_weight_data(
-                num_rows,
-                entered_list,
-                global_start_year,
-                global_start_month,
-                final_global_start_day,
-                global_end_year,
-                global_end_month,
-                final_global_end_day,
-                fields_list=fields_list,
-                base_date=base_date,
+            df_list.append(
+                generate_weight_data(
+                    num_rows,
+                    entered_list,
+                    global_start_year,
+                    global_start_month,
+                    final_global_start_day,
+                    global_end_year,
+                    global_end_month,
+                    final_global_end_day,
+                    fields_list=fields_list,
+                    base_date=base_date,
+                ),
             )
-        elif "OBS Height" in search_string:
+        if "OBS Height" in search_string:
             if verbose:
                 logger.debug("Generating data for 'height'")
             probabilities = [0.1, 0.2, 0.4, 0.2, 0.1]
             num_rows = random.choices(range(1, 6), probabilities)[0]
             base_date = datetime(2023, 6, 15)
 
-            df = generate_height_data(
-                num_rows,
-                entered_list,
-                global_start_year,
-                global_start_month,
-                final_global_start_day,
-                global_end_year,
-                global_end_month,
-                final_global_end_day,
-                fields_list=fields_list,
-                base_date=base_date,
+            df_list.append(
+                generate_height_data(
+                    num_rows,
+                    entered_list,
+                    global_start_year,
+                    global_start_month,
+                    final_global_start_day,
+                    global_end_year,
+                    global_end_month,
+                    final_global_end_day,
+                    fields_list=fields_list,
+                    base_date=base_date,
+                ),
             )
-        elif "OBS BMI Calculation" in search_string:
+        if "OBS BMI Calculation" in search_string:
             if verbose:
                 logger.debug("Generating data for 'bmi'")
             probabilities = [0.1, 0.2, 0.4, 0.2, 0.1]
             num_rows = random.choices(range(1, 6), probabilities)[0]
             base_date = datetime(2023, 6, 15)
 
-            df = generate_bmi_data(
-                num_rows,
-                entered_list,
-                global_start_year,
-                global_start_month,
-                final_global_start_day,
-                global_end_year,
-                global_end_month,
-                final_global_end_day,
-                fields_list=fields_list,
-                base_date=base_date,
+            df_list.append(
+                generate_bmi_data(
+                    num_rows,
+                    entered_list,
+                    global_start_year,
+                    global_start_month,
+                    final_global_start_day,
+                    global_end_year,
+                    global_end_month,
+                    final_global_end_day,
+                    fields_list=fields_list,
+                    base_date=base_date,
+                ),
             )
+
+        # Combine all generated dataframes
+        if df_list:
+            df = pd.concat(df_list, ignore_index=True)
+
         elif "NEWS" in search_string:
             if verbose:
                 logger.debug("Generating data for 'news'")
