@@ -13,7 +13,7 @@ from pat2vec.pat2vec_search.cogstack_search_methods import initialize_cogstack_c
 from pat2vec.util.config_pat2vec import config_class
 from pat2vec.util.elasticsearch_methods import ingest_data_to_elasticsearch
 from pat2vec.util.get_dummy_data_cohort_searcher import (
-    generate_basic_observations_data,
+    generate_drug_orders_data,
     populate_elastic_with_dummy_data,
 )
 from pat2vec.util.helper_functions import get_all_features
@@ -89,7 +89,7 @@ class TestDrugsGet:
 
         drug_obs_dfs = []
         for pid in cls.patient_ids:
-            df = generate_basic_observations_data(
+            df = generate_drug_orders_data(
                 num_rows=3,
                 entered_list=[pid],
                 global_start_year=int(cls.config_populate.global_start_year),
@@ -108,10 +108,10 @@ class TestDrugsGet:
 
         ingest_data_to_elasticsearch(
             df_drug_obs,
-            "basic_observations",
+            "order",
             es_client=cls.cs.elastic,
         )
-        cls.cs.elastic.indices.refresh(index="basic_observations")
+        cls.cs.elastic.indices.refresh(index="order")
 
         os.makedirs(os.path.dirname(cls.DB_PATH), exist_ok=True)
         if os.path.exists(cls.DB_PATH):

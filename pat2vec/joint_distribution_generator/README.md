@@ -75,13 +75,17 @@ output_dir = "model_output"
 If you need fine-grained control over which tables to include:
 
 ```python
-from pat2vec.joint_distribution_generator import JointDistributionGenerator, DatabaseConfig, DatabaseType
+from pat2vec.joint_distribution_generator import (
+    JointDistributionGenerator,
+    DatabaseConfig,
+    DatabaseType,
+)
 
 config = DatabaseConfig(
     db_type=DatabaseType.LEGACY,
     db_path="patmaker_output.db",
     tables=[
-        "raw_data_raw_bmi",           # Pat2vec creates tables with prefix: raw_data_raw_*
+        "raw_data_raw_bmi",  # Pat2vec creates tables with prefix: raw_data_raw_*
         "raw_data_raw_demographics",
         "raw_data_raw_bloods",
     ],
@@ -92,7 +96,10 @@ config = DatabaseConfig(
         "raw_data_raw_bloods": "updatetime",
     },
     value_columns={
-        "raw_data_raw_bmi": ["obscatalogmasteritem_displayname", "observation_valuetext_analysed"],
+        "raw_data_raw_bmi": [
+            "obscatalogmasteritem_displayname",
+            "observation_valuetext_analysed",
+        ],
         "raw_data_raw_demographics": [],  # No additional value columns needed
         "raw_data_raw_bloods": ["basicobs_value_numeric", "basicobs_itemname_analysed"],
     },
@@ -170,7 +177,10 @@ generator.save_results(output_dir, cohort, output_format="db")
 If you're unsure which tables exist in your database:
 
 ```python
-from pat2vec.joint_distribution_generator.database.helpers import get_pat2vec_tables, get_table_info
+from pat2vec.joint_distribution_generator.database.helpers import (
+    get_pat2vec_tables,
+    get_table_info,
+)
 
 # Get all table names
 tables = get_pat2vec_tables("patmaker_output.db")
@@ -210,7 +220,10 @@ from pat2vec.joint_distribution_generator.database.helpers import get_pat2vec_co
 config = get_pat2vec_config("patmaker_output.db")
 
 # For legacy/old Elasticsearch databases:
-from pat2vec.joint_distribution_generator.data_models.database import DatabaseConfig, DatabaseType
+from pat2vec.joint_distribution_generator.data_models.database import (
+    DatabaseConfig,
+    DatabaseType,
+)
 
 config = DatabaseConfig.create_legacy_config("legacy_db.db")
 ```

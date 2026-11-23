@@ -5,7 +5,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from IPython.display import display
 from tqdm import tqdm
 
 from pat2vec.util.elasticsearch_index_config import (
@@ -19,12 +18,51 @@ from pat2vec.util.shared_search_impl import build_search_string, execute_search
 
 logger = logging.getLogger(__name__)
 
+_ID_FIELD = "document_PatientDurableKey"
+_TIME_FIELD_ES = "document_UpdatedWhen"
+_TIME_FIELD_DB = "updatetime"
+
+_COLUMN_RENAMES = {
+    "id": "document_guid",
+    "document_Name": "document_description",
+    "document_Content": "body_analysed",
+    _ID_FIELD: "client_idcode",
+}
+# Epic timestamp fields that become `updatetime`.
+_EPIC_TIME_COLUMNS = ("document_UpdatedWhen", "document_CreatedWhen")
+
+
+def _standardise_columns(results: pd.DataFrame, time_field: str) -> pd.DataFrame:
+    """Rename Epic column names to the names used elsewhere in the pipeline.
+
+    Exactly one Epic timestamp column becomes `updatetime`: `time_field` if it
+    is one of the Epic timestamp fields and present, otherwise the first of
+    `document_UpdatedWhen` and `document_CreatedWhen` that is present. Other
+    timestamp columns are left alone. A column is never renamed onto a name that
+    already exists, so no duplicate column names are created.
+    """
+    rename = {
+        old: new
+        for old, new in _COLUMN_RENAMES.items()
+        if old in results.columns and new not in results.columns
+    }
+
+    if _TIME_FIELD_DB not in results.columns:
+        candidates = [
+            c for c in (time_field, *_EPIC_TIME_COLUMNS) if c in _EPIC_TIME_COLUMNS
+        ]
+        time_source = next((c for c in candidates if c in results.columns), None)
+        if time_source is not None:
+            rename[time_source] = _TIME_FIELD_DB
+
+    return results.rename(columns=rename)
+
 
 def search_epic_clinical_notes_appointments(
     cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
     patient_durable_keys: str | list[str] | None = None,
-    id_field_name="document_PatientDurableKey",
-    time_field="document_UpdatedWhen",
+    id_field_name: str = _ID_FIELD,
+    time_field: str = _TIME_FIELD_ES,
     fields_override: list[str] | None = None,
     start_year: int | str = 1995,
     start_month: int | str = 1,
@@ -32,89 +70,71 @@ def search_epic_clinical_notes_appointments(
     end_year: int | str | None = None,
     end_month: int | str | None = None,
     end_day: int | str | None = None,
-    additional_custom_search_string=None,
+    additional_custom_search_string: str | None = None,
     index_name: str = "epic_clinical_notes_appointments",
-    output_filename: str | None = "epic_clinical_notes_appointments_results.csv",
+    output_filename: str | None = None,
     overwrite: bool = False,
-    config_obj: Any | None = None,
+    config_obj: Any = None,
     t: tqdm | None = None,
-):
+) -> pd.DataFrame:
     """Searches for Epic clinical notes related to appointments within a date range.
 
-    This function queries an Elasticsearch index for clinical notes and appointments
-    associated with specific patients within a specified time range. Results can be
-    saved to CSV or loaded from existing files if not overwritten.
+    The result's columns are standardised: the Epic timestamp becomes
+    `updatetime`, and `id`, `document_Name`, `document_Content` and
+    `document_PatientDurableKey` become `document_guid`, `document_description`,
+    `body_analysed` and `client_idcode`. This also applies to a cached file.
 
     Args:
-    ----
-        cohort_searcher_with_terms_and_search: A callable search function that takes
-            index_name, fields_list, term_name, entered_list, and search_string as
-            arguments. Required for fetching data.
-        patient_durable_keys: Patient identifier(s) to search for. Can be a single
-            string or a list of strings.
-        id_field_name: Name of the field containing patient identifiers in the index.
-            Defaults to "document_PatientDurableKey".
-        time_field: Name of the timestamp field to filter on. Defaults to
-            "updatetime".
-        fields_override: Optional list of specific fields to retrieve. If None, uses
-            default EPIC_CLINICAL_NOTES_APPOINTMENTS_FIELDS.
-        start_year: Start year for the date range filter. Defaults to 1995.
-        start_month: Start month for the date range filter (1-12). Defaults to 1.
-        start_day: Start day for the date range filter (1-31). Defaults to 1.
-        end_year: End year for the date range filter. Defaults to None (today).
-        end_month: End month for the date range filter (1-12). Defaults to None (today).
-        end_day: End day for the date range filter (1-31). Defaults to None (today).
-        additional_custom_search_string: Optional additional search query string to
-            append to the main search. Defaults to None.
-        index_name: Name of the Elasticsearch index to search. Defaults to
-            "epic_clinical_notes_appointments".
-        output_filename: Path where results should be saved as CSV. If None, results
-            are not saved to file. Defaults to
-            "epic_clinical_notes_appointments_results.csv".
-        overwrite: If True, overwrites existing output files. If False and the file
-            exists, loads data from the file instead of searching. Defaults to False.
-        config_obj: Optional configuration object with root_path and proj_name attributes
-            for constructing file paths. Defaults to None.
+        cohort_searcher_with_terms_and_search: The function for cohort searching.
+        patient_durable_keys: One patient identifier or a list of them.
+        id_field_name: The index field holding patient identifiers.
+        time_field: The index timestamp field used for the date window.
+        fields_override: Fields to use instead of the default
+            `EPIC_CLINICAL_NOTES_APPOINTMENTS_FIELDS`.
+        start_year: Start year. Defaults to 1995.
+        start_month: Start month. Defaults to 1.
+        start_day: Start day. Defaults to 1.
+        end_year: End year. Defaults to None (today).
+        end_month: End month. Defaults to None (today).
+        end_day: End day. Defaults to None (today).
+        additional_custom_search_string: An extra query clause.
+        index_name: The Elasticsearch index to search.
+        output_filename: Optional CSV file to load from or save to. Defaults to
+            None (no caching). A cached file is returned as-is (apart from the
+            column standardisation) and is not keyed on patients, dates or
+            fields, so only use it for a fixed query.
+        overwrite: If True, search even if `output_filename` exists.
+        config_obj: Configuration object with root_path and proj_name for file
+            paths and `start_time` for the progress bar. Optional.
+        t: Optional tqdm progress bar updated while searching.
 
     Returns:
-    -------
-        pd.DataFrame: A DataFrame containing the search results with columns for
-            client_idcode, updatetime, and other renamed fields.
+        A DataFrame of search results with standardised column names.
 
     Raises:
-    ------
-        ValueError: If cohort_searcher_with_terms_and_search is None or if
-            patient_durable_keys is None.
-        ValueError: If validate_input_dates fails to validate the date parameters.
-        t: Optional tqdm progress bar instance for updating progress during search.
-            Defaults to None.
+        ValueError: If the searcher or `patient_durable_keys` is None, or if the
+            end date components are only partially provided.
 
     """
-    now = pd.Timestamp.now(tz="UTC").normalize()
+    end_parts = (end_year, end_month, end_day)
+    if all(part is None for part in end_parts):
+        today = pd.Timestamp.now(tz="UTC")
+        end_year, end_month, end_day = today.year, today.month, today.day
+    elif any(part is None for part in end_parts):
+        msg = "end_year, end_month, and end_day must all be None or all be provided."
+        raise ValueError(msg)
 
-    if end_year is None and end_month is None and end_day is None:
-        end_year, end_month, end_day = now.year, now.month, now.day
-    else:
-        if end_year is None or end_month is None or end_day is None:
-            msg = (
-                "end_year, end_month, and end_day must all be None or all be provided."
-            )
-            raise ValueError(msg)
-
-    start_time = getattr(config_obj, "start_time", None) if config_obj else None
-
-    if config_obj is None:
-        msg = "config_obj cannot be None."
-        raise AttributeError(msg)
-
-    update_pbar(
-        current_pat_client_id_code="",
-        start_time=start_time,
-        phase=ProgressBarPhase.BATCH_FETCH,
-        description="Fetching Epic clinical notes appointments data",
-        t=t,
-        config_obj=config_obj,
-    )
+    if config_obj is not None:
+        update_pbar(
+            current_pat_client_id_code=(
+                patient_durable_keys if isinstance(patient_durable_keys, str) else ""
+            ),
+            start_time=getattr(config_obj, "start_time", None),
+            phase=ProgressBarPhase.BATCH_FETCH,
+            description="Fetching Epic clinical notes appointments data",
+            t=t,
+            config_obj=config_obj,
+        )
 
     if (
         output_filename
@@ -130,7 +150,7 @@ def search_epic_clinical_notes_appointments(
 
     if output_filename and os.path.exists(output_filename) and not overwrite:
         logger.debug("Loading existing data from %s", output_filename)
-        return pd.read_csv(output_filename)
+        return _standardise_columns(pd.read_csv(output_filename), time_field)
 
     if cohort_searcher_with_terms_and_search is None:
         msg = "cohort_searcher_with_terms_and_search cannot be None."
@@ -142,13 +162,15 @@ def search_epic_clinical_notes_appointments(
     if isinstance(patient_durable_keys, str):
         patient_durable_keys = [patient_durable_keys]
 
-    start_year, start_month, start_day, end_yr, end_mon, end_dy = validate_input_dates(
-        int(start_year),
-        int(start_month),
-        int(start_day),
-        int(end_year),
-        int(end_month),
-        int(end_day),
+    start_year, start_month, start_day, end_year, end_month, end_day = (
+        validate_input_dates(
+            int(start_year),
+            int(start_month),
+            int(start_day),
+            int(end_year),
+            int(end_month),
+            int(end_day),
+        )
     )
 
     search_string = build_search_string(
@@ -156,21 +178,17 @@ def search_epic_clinical_notes_appointments(
         start_year=start_year,
         start_month=start_month,
         start_day=start_day,
-        end_year=end_yr,
-        end_month=end_mon,
-        end_day=end_dy,
+        end_year=end_year,
+        end_month=end_month,
+        end_day=end_day,
         additional_custom_search_string=additional_custom_search_string,
     )
-
-    fields_to_use = EPIC_CLINICAL_NOTES_APPOINTMENTS_FIELDS
-    if fields_override:
-        fields_to_use = fields_override
 
     results = execute_search(
         cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
         client_id_codes=patient_durable_keys,
         time_field=time_field,
-        fields_list=fields_to_use,
+        fields_list=fields_override or EPIC_CLINICAL_NOTES_APPOINTMENTS_FIELDS,
         index_name=index_name,
         search_string=search_string,
         output_filename=output_filename,
@@ -179,85 +197,54 @@ def search_epic_clinical_notes_appointments(
         id_field_name=id_field_name,
     )
 
-    column_mapping = {
-        "document_CreatedWhen": "updatetime",
-        "document_UpdatedWhen": "updatetime",
-        "id": "document_guid",
-        "document_Name": "document_description",
-        "document_Content": "body_analysed",
-        "document_PatientDurableKey": "client_idcode",
-    }
-
-    for old_col, new_col in column_mapping.items():
-        if old_col in results.columns:
-            results = results.rename(columns={old_col: f"{new_col}_temp"})
-
-    duplicate_cols = [col for col in results.columns if "updatetime_temp" in col]
-    if len(duplicate_cols) > 1:
-        results = results.drop(columns=list(duplicate_cols[1:]))
-    duplicates_to_fix = {
-        f"{new_col}_temp": new_col
-        for old_col, new_col in column_mapping.items()
-        if old_col.endswith("When") and f"{new_col}_temp" in results.columns
-    }
-    results = results.rename(
-        columns={k: v.replace("_temp", "") for k, v in duplicates_to_fix.items()},
-    )
-
-    return results
+    return _standardise_columns(results, time_field)
 
 
 def get_epic_clinical_notes_appointments(
     current_pat_client_id_code: str,
-    target_date_range: tuple[tuple[int, int], tuple[int, int]],
+    target_date_range: tuple,
     pat_batch: pd.DataFrame,
-    config_obj: Any | None = None,
+    config_obj: Any = None,
     cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None = None,
     t: tqdm | None = None,
-):
-    """Retrieves epic_clinical_notes_appointments features for a patient.
+) -> pd.DataFrame:
+    """Retrieves Epic clinical notes appointments features for a patient.
 
-    This function processes clinical notes and appointments for a specific patient
-    within a given date range. It supports batch mode processing (using pre-filtered
-    batches) or real-time search mode.
+    Fetches the patient's notes from a pre-loaded batch or by searching, then
+    creates one binary feature per distinct note description.
 
     Args:
-    ----
-        current_pat_client_id_code: The unique identifier for the patient whose
-            annotations are being retrieved.
-        target_date_range: A tuple representing the date range to filter notes by.
-            Used in conjunction with config_obj to determine start/end dates.
-        pat_batch: A DataFrame containing pre-filtered annotation data for a batch
-            of patients. Used in batch mode processing.
-        config_obj: Configuration object with attributes like batch_mode, verbosity,
-            and methods for date handling. Required for determining processing mode.
-        cohort_searcher_with_terms_and_search: Optional callable search function used
-            when not in batch mode to query the database directly.
-        t: Optional progress bar instance for updating status during processing.
-            Defaults to None.
+        current_pat_client_id_code: The patient's client ID code.
+        target_date_range: The date range, in whatever form
+            `get_start_end_year_month` accepts.
+        pat_batch: The DataFrame containing patient data for batch mode. Its
+            time column is `updatetime`.
+        config_obj: Configuration object (`batch_mode`, `verbosity`, ...).
+        cohort_searcher_with_terms_and_search: The function for cohort searching,
+            used when `batch_mode` is off.
+        t: Optional progress bar passed to the search.
 
     Returns:
-    -------
-        pd.DataFrame: A DataFrame containing extracted features from clinical notes
-            and appointments. Includes a 'client_idcode' column and one-hot encoded
-            columns for each unique document_Name found (with sanitized names).
+        A single-row DataFrame with `client_idcode` and one
+        `epic_note_appt_name_<description>` column (value 1) per distinct
+        description, with non-alphanumeric characters replaced by `_`. If there
+        are no notes, only `client_idcode` is returned.
 
     Raises:
-    ------
-        ValueError: If config_obj is None.
+        ValueError: If `config_obj` is None.
 
     """
+    if config_obj is None:
+        msg = "config_obj cannot be None."
+        raise ValueError(msg)
+
     batch_mode = bool(getattr(config_obj, "batch_mode", False))
-    getattr(config_obj, "start_time", None)
     verbosity = getattr(config_obj, "verbosity", 0)
-    time_field_db = "updatetime"
 
-    start_year, start_month, end_year, end_month, start_day, end_day = (
-        get_start_end_year_month(target_date_range, config_obj=config_obj)
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
     )
-
-    id_field_name = "document_PatientDurableKey"
-    time_field_es = "document_UpdatedWhen"
 
     if batch_mode:
         if pat_batch.empty and len(pat_batch.columns) == 0:
@@ -271,18 +258,30 @@ def get_epic_clinical_notes_appointments(
                 end_month,
                 start_day,
                 end_day,
-                time_field_db,
+                _TIME_FIELD_DB,
             ).copy()
     else:
         current_pat_raw = search_epic_clinical_notes_appointments(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
             patient_durable_keys=current_pat_client_id_code,
-            id_field_name=id_field_name,
-            time_field=time_field_es,
+            id_field_name=_ID_FIELD,
+            time_field=_TIME_FIELD_ES,
             output_filename=None,
             config_obj=config_obj,
             t=t,
         )
+
+    current_pat_raw = current_pat_raw.copy()
+
+    if _ID_FIELD in current_pat_raw.columns and "client_idcode" not in current_pat_raw:
+        current_pat_raw = current_pat_raw.rename(columns={_ID_FIELD: "client_idcode"})
+
+    # A batch may hold several patients; keep only this one.
+    if batch_mode and "client_idcode" in current_pat_raw.columns:
+        current_pat_raw = current_pat_raw[
+            current_pat_raw["client_idcode"].astype(str)
+            == str(current_pat_client_id_code)
+        ]
 
     if verbosity >= 1:
         logger.info(
@@ -291,46 +290,23 @@ def get_epic_clinical_notes_appointments(
             current_pat_client_id_code,
         )
 
-    required_columns = {
-        "document_description": np.nan,
-        time_field_db: pd.NaT,
+    if "document_description" not in current_pat_raw.columns:
+        current_pat_raw["document_description"] = np.nan
+
+    feature_dict: dict[str, list[Any]] = {
+        "client_idcode": [current_pat_client_id_code],
     }
-    for col, fill in required_columns.items():
-        if col not in current_pat_raw.columns:
-            current_pat_raw[col] = fill
 
-    if id_field_name in current_pat_raw.columns:
-        current_pat_raw = current_pat_raw.rename(
-            columns={id_field_name: "client_idcode"},
-        )
-
-    if time_field_db in current_pat_raw.columns:
-        current_pat_raw["datetime"] = pd.to_datetime(
-            current_pat_raw[time_field_db],
-            errors="coerce",
-            utc=True,
-            format="mixed",
-        )
-
-    pd.Timestamp(
-        year=int(end_year),
-        month=int(end_month),
-        day=int(end_day),
-        tz="UTC",
-    )
-
-    feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
-
-    if not current_pat_raw.empty:
-        unique_names = list(current_pat_raw["document_description"].dropna().unique())
-        for name_val in unique_names:
-            sanitized_name = "".join(c if c.isalnum() else "_" for c in str(name_val))
-            feature_dict[f"epic_note_appt_name_{sanitized_name}"] = [1]
+    for name_val in current_pat_raw["document_description"].dropna().unique():
+        sanitized_name = "".join(c if c.isalnum() else "_" for c in str(name_val))
+        feature_dict[f"epic_note_appt_name_{sanitized_name}"] = [1]
 
     df_unique_filtered = pd.DataFrame(feature_dict)
 
     if verbosity >= 6:
         try:
+            from IPython.display import display
+
             display(df_unique_filtered)
         except ImportError:
             pass

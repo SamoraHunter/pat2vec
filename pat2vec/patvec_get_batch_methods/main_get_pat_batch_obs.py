@@ -75,6 +75,7 @@ def get_pat_batch_obs(
             ).lower()
             table_name_map = {
                 "core_spso2": "raw_core_02",
+                "core_spo2": "raw_core_02",
                 "core_smokingstatus": "raw_smoking",
                 "core_vte_status": "raw_vte",
                 "core_resus_status": "raw_resus",
@@ -165,6 +166,7 @@ def get_pat_batch_obs(
                     ).lower()
                     table_name_map = {
                         "core_spso2": "raw_core_02",
+                        "core_spo2": "raw_core_02",
                         "core_smokingstatus": "raw_smoking",
                         "core_vte_status": "raw_vte",
                         "core_resus_status": "raw_resus",

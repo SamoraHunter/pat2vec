@@ -230,7 +230,7 @@ def set_processing_state(
 
             update_sql = f"""
                 UPDATE processing_state
-                SET {', '.join(update_parts)}
+                SET {", ".join(update_parts)}
                 WHERE patient_id = :patient_id AND feature_type = :feature_type
             """
 

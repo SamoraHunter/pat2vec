@@ -1,11 +1,14 @@
+import logging
 import os
 import random
 import shutil
 import sys
+from unittest.mock import MagicMock
 
 import numpy as np
 import pandas as pd
 import pytest
+import tqdm
 
 from pat2vec.main_pat2vec import main
 from pat2vec.pat2vec_get_methods.get_method_epic_clinical_notes_appointments_annotations import (
@@ -17,11 +20,18 @@ from pat2vec.pat2vec_search.cogstack_search_methods import (
 from pat2vec.util.config_pat2vec import config_class
 from pat2vec.util.elasticsearch_methods import ingest_data_to_elasticsearch
 from pat2vec.util.get_dummy_data_cohort_searcher import (
+    dummy_CAT,
     generate_epic_clinical_notes_appointments_data,
     populate_elastic_with_dummy_data,
 )
 from pat2vec.util.helper_functions import get_all_features, get_df_from_db
 from pat2vec.util.logger_setup import setup_logger
+
+logger = logging.getLogger("pat2vec")
+from pat2vec.util.methods_annotation import (
+    annot_pat_batch_docs,
+    multi_annots_to_df_epic_clinical_notes_appointments,
+)
 from pat2vec.util.post_processing_build_methods import (
     build_merged_epr_mct_annot_df,
     build_merged_epr_mct_doc_df,
@@ -133,6 +143,119 @@ class TestEpicClinicalNotesAppointmentsAnnotationsGet:
 
         cls.logger = setup_logger()
 
+        config_annot_gen = config_class(
+            proj_name=cls.PROJ_NAME,
+            credentials_path=cls.cred_path,
+            main_options={
+                "annotations": True,
+            },
+            batch_mode=True,
+            verbosity=0,
+            random_seed_val=random_seed_value,
+            testing=True,
+            testing_elastic=True,
+            dummy_medcat_model=True,
+            storage_backend="database",
+            db_connection_string=db_connection_string,
+            all_patient_list=cls.patient_ids,
+        )
+
+        cls.cs_annot = initialize_cogstack_client(config_annot_gen)
+
+        notes_dfs_for_annot = []
+        for pid in cls.patient_ids:
+            df_temp = generate_epic_clinical_notes_appointments_data(
+                num_rows=3,
+                entered_list=[pid],
+                global_start_year=int(config_populate.global_start_year),
+                global_start_month=int(config_populate.global_start_month),
+                global_end_year=int(config_populate.global_end_year),
+                global_end_month=int(config_populate.global_end_month),
+            )
+            df_temp["document_UpdatedWhen"] = [
+                f"2023-{i+1:02d}-15T10:30:00" for i in range(len(df_temp))
+            ]
+            notes_dfs_for_annot.append(df_temp)
+
+        df_notes_annot = (
+            pd.concat(notes_dfs_for_annot, ignore_index=True)
+            if len(notes_dfs_for_annot) > 1
+            else notes_dfs_for_annot[0]
+        )
+        df_notes_annot["client_idcode"] = df_notes_annot["document_PatientDurableKey"]
+        df_notes_annot = df_notes_annot.where(pd.notnull(df_notes_annot), None)
+
+        from pat2vec.util.helper_functions import save_raw_patient_batch
+
+        for pid in cls.patient_ids:
+            patient_df = df_notes_annot[df_notes_annot["client_idcode"] == pid]
+            if not patient_df.empty:
+                save_raw_patient_batch(
+                    patient_df,
+                    pid,
+                    "raw_epic_clinical_notes_appointments",
+                    config_annot_gen,
+                )
+
+        raw_data_db = get_df_from_db(
+            config_annot_gen,
+            "raw_data",
+            "raw_epic_clinical_notes_appointments",
+            patient_ids=cls.patient_ids,
+        )
+
+        mock_tqdm = MagicMock(spec=tqdm.tqdm)
+        cat = dummy_CAT()
+
+        annotated_dfs = []
+        for pid in cls.patient_ids:
+            patient_df = raw_data_db[raw_data_db["client_idcode"] == pid]
+            logger.info(f"Processing patient {pid}, rows: {len(patient_df)}")
+            if not patient_df.empty:
+                multi_annots = annot_pat_batch_docs(
+                    pid,
+                    patient_df,
+                    cat,
+                    config_annot_gen,
+                    mock_tqdm,
+                    text_column="document_Content",
+                )
+
+                annotated_df = multi_annots_to_df_epic_clinical_notes_appointments(
+                    pid,
+                    patient_df,
+                    multi_annots,
+                    config_annot_gen,
+                    mock_tqdm,
+                )
+                logger.info(
+                    f"After annotation for {pid}: columns={list(annotated_df.columns)}, rows={len(annotated_df)}"
+                )
+                annotated_dfs.append(annotated_df)
+
+        if annotated_dfs:
+            final_annot_df = pd.concat(annotated_dfs, ignore_index=True)
+
+            # Debug: Check annotation columns before saving
+            logger.info(
+                f"Annotations DataFrame columns BEFORE save: {list(final_annot_df.columns)}"
+            )
+            if not final_annot_df.empty and "pretty_name" in final_annot_df.columns:
+                logger.info(
+                    f"Sample pretty_names: {final_annot_df['pretty_name'].dropna().head(5).tolist()}"
+                )
+        else:
+            final_annot_df = pd.DataFrame()
+
+        final_annot_df.to_sql(
+            "annotations_ann_epic_clinical_notes_appointments",
+            config_annot_gen.db_engine,
+            index=False,
+            if_exists="replace",
+        )
+
+        cls.cs.elastic.indices.refresh(index="epic_clinical_notes_appointments")
+
         cls.config_obj = config_class(
             proj_name=cls.PROJ_NAME,
             credentials_path=cls.cred_path,
@@ -146,8 +269,8 @@ class TestEpicClinicalNotesAppointmentsAnnotationsGet:
             testing=True,
             testing_elastic=True,
             dummy_medcat_model=True,
-            overwrite_stored_pat_docs=True,
-            overwrite_stored_pat_observations=True,
+            overwrite_stored_pat_docs=False,
+            overwrite_stored_pat_observations=False,
             use_controls=False,
             medcat=False,
             start_time=None,

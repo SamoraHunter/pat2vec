@@ -103,10 +103,12 @@ class TestMainPat2VecMultiSourceIntegration(unittest.TestCase):
             any(col.startswith("bmi_") for col in final_features.columns),
             "BMI features should be present.",
         )
-        # Bloods features (e.g., Glucose_mean, contain_mean from item names)
+        # Bloods/epic_lab results features (Glucose from item names)
         self.assertTrue(
             any(
-                col.startswith("Glucose_") or col.startswith("contain_")
+                col.startswith("Glucose_")
+                or col.startswith("contain_")
+                or col == "epic_lab_name_Glucose"
                 for col in final_features.columns
             ),
             "Bloods features should be present.",

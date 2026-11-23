@@ -434,10 +434,9 @@ def get_current_pat_drugs(
             )
 
     if "order_name" in current_pat_drugs.columns:
-        current_pat_drugs["order_name"] = pd.to_numeric(
-            current_pat_drugs["order_name"],
-            errors="coerce",
-        )
+        # order_name should be a string describing the medication (e.g., "Amoxicillin")
+        # Don't convert to numeric - that breaks the data
+        pass
 
     if drug_time_field in current_pat_drugs.columns:
         current_pat_drugs["datetime"] = pd.to_datetime(

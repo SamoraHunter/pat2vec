@@ -222,6 +222,19 @@ def get_epic_lab_results(
                 end_day,
                 time_field,
             ).copy()
+
+            column_mapping = {
+                "document_PatientDurableKey": "client_idcode",
+                "document_CollectedDate": "document_CollectedDate",
+                "id": "document_guid",
+                "document_Name": "document_description",
+                "document_Content": "body_analysed",
+            }
+            for old_col, new_col in column_mapping.items():
+                if old_col in current_pat_raw.columns:
+                    current_pat_raw = current_pat_raw.rename(
+                        columns={old_col: new_col},
+                    )
     else:
         if cohort_searcher_with_terms_and_search is None:
             msg = "cohort_searcher_with_terms_and_search cannot be None."
@@ -324,7 +337,6 @@ def get_epic_lab_results(
                 current_pat_raw[col],
                 errors="coerce",
                 utc=True,
-                format="mixed",
             )
             break
 
@@ -333,6 +345,24 @@ def get_epic_lab_results(
             current_pat_raw["value_numeric"],
             errors="coerce",
         )
+
+    # If value_numeric is still all NaN but document_Fields.valueText exists, extract numeric values
+    if (
+        "document_Fields.valueText" in current_pat_raw.columns
+        and pd.isna(current_pat_raw["value_numeric"]).all()
+    ):
+
+        def extract_numeric(val):
+            import re
+
+            if pd.isna(val) or not isinstance(val, str):
+                return np.nan
+            match = re.search(r"([+-]?\d*\.?\d+)", val)
+            return float(match.group(1)) if match else np.nan
+
+        current_pat_raw["value_numeric"] = current_pat_raw[
+            "document_Fields.valueText"
+        ].apply(extract_numeric)
 
     if "document_description" not in current_pat_raw.columns:
         return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})

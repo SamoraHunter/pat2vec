@@ -185,8 +185,7 @@ def calculate_core_o2_features(
 ) -> dict[str, Any]:
     """Calculates O2 saturation features from CORE_SpO2 observations.
 
-    Creates statistical and time-based features for one observation item using
-    the window end as reference date.
+    Creates binary flag features for each unique observation value found.
 
     Args:
     ----
@@ -196,54 +195,20 @@ def calculate_core_o2_features(
 
     Returns:
     -------
-        Dict[str, Any]: A dictionary of calculated features including summary
-            statistics and time-based metrics.
+        Dict[str, Any]: A dictionary of binary feature flags (one per unique value).
 
     """
     feature_dict: dict[str, Any] = {}
 
-    df_len = len(group_df)
+    if len(group_df) >= 1:
+        value_series = group_df["observation_valuetext_analysed"]
 
-    if df_len >= 1:
-        value_series = group_df["value_numeric"]
+        unique_values = value_series.dropna().unique()
 
-        mean_val = value_series.mean()
-        min_val = value_series.min()
-        max_val = value_series.max()
-        std_val = value_series.std() if df_len >= 2 else np.nan
-
-        sorted_df = group_df.sort_values(by="datetime", kind="stable")
-        latest_date_object = sorted_df.iloc[-1]["datetime"]
-        most_recent_value = sorted_df.iloc[-1]["value_numeric"]
-        earliest_value = sorted_df.iloc[0]["value_numeric"]
-        delta_days_since_last = max(0, (reference_date - latest_date_object).days)
-
-        feature_dict["mean"] = mean_val
-        feature_dict["min"] = min_val
-        feature_dict["max"] = max_val
-        feature_dict["num-tests"] = df_len
-        feature_dict["most-recent"] = most_recent_value
-        feature_dict["earliest-test"] = earliest_value
-        feature_dict["days-since-last-test"] = delta_days_since_last
-
-        mode_result = value_series.mode()
-        if not mode_result.empty:
-            feature_dict["mode"] = mode_result.iloc[0]
-        else:
-            feature_dict["mode"] = np.nan
-
-    if df_len >= 2:
-        oldest_date_object = sorted_df.iloc[0]["datetime"]
-        delta_between_first_last = (latest_date_object - oldest_date_object).days
-
-        feature_dict["std"] = std_val
-        feature_dict["days-between-first-last"] = delta_between_first_last
-
-        col_name_low = mean_val - (std_val * 3)
-        col_name_high = mean_val + (std_val * 3)
-
-        feature_dict["contains-extreme-low"] = int(min_val < col_name_low)
-        feature_dict["contains-extreme-high"] = int(max_val > col_name_high)
+        for value in unique_values:
+            cleaned_term = clean_observation_value(value)
+            if cleaned_term is not None:
+                feature_dict[cleaned_term] = 1
 
     return feature_dict
 
@@ -258,8 +223,8 @@ def get_core_02(
     """Retrieves CORE_SpO2 features for a patient within a date range.
 
     This function fetches CORE_SpO2 (oxygen saturation) data, either from a
-    pre-loaded batch or by searching, and then creates statistical features
-    for each unique observation value.
+    pre-loaded batch or by searching, and then creates binary feature flags
+    for each unique observation value found.
 
     Args:
     ----
@@ -444,7 +409,7 @@ def get_core_02(
 
     for obs_name, group_df in grouped_data:
         cleaned_df = group_df.dropna(
-            subset=["value_numeric", "datetime"],
+            subset=["observation_valuetext_analysed", "datetime"],
         ).copy()
 
         if len(cleaned_df) == 0:
@@ -456,40 +421,8 @@ def get_core_02(
         if not cleaned_obs_name:
             continue
 
-        feature_dict[cleaned_obs_name + "_mean"] = [features.get("mean", np.nan)]
-        feature_dict[cleaned_obs_name + "_min"] = [features.get("min", np.nan)]
-        feature_dict[cleaned_obs_name + "_max"] = [features.get("max", np.nan)]
-        feature_dict[cleaned_obs_name + "_num-tests"] = [features.get("num-tests", 0)]
-
-        if "most-recent" in features:
-            feature_dict[cleaned_obs_name + "_most-recent"] = [
-                features["most-recent"],
-            ]
-
-        if "earliest-test" in features:
-            feature_dict[cleaned_obs_name + "_earliest-test"] = [
-                features["earliest-test"],
-            ]
-
-        feature_dict[cleaned_obs_name + "_days-since-last-test"] = [
-            features.get("days-since-last-test", np.nan),
-        ]
-
-        if "mode" in features:
-            feature_dict[cleaned_obs_name + "_mode"] = [features["mode"]]
-
-        if "std" in features:
-            feature_dict[cleaned_obs_name + "_std"] = [features["std"]]
-            feature_dict[cleaned_obs_name + "_days-between-first-last"] = [
-                features["days-between-first-last"],
-            ]
-
-            feature_dict[cleaned_obs_name + "_contains-extreme-low"] = [
-                features.get("contains-extreme-low", 0),
-            ]
-            feature_dict[cleaned_obs_name + "_contains-extreme-high"] = [
-                features.get("contains-extreme-high", 0),
-            ]
+        for feature_name, feature_value in features.items():
+            feature_dict[feature_name] = [feature_value]
 
     df_features = pd.DataFrame(feature_dict)
 

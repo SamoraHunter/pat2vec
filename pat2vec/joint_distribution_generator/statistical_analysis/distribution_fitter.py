@@ -125,8 +125,9 @@ class DistributionFitter:
                 return np.full(n_samples, mean)
             return rng.normal(mean, std, n_samples)
         if dist_name == "exponential":
-            loc, scale = params[0] if len(params) >= 2 else 0, (
-                params[1] if len(params) >= 2 else 1
+            loc, scale = (
+                params[0] if len(params) >= 2 else 0,
+                (params[1] if len(params) >= 2 else 1),
             )
             return rng.exponential(scale, n_samples)
         if dist_name == "lognorm":

@@ -75,6 +75,8 @@ def build_search_string(
 
     if search_filter_term:
         field_prefix = time_field.split("_")[0] if "_" in time_field else "obs"
+        if field_prefix == "observationdocument":
+            field_prefix = "obs"
         full_field = f"{field_prefix}catalogmasteritem_displayname"
         search_parts.insert(0, f'{full_field}:("{search_filter_term}")')
 

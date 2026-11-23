@@ -108,13 +108,10 @@ def get_pat_batch_diagnostics(
                 should_save = False
 
                 if config_obj.storage_backend == "database":
-
                     if not batch_target.empty:
-
                         should_save = True
 
                     elif getattr(config_obj, "testing", False):
-
                         should_save = True
 
                         batch_target = pd.DataFrame(

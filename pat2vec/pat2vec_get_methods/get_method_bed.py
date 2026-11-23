@@ -288,7 +288,7 @@ def get_bed(
         return id_only
 
     # Use the window end as the reference date so features are reproducible.
-    reference_date = pd.Timestamp(
+    pd.Timestamp(
         year=end_year,
         month=end_month,
         day=end_day,
@@ -298,12 +298,8 @@ def get_bed(
     feature_dict: dict[str, list[Any]] = {
         "client_idcode": [current_pat_client_id_code],
     }
-    for bed_term, group_df in bed_df.groupby(_VALUE_COL):
-        latest_date = group_df["datetime"].max()
+    for bed_term, _group_df in bed_df.groupby(_VALUE_COL):
         feature_dict[f"bed_{bed_term}"] = [1]
-        feature_dict[f"bed_{bed_term}_days_since_last"] = [
-            max(0, (reference_date - latest_date).days),
-        ]
 
     return pd.DataFrame(feature_dict)
 

@@ -333,7 +333,11 @@ class TestMethodsAnnotationJsonToDataframe(unittest.TestCase):
 
     def test_json_to_rows_empty_entities(self):
         """Test that json_to_rows returns empty list for no entities."""
-        rows = json_to_rows({"entities": {}}, pd.Series({}), "P_TEST")
+        rows = json_to_rows(
+            {"entities": {}},
+            pd.Series({}, dtype="object"),
+            "P_TEST",
+        )
         self.assertEqual(rows, [])
 
     def test_rows_to_dataframe_builds_correctly(self):

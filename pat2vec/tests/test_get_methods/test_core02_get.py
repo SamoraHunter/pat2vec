@@ -56,6 +56,13 @@ class TestCore02Get:
                 msg = f"Failed to clean up '{dir_to_remove}': {e}"
                 raise RuntimeError(msg) from e
 
+        os.makedirs(os.path.dirname(cls.DB_PATH), exist_ok=True)
+        if os.path.exists(cls.DB_PATH):
+            os.remove(cls.DB_PATH)
+
+        db_connection_string = f"sqlite:///{cls.DB_PATH}"
+        cls.logger = setup_logger()
+
         schema_path = os.path.abspath("test_files/elastic_schemas.json")
         config_populate = config_class(
             proj_name="core02_test_project",
@@ -69,6 +76,8 @@ class TestCore02Get:
             global_end_year=2023,
             global_end_month=12,
             global_end_day=31,
+            storage_backend="database",
+            db_connection_string=db_connection_string,
         )
 
         cls.patient_ids = populate_elastic_with_dummy_data(
@@ -113,13 +122,6 @@ class TestCore02Get:
             es_client=cls.cs.elastic,
         )
         cls.cs.elastic.indices.refresh(index="observations")
-
-        os.makedirs(os.path.dirname(cls.DB_PATH), exist_ok=True)
-        if os.path.exists(cls.DB_PATH):
-            os.remove(cls.DB_PATH)
-
-        db_connection_string = f"sqlite:///{cls.DB_PATH}"
-        cls.logger = setup_logger()
 
         cls.config_obj = config_class(
             proj_name=cls.PROJ_NAME,

@@ -1,17 +1,16 @@
 import logging
 import os
 from collections.abc import Callable
-from typing import Any
 
 import numpy as np
 import pandas as pd
-from IPython.display import display
 
 from pat2vec.pat2vec_get_methods.get_method_epic_lab_results import (
     search_epic_lab_results,
 )
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
+from pat2vec.util.methods_annotation import calculate_pretty_name_count_features
 from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
 from pat2vec.util.parse_date import validate_input_dates
 from pat2vec.util.post_processing_annotations import EMPTY_ANNOT_COLS
@@ -370,42 +369,48 @@ def get_current_pat_epic_orders_annotations(
         return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
     # Use window end as reference date for reproducible features
-    reference_date = pd.Timestamp(
+    pd.Timestamp(
         year=int(end_year),
         month=int(end_month),
         day=int(end_day),
         tz="UTC",
     )
 
-    feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
+    # Group by pretty_name to get unique names for expected_names
+    current_pat_epic_orders_annotations.groupby("pretty_name")
 
-    # Group by pretty_name instead of manual filtering
-    grouped_data = current_pat_epic_orders_annotations.groupby("pretty_name")
+    # Get all unique pretty names from the full data (before filtering) for expected_names
+    full_pretty_names = None
+    if (
+        epic_orders_annotations is not None
+        and not epic_orders_annotations.empty
+        and "pretty_name" in epic_orders_annotations.columns
+    ):
+        full_pretty_names = epic_orders_annotations["pretty_name"].dropna().unique()
 
-    for col_name, group_df in grouped_data:
-        cleaned_df = group_df.dropna(
-            subset=["datetime"],
-        ).copy()
+    # Calculate features using calculate_pretty_name_count_features for consistent naming
+    if not current_pat_epic_orders_annotations.empty:
+        return calculate_pretty_name_count_features(
+            current_pat_epic_orders_annotations,
+            suffix="epic_orders",
+            patient_id=current_pat_client_id_code,
+            expected_names=full_pretty_names,
+        )
 
-        df_len = len(cleaned_df)
+    # If no annotations but we have expected names, create a DataFrame with zeros
+    if full_pretty_names is not None:
+        counts = pd.Series([0] * len(full_pretty_names), index=full_pretty_names)
+        result_vector = counts.to_frame().T
+        result_vector.columns = [
+            f"pretty_name_count_epic_orders_{col}" for col in result_vector.columns
+        ]
+        result_vector = result_vector.reset_index(drop=True)
+        result_vector = result_vector.astype(float)
+        result_vector.insert(0, "client_idcode", current_pat_client_id_code)
+        return result_vector
 
-        if df_len >= 1:
-            feature_dict[col_name + "_count"] = [df_len]
-
-            sorted_df = cleaned_df.sort_values(by="datetime", kind="stable")
-            latest_date_object = sorted_df.iloc[-1]["datetime"]
-            delta_days_since_last = max(0, (reference_date - latest_date_object).days)
-            feature_dict[col_name + "_days_since_last"] = [delta_days_since_last]
-
-    df_unique_filtered = pd.DataFrame(feature_dict)
-
-    if verbosity >= 6:
-        try:
-            display(df_unique_filtered)
-        except ImportError:
-            pass
-
-    return df_unique_filtered
+    # No pretty names at all - return just client_idcode
+    return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
 
 def _find_time_column(df: pd.DataFrame, default_col: str) -> str | None:

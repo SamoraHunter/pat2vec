@@ -262,7 +262,6 @@ def get_epic_imaging_reports(
         current_pat_raw[time_field],
         errors="coerce",
         utc=True,
-        format="mixed",
     )
 
     if verbosity >= 1:

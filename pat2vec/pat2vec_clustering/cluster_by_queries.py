@@ -186,7 +186,7 @@ def cluster_docs_with_llm_classification(
         # Validate LLM category index against query list size
         if llm_category is not None and llm_category >= len(queries):
             logger.warning(
-                f"LLM returned out-of-range index {llm_category} (max={len(queries)-1})",
+                f"LLM returned out-of-range index {llm_category} (max={len(queries) - 1})",
             )
             llm_category, score = None, 0.0
 

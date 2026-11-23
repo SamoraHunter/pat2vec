@@ -745,6 +745,13 @@ def save_raw_patient_batch(
                 df = df.rename(columns={"document_UpdatedWhen": "updatetime"})
             if "document_CreatedWhen" in df.columns:
                 df = df.rename(columns={"document_CreatedWhen": "updatetime"})
+
+            # Handle epic_clinical_notes_appointments specific column renaming
+            if table_name == "raw_epic_clinical_notes_appointments":
+                if "document_Name" in df.columns:
+                    df = df.rename(columns={"document_Name": "document_description"})
+                if "id" in df.columns:
+                    df = df.rename(columns={"id": "document_guid"})
             # Remove any remaining duplicate updatetime columns by index
             # pop(0) removes the FIRST element, keeping the latter (UpdatedWhen)
             updatetime_idx = [
@@ -864,7 +871,7 @@ def save_raw_patient_batch(
                 # For datetime columns, convert to string or empty string if NaT
                 if "datetime" in str(df[col].dtype) or "timer" in str(df[col].dtype):
                     df[col] = df[col].apply(
-                        lambda x: ("" if pd.isna(x) or x is pd.NaT else str(x)),
+                        lambda x: "" if pd.isna(x) or x is pd.NaT else str(x),
                     )
                 # For numeric columns (int/float dtype), replace NaN with 0
                 elif df[col].dtype.name.startswith(("int", "float")):
@@ -1180,7 +1187,7 @@ def save_annotations_to_db(
                 # For datetime columns, convert to string or empty string if NaT
                 if "datetime" in str(df[col].dtype) or "timer" in str(df[col].dtype):
                     df[col] = df[col].apply(
-                        lambda x: ("" if pd.isna(x) or x is pd.NaT else str(x)),
+                        lambda x: "" if pd.isna(x) or x is pd.NaT else str(x),
                     )
                 # For numeric columns (int/float dtype), replace NaN with 0
                 elif df[col].dtype.name.startswith(("int", "float")):

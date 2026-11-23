@@ -1940,7 +1940,11 @@ def generate_epic_orders_data(
                 ).strftime("%Y-%m-%dT%H:%M:%S")
                 for _ in range(num_rows)
             ],
-            "document_Name": [faker.word() for _ in range(num_rows)],
+            "document_Name": (
+                ["Glucose"] + [faker.word() for _ in range(num_rows - 1)]
+                if num_rows > 0
+                else []
+            ),
             "document_Content": [faker.sentence() for _ in range(num_rows)],
             "document_OrderClass": [
                 random.choice(["Medication", "Lab", "Imaging"]) for _ in range(num_rows)
@@ -2043,7 +2047,11 @@ def generate_epic_lab_results_data(
                 ).strftime("%Y-%m-%dT%H:%M:%S")
                 for _ in range(num_rows)
             ],
-            "document_Name": [faker.word() for _ in range(num_rows)],
+            "document_Name": (
+                ["Glucose"] + [faker.word() for _ in range(num_rows - 1)]
+                if num_rows > 0
+                else []
+            ),
             "document_Content": [faker.sentence() for _ in range(num_rows)],
             "document_CollectedDate": [
                 collected_date.strftime("%Y-%m-%dT%H:%M:%S") for _ in range(num_rows)

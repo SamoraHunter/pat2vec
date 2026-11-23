@@ -236,10 +236,10 @@ def get_current_pat_epic_clinical_notes_appointments_annotations(
     )
 
     if batch_mode:
+        # Only use pat_batch if it's provided and non-empty with data
+        # Otherwise keep the annotations that were passed in (from DB in testing mode)
         if pat_batch is not None and not pat_batch.empty:
             epic_clinical_notes_appointments_annotations = pat_batch
-        else:
-            epic_clinical_notes_appointments_annotations = pd.DataFrame()
 
     if (
         epic_clinical_notes_appointments_annotations is None
