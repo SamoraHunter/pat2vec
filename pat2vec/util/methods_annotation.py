@@ -940,6 +940,14 @@ def multi_annots_to_df_epic_clinical_notes_appointments(
         Exception: Propagates exceptions from database operations or file I/O.
 
     """
+    if "document_guid" in pat_batch.columns:
+        guid_column = "document_guid"
+    elif "id" in pat_batch.columns:
+        guid_column = "id"
+    else:
+        msg = f"Neither 'document_guid' nor 'id' column found in DataFrame. Available columns: {list(pat_batch.columns)}"
+        raise KeyError(msg)
+
     n_docs_to_annotate = len(pat_batch)
     start_time = config_obj.start_time
 
