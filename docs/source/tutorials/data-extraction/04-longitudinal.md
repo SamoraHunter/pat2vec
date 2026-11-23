@@ -47,18 +47,15 @@ from datetime import datetime, timedelta
 # Define fixed date range for all patients
 config = config_class(
     proj_name="global_window_demo",
-
     # Global time window (same dates for everyone)
     global_start_year=2018,
     global_start_month=1,
     global_end_year=2023,
     global_end_month=12,
-
     # Individual patient window parameters
-    start_date=datetime(2020, 1, 1),   # Anchor date
-    years=5,                            # Duration from anchor
+    start_date=datetime(2020, 1, 1),  # Anchor date
+    years=5,  # Duration from anchor
     time_window_interval_delta=timedelta(days=365),  # Annual vectors
-
     main_options={
         "demo": True,
         "bloods": True,
@@ -75,14 +72,12 @@ print(f"Time window: {config.start_date} + {config.years_years} years")
 # Monthly feature vectors (12 per year)
 config.monthly = config_class(
     time_window_interval_delta=timedelta(days=30),  # 30-day windows
-
     proj_name="monthly_features",
 )
 
 # Quarterly feature vectors
 config.quarterly = config_class(
     time_window_interval_delta=timedelta(days=91),  # ~3 months
-
     proj_name="quarterly_features",
 )
 ```
@@ -145,7 +140,7 @@ ipw_df = build_ipw_dataframe(
 
 print(f"IPW dataframe shape: {ipw_df.shape}")
 print("\nFirst 3 rows:")
-print(ipw_df[['client_idcode', 'anchor_date']].head(3))
+print(ipw_df[["client_idcode", "anchor_date"]].head(3))
 ```
 
 ### Alternative: Manual IPW Definition
@@ -154,14 +149,16 @@ print(ipw_df[['client_idcode', 'anchor_date']].head(3))
 import pandas as pd
 
 # Create IPW dataframe manually from CSV or SQL query
-manual_ipw = pd.DataFrame({
-    "client_idcode": ["PAT001", "PAT002", "PAT003"],
-    "anchor_date": [
-        datetime(2020, 3, 15),   # Diagnosis date
-        datetime(2021, 6, 20),   # Treatment start
-        datetime(2022, 1, 10),   # Hospital admission
-    ],
-})
+manual_ipw = pd.DataFrame(
+    {
+        "client_idcode": ["PAT001", "PAT002", "PAT003"],
+        "anchor_date": [
+            datetime(2020, 3, 15),  # Diagnosis date
+            datetime(2021, 6, 20),  # Treatment start
+            datetime(2022, 1, 10),  # Hospital admission
+        ],
+    }
+)
 
 manual_ipw.to_csv("ipw_custom.csv", index=False)
 
@@ -176,20 +173,15 @@ from pat2vec import config_class
 
 config = config_class(
     proj_name="ipw_analysis",
-
     # Enable individual patient windows
     individual_patient_window=True,
-
     # Load the IPW dataframe
     individual_patient_window_df=pd.read_csv("ipw_custom.csv"),
-
     # Column names in your IPW file
     individual_patient_window_start_column_name="anchor_date",
     individual_patient_id_column_name="client_idcode",
-
     # Window direction: True = backward from anchor, False = forward
     lookback=True,
-
     # Windows span: 1 year before (or after) each anchor date
     years=1,
     months=0,
@@ -232,19 +224,20 @@ import pandas as pd
 from dateutil.relativedelta import relativedelta
 
 # Ensure timestamps are datetime type
-features_with_time['start_date'] = pd.to_datetime(
-    features_with_time['time_window_start']
+features_with_time["start_date"] = pd.to_datetime(
+    features_with_time["time_window_start"]
 )
-features_with_time['end_date'] = pd.to_datetime(
-    features_with_time['time_window_end']
-)
+features_with_time["end_date"] = pd.to_datetime(features_with_time["time_window_end"])
 
 # Calculate time from anchor for each record
-features_with_time['days_from_anchor'] = (
-    features_with_time['start_date'] -
-    features_with_time.apply(lambda row: ipw_df.loc[
-        ipw_df['client_idcode'] == row['client_idcode'], 'anchor_date'
-    ].values[0], axis=1)
+features_with_time["days_from_anchor"] = (
+    features_with_time["start_date"]
+    - features_with_time.apply(
+        lambda row: ipw_df.loc[
+            ipw_df["client_idcode"] == row["client_idcode"], "anchor_date"
+        ].values[0],
+        axis=1,
+    )
 ).dt.days
 ```
 
@@ -253,18 +246,18 @@ features_with_time['days_from_anchor'] = (
 ```python
 # Calculate 6-month rolling averages per patient
 patient_features = features_with_time[
-    ['client_idcode', 'start_date', 'glucose_mean']
+    ["client_idcode", "start_date", "glucose_mean"]
 ].dropna()
 
-patient_features['start_date'] = pd.to_datetime(patient_features['start_date'])
-patient_features.set_index('start_date', inplace=True)
+patient_features["start_date"] = pd.to_datetime(patient_features["start_date"])
+patient_features.set_index("start_date", inplace=True)
 
 # Sort by patient and date
-patient_features.sort_values(['client_idcode', 'start_date'], inplace=True)
+patient_features.sort_values(["client_idcode", "start_date"], inplace=True)
 
 # Rolling 6-month average (180 days)
-rolling_avg = patient_features.groupby('client_idcode')['glucose_mean'].transform(
-    lambda x: x.rolling('180D').mean()
+rolling_avg = patient_features.groupby("client_idcode")["glucose_mean"].transform(
+    lambda x: x.rolling("180D").mean()
 )
 
 print("Rolling averages calculated")
@@ -289,14 +282,17 @@ bloods_df = get_df_from_db(
 )
 
 # Prepare for time series analysis
-bloods_df['observed_when'] = pd.to_datetime(bloods_df['observedwhen'])
-bloods_df.sort_values('observed_when', inplace=True)
+bloods_df["observed_when"] = pd.to_datetime(bloods_df["observedwhen"])
+bloods_df.sort_values("observed_when", inplace=True)
 
 # Create monthly aggregates
-monthly_avg = bloods_df.groupby([
-    'client_idcode',
-    bloods_df['observed_when'].dt.to_period('M')
-])['result_value'].mean().reset_index()
+monthly_avg = (
+    bloods_df.groupby(["client_idcode", bloods_df["observed_when"].dt.to_period("M")])[
+        "result_value"
+    ]
+    .mean()
+    .reset_index()
+)
 
 print("Monthly averages:")
 print(monthly_avg.head(12))
@@ -309,23 +305,24 @@ print(monthly_avg.head(12))
 import numpy as np
 from scipy import stats
 
+
 def calculate_trend(values, dates):
     """Calculate linear trend in values over time"""
     days = (dates - dates.min()).dt.days
     slope, intercept, r_value, p_value, std_err = stats.linregress(days, values)
     return {
-        'slope': slope,
-        'r_squared': r_value**2,
-        'p_value': p_value,
-        'trend_direction': 'increasing' if slope > 0 else 'decreasing'
+        "slope": slope,
+        "r_squared": r_value**2,
+        "p_value": p_value,
+        "trend_direction": "increasing" if slope > 0 else "decreasing",
     }
 
+
 # Calculate trend for patient's glucose levels
-patient_bloods = bloods_df[bloods_df['test_name'].str.contains('glucose')]
+patient_bloods = bloods_df[bloods_df["test_name"].str.contains("glucose")]
 if len(patient_bloods) >= 3:
     trend_results = calculate_trend(
-        patient_bloods['result_value'].values,
-        patient_bloods['observed_when']
+        patient_bloods["result_value"].values, patient_bloods["observed_when"]
     )
 
     print(f"Glucose trend: {trend_results['trend_direction']}")
@@ -341,24 +338,23 @@ def extract_pre_post_period(df, event_date, pre_days=180, post_days=365):
     df_copy = df.copy()
 
     # Create reference point as days from event
-    df_copy['days_from_event'] = (
-        df_copy['observed_when'] - pd.Timestamp(event_date)
+    df_copy["days_from_event"] = (
+        df_copy["observed_when"] - pd.Timestamp(event_date)
     ).dt.days
 
     pre_event = df_copy[
-        (df_copy['days_from_event'] >= -pre_days) &
-        (df_copy['days_from_event'] < 0)
+        (df_copy["days_from_event"] >= -pre_days) & (df_copy["days_from_event"] < 0)
     ]
 
     post_event = df_copy[
-        (df_copy['days_from_event'] >= 0) &
-        (df_copy['days_from_event'] <= post_days)
+        (df_copy["days_from_event"] >= 0) & (df_copy["days_from_event"] <= post_days)
     ]
 
     return pre_event, post_event
 
+
 # Use IPW anchor date as event reference
-anchor_date = ipw_df[ipw_df['client_idcode'] == 'PAT001']['anchor_date'].values[0]
+anchor_date = ipw_df[ipw_df["client_idcode"] == "PAT001"]["anchor_date"].values[0]
 
 pre, post = extract_pre_post_period(bloods_df, anchor_date)
 
@@ -366,12 +362,12 @@ print(f"Pre-event records: {len(pre)}")
 print(f"Post-event records: {len(post)}")
 
 # Compare statistics
-pre_avg = pre['result_value'].mean()
-post_avg = post['result_value'].mean()
+pre_avg = pre["result_value"].mean()
+post_avg = post["result_value"].mean()
 
 print(f"\nAverage lab value before event: {pre_avg:.2f}")
 print(f"Avg avg_lab_value after event: {post_avg:.2f}")
-print(f"Change: {post_avg - pre_avg:.2f} ({(post_avg-pre_avg)/pre_avg*100:.1f}%)")
+print(f"Change: {post_avg - pre_avg:.2f} ({(post_avg - pre_avg) / pre_avg * 100:.1f}%)")
 ```
 
 ---
@@ -393,20 +389,31 @@ for patient_id in pat2vec_obj.all_patient_list[:10]:  # Sample for demo
             config=config,
         )
 
-        if not bloods.empty and 'observedwhen' in bloods.columns:
+        if not bloods.empty and "observedwhen" in bloods.columns:
             # Convert to datetime
-            bloods['observed_when'] = pd.to_datetime(bloods['observedwhen'])
+            bloods["observed_when"] = pd.to_datetime(bloods["observedwhen"])
 
             # Calculate days from patient's anchor
-            patient_anchor = ipw_df[ipw_df['client_idcode'] == patient_id]['anchor_date']
+            patient_anchor = ipw_df[ipw_df["client_idcode"] == patient_id][
+                "anchor_date"
+            ]
             if not patient_anchor.empty:
                 reference_date = patient_anchor.values[0]
-                bloods['days_from_anchor'] = (
-                    bloods['observed_when'] - pd.Timestamp(reference_date)
+                bloods["days_from_anchor"] = (
+                    bloods["observed_when"] - pd.Timestamp(reference_date)
                 ).dt.days
 
                 # Store with patient ID
-                all_patients_data.append(bloods[['client_idcode', 'days_from_anchor', 'test_name', 'result_value']])
+                all_patients_data.append(
+                    bloods[
+                        [
+                            "client_idcode",
+                            "days_from_anchor",
+                            "test_name",
+                            "result_value",
+                        ]
+                    ]
+                )
 
     except Exception as e:
         print(f"Warning: {patient_id} - {e}")
@@ -420,12 +427,11 @@ print(f"Longitudinal dataset shape: {longitudinal_df.shape}")
 
 ```python
 # Create cohort-level averages by time from anchor
-cohort_avg = longitudinal_df.groupby('days_from_anchor')['result_value'].agg([
-    ('mean', 'mean'),
-    ('median', 'median'),
-    ('std', 'std'),
-    ('count', 'size')
-]).reset_index()
+cohort_avg = (
+    longitudinal_df.groupby("days_from_anchor")["result_value"]
+    .agg([("mean", "mean"), ("median", "median"), ("std", "std"), ("count", "size")])
+    .reset_index()
+)
 
 print("Cohort-level temporal patterns:")
 print(cohort_avg.head(12))
@@ -440,13 +446,16 @@ print(cohort_avg.head(12))
 ```python
 # Add previous time window values as features
 features_ts = features_ipw.copy()
-features_ts['glucose_lag_30d'] = features_ts.groupby('client_idcode')['glucose_mean'].shift(1)
-features_ts['glucose_lag_90d'] = features_ts.groupby('client_idcode')['glucose_mean'].shift(3)
+features_ts["glucose_lag_30d"] = features_ts.groupby("client_idcode")[
+    "glucose_mean"
+].shift(1)
+features_ts["glucose_lag_90d"] = features_ts.groupby("client_idcode")[
+    "glucose_mean"
+].shift(3)
 
 # Calculate change from previous window
-features_ts['glucose_change_30d'] = (
-    features_ts['glucose_mean'] -
-    features_ts['glucose_lag_30d']
+features_ts["glucose_change_30d"] = (
+    features_ts["glucose_mean"] - features_ts["glucose_lag_30d"]
 )
 ```
 
@@ -456,17 +465,17 @@ features_ts['glucose_change_30d'] = (
 # Rolling statistics per patient
 def add_rolling_features(df, value_col, windows=[7, 30, 90]):
     """Add rolling mean/std for specified window sizes"""
-    df_sorted = df.sort_values(['client_idcode', 'start_date'])
+    df_sorted = df.sort_values(["client_idcode", "start_date"])
 
     results = []
-    for patient in df_sorted['client_idcode'].unique():
-        pat_data = df_sorted[df_sorted['client_idcode'] == patient].copy()
+    for patient in df_sorted["client_idcode"].unique():
+        pat_data = df_sorted[df_sorted["client_idcode"] == patient].copy()
 
         for window in windows:
-            pat_data[f'{value_col}_rolling_mean_{window}d'] = (
+            pat_data[f"{value_col}_rolling_mean_{window}d"] = (
                 pat_data[value_col].rolling(window, min_periods=1).mean()
             )
-            pat_data[f'{value_col}_rolling_std_{window}d'] = (
+            pat_data[f"{value_col}_rolling_std_{window}d"] = (
                 pat_data[value_col].rolling(window, min_periods=1).std()
             )
 
@@ -474,8 +483,9 @@ def add_rolling_features(df, value_col, windows=[7, 30, 90]):
 
     return pd.concat(results, ignore_index=True)
 
+
 # Apply to longitudinal features
-features_rolled = add_rolling_features(features_ipw, 'glucose_mean')
+features_rolled = add_rolling_features(features_ipw, "glucose_mean")
 print(f"Features with rolling: {len(features_rolled.columns)} columns")
 ```
 
@@ -494,7 +504,7 @@ print(f"Features with rolling: {len(features_rolled.columns)} columns")
 
 ```python
 # Identify patients without IPW
-missing_ipw = set(pat2vec_obj.all_patient_list) - set(ipw_df['client_idcode'])
+missing_ipw = set(pat2vec_obj.all_patient_list) - set(ipw_df["client_idcode"])
 print(f"Patients missing anchor dates: {len(missing_ipw)}")
 ```
 

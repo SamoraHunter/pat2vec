@@ -17,33 +17,30 @@ from pat2vec import config_class
 
 config = config_class(
     proj_name="my_analysis",
-
     # Standard data sources
     main_options={
-        "demo": True,                # Demographics (age, gender, ethnicity)
-        "bmi": True,                 # Body Mass Index
-        "height": False,             # Height measurements
-        "weight": False,             # Weight measurements
-        "bloods": True,              # Laboratory results
-        "drugs": True,               # Medications
-        "diagnostics": True,         # Diagnoses/ICD-10 codes
-        "core_02": False,            # Oxygen saturation
-        "bed": False,                # Bed occupancy
-        "vte_status": False,         # VTE status
-        "hosp_site": False,          # Hospital site
-        "core_resus": False,         # Resuscitation data
-        "obs": False,                # Basic observations
-        "news": False,               # NEWS scores
-        "smoking": False,            # Smoking status
-
+        "demo": True,  # Demographics (age, gender, ethnicity)
+        "bmi": True,  # Body Mass Index
+        "height": False,  # Height measurements
+        "weight": False,  # Weight measurements
+        "bloods": True,  # Laboratory results
+        "drugs": True,  # Medications
+        "diagnostics": True,  # Diagnoses/ICD-10 codes
+        "core_02": False,  # Oxygen saturation
+        "bed": False,  # Bed occupancy
+        "vte_status": False,  # VTE status
+        "hosp_site": False,  # Hospital site
+        "core_resus": False,  # Resuscitation data
+        "obs": False,  # Basic observations
+        "news": False,  # NEWS scores
+        "smoking": False,  # Smoking status
         # Document annotations (MedCAT)
-        "annotations": True,         # EPR document annotations
-        "annotations_mrc": False,    # MRC clinical notes annotations
-        "appointments": False,       # Appointment records
-        "textual_obs": False,        # Textual observations
-
+        "annotations": True,  # EPR document annotations
+        "annotations_mrc": False,  # MRC clinical notes annotations
+        "appointments": False,  # Appointment records
+        "textual_obs": False,  # Textual observations
         # Epic-specific sources
-        "epic_encounters": False,    # Patient encounters
+        "epic_encounters": False,  # Patient encounters
         "epic_clinical_notes": False,
         "epic_medical_history": False,
         "epic_orders": False,
@@ -63,23 +60,19 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="global_window",
-
     # Data extraction range (filters ALL records to this calendar period)
     global_start_year=2018,
     global_start_month=1,
     global_end_year=2023,
     global_end_month=12,
-
     # Time window for feature vectors
     start_date=datetime(2020, 1, 1),
-    years=5,                       # observation period
+    years=5,  # observation period
     months=0,
     days=0,
-
     # Vector resolution
     time_window_interval_delta=timedelta(days=365),  # One vector per year
-
-    lookback=False,                # True = backward from start_date
+    lookback=False,  # True = backward from start_date
 )
 ```
 
@@ -88,16 +81,13 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="ipw_analysis",
-
     individual_patient_window=True,
     individual_patient_window_df=pd.read_csv("patient_dates.csv"),
     individual_patient_window_start_column_name="anchor_date",
     individual_patient_id_column_name="client_idcode",
-
     # Window direction relative to anchor date
-    lookback=True,                 # True = "X years BEFORE anchor"
+    lookback=True,  # True = "X years BEFORE anchor"
     start_date=datetime(2020, 1, 1),  # Used only if not using IPW
-
     # Duration of observation window
     years=2,
     months=0,
@@ -114,23 +104,18 @@ MedCAT produces concepts with metadata that need filtering:
 ```python
 config = config_class(
     proj_name="filtered_analysis",
-
     annot_filter_options={
-        "acc": 0.8,                  # Minimum accuracy (0-1, MedCAT confidence)
-
-        "types": [                   # UMLS semantic types to include
+        "acc": 0.8,  # Minimum accuracy (0-1, MedCAT confidence)
+        "types": [  # UMLS semantic types to include
             "disorder",
             "substance",
             "procedure",
-            "finding"
+            "finding",
         ],
-
-        "Time_Value": ["Recent"],    # Temporal context: "Recent", "Past"
+        "Time_Value": ["Recent"],  # Temporal context: "Recent", "Past"
         "Time_Confidence": 0.8,
-
         "Presence_Value": ["True"],  # Presence/absence flags
         "Presence_Confidence": 0.8,
-
         "Subject_Value": ["Patient"],  # Experiencer
         "Subject_Confidence": 0.8,
     },
@@ -145,10 +130,9 @@ from pat2vec import filter_annot_dataframe
 # Filter annotations post-extraction
 filtered_annots = filter_annot_dataframe(
     annotations_df=annotations_df,
-    acc_thresh=0.85,               # Higher confidence threshold
+    acc_thresh=0.85,  # Higher confidence threshold
     types=["disorder", "procedure"],  # Specific semantic types
-    presence_value=["True"],       # Only positive findings (exclude negatives)
-
+    presence_value=["True"],  # Only positive findings (exclude negatives)
     # Time-based filtering (date range)
     time_start=pd.Timestamp("2020-01-01"),
     time_end=pd.Timestamp("2023-12-31"),
@@ -170,14 +154,12 @@ Filter data before processing:
 ```python
 config = config_class(
     proj_name="filtered_sources",
-
     data_type_filter_dict={
         "filter_term_lists": {
             "bloods": ["glucose", "hba1c", "creatinine"],  # Only these tests
             "epr_docs": ["Discharge Summary", "Progress Note"],  # Document types
-            "mct_docs": ["Consultation note"],                # MedCAT doc types
+            "mct_docs": ["Consultation note"],  # MedCAT doc types
         },
-
         # Regex matching on document content
         "epr_docs_term_regex": r"\b(diabetes|dm2)\b",
         "mct_docs_term_regex": None,
@@ -208,7 +190,6 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="postgres_demo",
-
     storage_backend="database",
     db_connection_string="postgresql://user:password@localhost/pat2vec_db",
 )
@@ -221,15 +202,12 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="batch_analysis",
-
-    batch_mode=True,                 # Required for large cohorts
-    strip_list=True,                 # Skip already processed patients (enables recovery)
-    shuffle_pat_list=False,          # Randomize patient order
-
-    sample_treatment_docs=0,         # 0 = process all, >0 = sample N patients
-
-    prefetch_pat_batches=False,      # Avoid memory issues (set False for large cohorts)
-    verbosity=5,                     # Logging level: 0-9
+    batch_mode=True,  # Required for large cohorts
+    strip_list=True,  # Skip already processed patients (enables recovery)
+    shuffle_pat_list=False,  # Randomize patient order
+    sample_treatment_docs=0,  # 0 = process all, >0 = sample N patients
+    prefetch_pat_batches=False,  # Avoid memory issues (set False for large cohorts)
+    verbosity=5,  # Logging level: 0-9
 )
 ```
 
@@ -245,11 +223,9 @@ from datetime import datetime, timedelta
 config = config_class(
     # Project identification
     proj_name="diabetes_study_2024",
-    suffix="_v1",                    # Distinguish multiple runs
-
+    suffix="_v1",  # Distinguish multiple runs
     # Patient cohort
     treatment_doc_filename="cohort_diabetes.csv",
-
     # Feature selection - what to extract
     main_options={
         "demo": True,
@@ -257,9 +233,8 @@ config = config_class(
         "bloods": True,
         "drugs": True,
         "diagnostics": True,
-        "annotations": True,         # MedCAT concepts
+        "annotations": True,  # MedCAT concepts
     },
-
     # Annotation filtering - quality control
     annot_filter_options={
         "acc": 0.85,
@@ -267,24 +242,19 @@ config = config_class(
         "Presence_Value": ["True"],
         "Subject_Value": ["Patient"],
     },
-
     # Time window configuration
     global_start_year=2018,
     global_end_year=2023,
-
     individual_patient_window=True,
     individual_patient_window_df=pd.read_csv("ipw_diabetes.csv"),
     individual_patient_window_start_column_name="diagnosis_date",
-    lookback=True,                   # Look back from diagnosis
-    years=5,                         # 5 years before diagnosis
-
+    lookback=True,  # Look back from diagnosis
+    years=5,  # 5 years before diagnosis
     # Vector resolution
     time_window_interval_delta=timedelta(days=365),  # Annual vectors
-
     # Storage
     storage_backend="database",
     db_connection_string="sqlite:///diabetes_study.db",
-
     # Processing options
     batch_mode=True,
     strip_list=True,
@@ -319,16 +289,16 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="diabetes_outcomes",
-
     main_options={
-        "demo": True, "bloods": True, "drugs": True,
-        "annotations": True, "diagnostics": True,
+        "demo": True,
+        "bloods": True,
+        "drugs": True,
+        "annotations": True,
+        "diagnostics": True,
     },
-
     individual_patient_window=True,
     lookback=True,
     years=2,  # 2 years before diagnosis
-
     annot_filter_options={"acc": 0.8},
 )
 ```
@@ -340,12 +310,10 @@ config = config_class(
     proj_name="large_cohort",
     batch_mode=True,
     storage_backend="database",
-
     # Sample for development testing
     sample_treatment_docs=100 if dev_mode else 0,
-
     prefetch_pat_batches=False,  # Prevent memory issues
-    strip_list=True,             # Enable recovery
+    strip_list=True,  # Enable recovery
 )
 ```
 
@@ -355,10 +323,8 @@ config = config_class(
 config = config_class(
     proj_name="single_patient",
     main_options={"all": True},  # Extract everything
-
     individual_patient_window=True,
     time_window_interval_delta=timedelta(days=30),  # Monthly granularity
-
     annot_filter_options={},  # No filtering for comprehensive view
 )
 ```
@@ -419,8 +385,8 @@ default_types = [
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.9,           # Only top 10% most confident extractions
-        "types": ["disorder"],       # Only clinical disorders
+        "acc_thresh": 0.9,  # Only top 10% most confident extractions
+        "types": ["disorder"],  # Only clinical disorders
         "Presence_Value": ["True"],  # Only positive findings
     }
 )
@@ -430,7 +396,7 @@ config = config_class(
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.85,          # Good quality/coverage balance
+        "acc_thresh": 0.85,  # Good quality/coverage balance
         "types": ["disorder", "substance"],  # Disorders + medications
         "Presence_Value": ["True", "False"],  # Include negatives too
     }
@@ -442,7 +408,7 @@ config = config_class(
 config = config_class(
     annot_filter_options={
         "acc_thresh": 0.8,
-        "Time_Value": [],            # No time-based filtering
+        "Time_Value": [],  # No time-based filtering
     }
 )
 ```
@@ -463,9 +429,9 @@ diabetes_concepts = filter_annot_dataframe(
 # Multiple criteria filtering
 filtered_annots = filter_annot_dataframe(
     annotations_df=annotations_df,
-    acc_thresh=0.85,                  # Confidence threshold
+    acc_thresh=0.85,  # Confidence threshold
     types=["disorder", "substance"],  # Semantic types
-    presence_value=["True"],          # Only positive findings
+    presence_value=["True"],  # Only positive findings
     time_start=pd.Timestamp("2020-01-01"),  # Date range
     time_end=pd.Timestamp("2023-12-31"),
 )
@@ -482,19 +448,13 @@ The `data_type_filter_dict` parameter filters raw data during extraction, reduci
 **Blood Tests (lab results):**
 ```python
 data_type_filter_dict = {
-    "bloods": {
-        "filter": ["glucose", "hba1c", "creatinine", "lipid"]
-    }
+    "bloods": {"filter": ["glucose", "hba1c", "creatinine", "lipid"]}
 }
 ```
 
 **Drugs/Medications:**
 ```python
-data_type_filter_dict = {
-    "drugs": {
-        "filter": ["metformin", "simvastatin", "ramipril"]
-    }
-}
+data_type_filter_dict = {"drugs": {"filter": ["metformin", "simvastatin", "ramipril"]}}
 ```
 
 **Diagnostics/Conditions:**
@@ -535,7 +495,6 @@ Using `data_type_filter_dict` provides significant improvements:
 ```python
 config = config_class(
     proj_name="cardiology_study",
-
     # Extract only relevant features
     main_options={
         "demo": True,
@@ -544,17 +503,11 @@ config = config_class(
         "drugs": True,
         "diagnostics": True,
     },
-
     # Filter blood tests to cardiovascular panel
     data_type_filter_dict={
-        "bloods": {
-            "filter": ["troponin", "bnp", "cholesterol", "triglycerides"]
-        },
-        "drugs": {
-            "filter": ["aspirin", "clopidogrel", "atorvastatin", "lisinopril"]
-        }
+        "bloods": {"filter": ["troponin", "bnp", "cholesterol", "triglycerides"]},
+        "drugs": {"filter": ["aspirin", "clopidogrel", "atorvastatin", "lisinopril"]},
     },
-
     # High-quality annotation filtering
     annot_filter_options={
         "acc_thresh": 0.85,

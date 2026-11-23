@@ -53,13 +53,12 @@ from pat2vec import config_class
 
 config = config_class(
     proj_name="my_project",
-
     # Annotation filtering parameters
     annot_filter_options={
-        "acc": 0.85,               # Minimum confidence score (0-1)
-        "types": ["disorder"],     # List of semantic types
+        "acc": 0.85,  # Minimum confidence score (0-1)
+        "types": ["disorder"],  # List of semantic types
         "Time_Value": ["Recent"],  # Temporal context filters
-        "Presence_Value": ["True"],# Negation status
+        "Presence_Value": ["True"],  # Negation status
     },
 )
 ```
@@ -70,8 +69,8 @@ config = config_class(
 ```python
 config = config_class(
     annot_filter_options={
-        "acc": 0.7,                # Lower threshold for sensitivity
-        "types": None,             # Include all semantic types
+        "acc": 0.7,  # Lower threshold for sensitivity
+        "types": None,  # Include all semantic types
         "Time_Value": ["Recent", "Past"],
         "Presence_Value": ["True", "False"],  # Include negated
     },
@@ -82,7 +81,7 @@ config = config_class(
 ```python
 config = config_class(
     annot_filter_options={
-        "acc": 0.95,               # Strict confidence threshold
+        "acc": 0.95,  # Strict confidence threshold
         "types": ["disorder"],
         "Time_Value": ["Recent"],
         "Presence_Value": ["True"],
@@ -131,8 +130,8 @@ from pat2vec import calculate_bmi_features
 
 features = calculate_bmi_features(
     raw_data=bmi_df,
-    term_prefix="bmi",           # Prefix for output features
-    negate_biochem=False,        # Handle missing data behavior
+    term_prefix="bmi",  # Prefix for output features
+    negate_biochem=False,  # Handle missing data behavior
 )
 ```
 
@@ -202,21 +201,21 @@ def calculate_bmi_with_clinical_ranges(df, term_prefix="bmi"):
     # Add BMI categories as columns
     def categorize_bmi(value):
         if pd.isna(value):
-            return 'unknown'
+            return "unknown"
         elif value < 18.5:
-            return 'underweight'
+            return "underweight"
         elif value < 25:
-            return 'normal'
+            return "normal"
         elif value < 30:
-            return 'overweight'
+            return "overweight"
         else:
-            return 'obese'
+            return "obese"
 
-    df['bmi_category'] = df['result_value'].apply(categorize_bmi)
+    df["bmi_category"] = df["result_value"].apply(categorize_bmi)
 
     # Count categories
-    category_counts = df['bmi_category'].value_counts().to_dict()
-    for category in ['underweight', 'normal', 'overweight', 'obese']:
+    category_counts = df["bmi_category"].value_counts().to_dict()
+    for category in ["underweight", "normal", "overweight", "obese"]:
         features[f"{term_prefix}_{category}_count"] = category_counts.get(category, 0)
 
     return features
@@ -233,7 +232,6 @@ Time windows are configured globally or per-patient:
 ```python
 config = config_class(
     proj_name="my_project",
-
     # Global time window for all extractions
     global_start_year=2018,
     global_start_month=1,
@@ -251,10 +249,8 @@ from pat2vec import config_class
 
 config = config_class(
     proj_name="my_project",
-
     # Enable IPW mode for individual patient windows
     use_ipw=True,
-
     # Default window size
     ipw_window_years=5,
 )
@@ -275,7 +271,7 @@ bloods = get_current_pat_bloods(
 
 # Manually filter results
 glucose_tests = bloods[
-    bloods['test_name'].str.contains('glucose', case=False, na=False)
+    bloods["test_name"].str.contains("glucose", case=False, na=False)
 ]
 
 print(f"Glucose tests: {len(glucose_tests)}")
@@ -292,10 +288,8 @@ Batch mode optimizes performance by pre-fetching data for all patients:
 ```python
 config = config_class(
     proj_name="my_project",
-
     # Enable batch processing
     batch_mode=True,
-
     # Storage backend choice
     storage_backend="database",  # or "files"
 )
@@ -340,8 +334,7 @@ Enable verbose logging to trace feature extraction:
 import logging
 
 logging.basicConfig(
-    level=logging.DEBUG,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    level=logging.DEBUG, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 ```
 
@@ -426,6 +419,7 @@ from pat2vec.pat2vec_get_methods.get_method_bmi import (
     calculate_bmi_features as original_bmi_calculator,
 )
 
+
 def calculate_bmi_features_with_age_adjustment(
     raw_data,
     term_prefix="bmi",
@@ -436,9 +430,12 @@ def calculate_bmi_features_with_age_adjustment(
 
     if patient_age is not None:
         # Age-adjusted BMI calculation
-        features[f"{term_prefix}_age_adjusted"] = features[f"{term_prefix}_mean"] * (1 + 0.01 * patient_age)
+        features[f"{term_prefix}_age_adjusted"] = features[f"{term_prefix}_mean"] * (
+            1 + 0.01 * patient_age
+        )
 
     return features
+
 
 # Use custom calculator
 features = calculate_bmi_features_with_age_adjustment(
@@ -452,6 +449,7 @@ features = calculate_bmi_features_with_age_adjustment(
 ```python
 from pat2vec import get_current_pat_bloods, filter_annot_dataframe
 
+
 def get_custom_bloods(patient_id, config):
     """Get bloods with custom filtering."""
     # Extract raw data
@@ -462,14 +460,13 @@ def get_custom_bloods(patient_id, config):
 
     # Apply custom filters
     filtered = bloods[
-        bloods['test_name'].str.contains(
-            'glucose|hba1c|cholesterol',
-            case=False,
-            na=False
+        bloods["test_name"].str.contains(
+            "glucose|hba1c|cholesterol", case=False, na=False
         )
     ]
 
     return filtered
+
 
 # Use custom method
 custom_bloods = get_custom_bloods("PAT001", config)
@@ -487,6 +484,7 @@ def calculate_custom_features(df):
     features = {}
     # ... your custom logic
     return features  # Still returns dict, compatible with downstream code
+
 
 # ❌ Bad: Change output format unexpectedly
 def calculate_custom_features_bad(df):
@@ -516,9 +514,10 @@ def safe_calculate_features(df):
         }
     # ... normal calculation
 
+
 # ❌ Bad: No handling of empty DataFrames
 def unsafe_calculate(df):
-    return {"mean": df['value'].mean()}  # Fails with empty DataFrame
+    return {"mean": df["value"].mean()}  # Fails with empty DataFrame
 ```
 
 ---

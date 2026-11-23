@@ -92,20 +92,16 @@ from pat2vec import config_class
 
 config = config_class(
     proj_name="batch_processing_demo",
-
     # Required for batch processing
-    batch_mode=True,          # Enable batch mode (required)
+    batch_mode=True,  # Enable batch mode (required)
     storage_backend="database",  # Database storage for large cohorts
-
     # Patient list options
-    strip_list=True,          # Skip already processed patients (enables recovery)
-    shuffle_pat_list=False,   # Randomize patient order (for load balancing)
-
+    strip_list=True,  # Skip already processed patients (enables recovery)
+    shuffle_pat_list=False,  # Randomize patient order (for load balancing)
     # Memory optimization
     prefetch_pat_batches=False,  # Avoid loading all batches into memory
-
     # Processing controls
-    verbosity=5,              # Log level: 0-9 (higher = more verbose)
+    verbosity=5,  # Log level: 0-9 (higher = more verbose)
 )
 ```
 
@@ -168,6 +164,7 @@ pat2vec_obj.pat_maker(0)
 
 # Check what files were created
 import os
+
 batch_dir = f"{config.proj_name}/current_pat_batches/{patient_id}"
 print(f"\nBatch files created in: {batch_dir}")
 
@@ -274,7 +271,7 @@ get_merged_pat_batch_bloods(
 merged_time = time.time() - start
 
 print(f"Merged batching (10 patients): {merged_time:.2f}s")
-print(f"Speedup: {standard_time/merged_time:.1f}x")
+print(f"Speedup: {standard_time / merged_time:.1f}x")
 ```
 
 ---
@@ -286,16 +283,12 @@ print(f"Speedup: {standard_time/merged_time:.1f}x")
 ```python
 config = config_class(
     proj_name="large_cohort",
-
     # Enable batch mode (required)
     batch_mode=True,
-
     # Disable pre-fetching (prevents memory overload)
     prefetch_pat_batches=False,  # CRITICAL for large cohorts
-
     # Enable strip_list for recovery
     strip_list=True,
-
     # Database backend (better than file storage for large data)
     storage_backend="database",
 )
@@ -307,7 +300,6 @@ config = config_class(
 # Process only first N patients for testing
 config = config_class(
     sample_treatment_docs=10,  # Only process first 10 patients
-
     proj_name="test_run",
 )
 
@@ -320,10 +312,12 @@ print(f"Processing {len(pat2vec_obj.all_patient_list)} patients (sampled)")
 ```python
 import psutil
 
+
 def log_memory_usage():
     process = psutil.Process()
     mem_info = process.memory_info()
     print(f"Memory usage: {mem_info.rss / 1024 / 1024:.1f} MB")
+
 
 # Monitor during processing
 log_memory_usage()
@@ -380,6 +374,7 @@ print("Removed patient data. Will be reprocessed on next run.")
 from multiprocessing import Pool
 import os
 
+
 def process_patient(i):
     """Process single patient - works with multiprocess"""
     try:
@@ -387,6 +382,7 @@ def process_patient(i):
         return i, "success"
     except Exception as e:
         return i, f"error: {e}"
+
 
 # Configure for parallel processing
 pat2vec_obj = main(config_obj=config)

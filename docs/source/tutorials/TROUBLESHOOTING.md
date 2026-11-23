@@ -25,10 +25,7 @@ curl -X GET "http://localhost:9200/_cluster/health?pretty"
 from pat2vec.util.credentials import validate_credentials
 from pat2vec import config_class
 
-config = config_class(
-    proj_name="test",
-    credentials_path="/path/to/credentials.py"
-)
+config = config_class(proj_name="test", credentials_path="/path/to/credentials.py")
 
 if not validate_credentials(config):
     print("Check:")
@@ -66,7 +63,7 @@ es.transport.connection_pool.connectionPool.connectionClass.timeout = 60
 from pat2vec import get_cat
 
 cat = get_cat(config)
-if cat is None or not hasattr(cat, 'model'):
+if cat is None or not hasattr(cat, "model"):
     print("MedCAT model not loaded properly")
 ```
 
@@ -108,8 +105,7 @@ get_merged_pat_batch_bloods(
 2. **Enable Database Backend**
 ```python
 config = config_class(
-    storage_backend="database",
-    db_connection_string="sqlite:///output.db"
+    storage_backend="database", db_connection_string="sqlite:///output.db"
 )
 ```
 
@@ -120,7 +116,7 @@ config = config_class(
     main_options={
         "demo": True,
         "bloods": False,
-    }
+    },
 )
 ```
 

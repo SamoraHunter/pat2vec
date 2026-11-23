@@ -34,8 +34,8 @@ results, _ = classify_batch(
     df=dfd,  # Your document batch from ElasticSearch
     queries={
         "transfusion_results": "Transfusion records with G-numbers for blood/platelet units",
-        "full_blood_count": "Blood test results including FBC and biochemistry"
-    }
+        "full_blood_count": "Blood test results including FBC and biochemistry",
+    },
 )
 
 # Filter results
@@ -51,13 +51,11 @@ query = DocTypeQuery(
     name="microbiology_report",
     definition="Laboratory report with microbial culture or PCR results",
     aliases=["culture result", "MC&S"],
-    text_cues=["organism", "sensitivities", "growth", "specimen"]
+    text_cues=["organism", "sensitivities", "growth", "specimen"],
 )
 
 result_df, report = classify_documents(
-    df=dfd,
-    queries=[query],
-    text_col="body_analysed"
+    df=dfd, queries=[query], text_col="body_analysed"
 )
 ```
 
@@ -68,12 +66,12 @@ result_df, _ = classify_documents(
     df=dfd,
     queries=queries,
     config={
-        "embed_model": "all-MiniLM-L6-v2",      # Local model name (must exist in models/)
-        "judge_mode": "none",                   # "none" | "cross_encoder" | "llm"
-        "cache_dir": "/tmp/pat2vec_cache",     # Cache directory
-        "uncertain_band": [0.25, 0.75],        # Score band that triggers LLM judge
-        "verbosity": 1,                         # 0=silent, 1=summary, 2+=progress bars
-    }
+        "embed_model": "all-MiniLM-L6-v2",  # Local model name (must exist in models/)
+        "judge_mode": "none",  # "none" | "cross_encoder" | "llm"
+        "cache_dir": "/tmp/pat2vec_cache",  # Cache directory
+        "uncertain_band": [0.25, 0.75],  # Score band that triggers LLM judge
+        "verbosity": 1,  # 0=silent, 1=summary, 2+=progress bars
+    },
 )
 ```
 
@@ -90,15 +88,12 @@ result_df, _ = classify_documents(
 
 ```python
 query = DocTypeQuery(
-    name="query_name",          # Required: snake_case identifier (column suffix)
-
-    definition="Description",   # Required-ish: Natural language description
-                                # Used by embeddings for semantic understanding
-
+    name="query_name",  # Required: snake_case identifier (column suffix)
+    definition="Description",  # Required-ish: Natural language description
+    # Used by embeddings for semantic understanding
     text_cues=["word1", "word2"],  # Required-ish: Keywords to search in documents
-                                   # Fast, works offline, provides explainability
-
-    aliases=["alt term 1"],     # Optional: Alternative terms/users might search for
+    # Fast, works offline, provides explainability
+    aliases=["alt term 1"],  # Optional: Alternative terms/users might search for
 )
 ```
 
@@ -140,8 +135,8 @@ results, _ = classify_batch(
         ),
         "comorbidities": (
             "Co-morbidities list including sickle cell, thalassaemia, other haematological diagnoses."
-        )
-    }
+        ),
+    },
 )
 ```
 
@@ -152,21 +147,21 @@ results, _ = classify_batch(
 DocTypeQuery(
     name="microbiology_report",
     definition="Laboratory report with microbial culture or PCR results",
-    text_cues=["organism", "sensitivities", "growth", "specimen", "PCR", "culture"]
+    text_cues=["organism", "sensitivities", "growth", "specimen", "PCR", "culture"],
 )
 
 # MDT meeting notes
 DocTypeQuery(
     name="mdt_note",
     definition="Multidisciplinary team discussion notes",
-    text_cues=["MDT", "multidisciplinary", "team meeting", "recommendation"]
+    text_cues=["MDT", "multidisciplinary", "team meeting", "recommendation"],
 )
 
 # Radiology reports
 DocTypeQuery(
     name="radiology_report",
     definition="Imaging study results (CT, MRI, X-ray)",
-    text_cues=["CT", "MRI", "X-ray", "finding", "impression", "radiology"]
+    text_cues=["CT", "MRI", "X-ray", "finding", "impression", "radiology"],
 )
 ```
 
@@ -189,7 +184,7 @@ ls /workspaces/pat2vec/models/
 query = DocTypeQuery(
     name="microbiology",
     text_cues=["organism", "culture"],
-    negative_cues=["discharge summary", "admission note"]
+    negative_cues=["discharge summary", "admission note"],
 )
 ```
 
@@ -199,11 +194,16 @@ query = DocTypeQuery(
 **Solution**: Expand text_cues based on domain knowledge:
 ```python
 # For microbiology reports, add more specific terms
-text_cues=[
+text_cues = [
     # Common test types
-    "microbiology", "bacteriology", "virology",
+    "microbiology",
+    "bacteriology",
+    "virology",
     # Results indicators
-    "positive", "negative", "detected", "not detected"
+    "positive",
+    "negative",
+    "detected",
+    "not detected",
 ]
 ```
 
@@ -224,14 +224,12 @@ from pat2vec.pat2vec_semantic.doctype import classify_documents
 result_df, _ = classify_documents(
     df=dfd,
     queries=[query],
-    config={"judge_mode": "none"}  # No LLM judge
+    config={"judge_mode": "none"},  # No LLM judge
 )
 
 # Stage 3: Full pipeline with LLM
 result_df_llm, report = classify_documents(
-    df=dfd,
-    queries=[query],
-    config={"judge_mode": "llm"}
+    df=dfd, queries=[query], config={"judge_mode": "llm"}
 )
 ```
 
@@ -245,8 +243,7 @@ The system automatically creates checkpoints at `/tmp/pat2vec_cache/doctype_chec
 from pat2vec.pat2vec_semantic.doctype import top1_classification
 
 top1_df = top1_classification(
-    scored_df=result_df,
-    query_names=["transfusion", "fbc", "comorbidities"]
+    scored_df=result_df, query_names=["transfusion", "fbc", "comorbidities"]
 )
 
 # Each document gets its best-matching type

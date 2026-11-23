@@ -71,11 +71,11 @@ List all fields you need to extract:
 
 ```python
 NEW_TYPE_FIELDS = [
-    "client_idcode",      # Patient identifier (MUST be included)
-    "observedwhen",       # Timestamp for time-based filtering
-    "result_value",       # Main measurement value
-    "test_name",          # Type of observation
-    "unit",               # Measurement unit
+    "client_idcode",  # Patient identifier (MUST be included)
+    "observedwhen",  # Timestamp for time-based filtering
+    "result_value",  # Main measurement value
+    "test_name",  # Type of observation
+    "unit",  # Measurement unit
 ]
 ```
 
@@ -145,7 +145,6 @@ __all__ = [
     "calculate_height_features",
     "calculate_weight_features",
     # ... existing exports ...
-
     # NEW: Your new methods
     "calculate_new_type_features",
     "get_current_pat_new_type",

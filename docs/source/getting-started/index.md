@@ -82,17 +82,14 @@ from pat2vec import config_class, main
 config = config_class(
     treatment_doc_filename="cohort.csv",
     proj_name="my_first_analysis",
-
     # Select data sources
     demo=True,
     bmi=True,
     bloods=True,
-
     # Time window: 5 years looking back from start_date
     start_date=datetime(2020, 1, 1),
     years=5,
     lookback=True,
-
     # Use dummy data during testing
     testing=True,  # Set to False when ready for production data
 )

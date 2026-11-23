@@ -29,31 +29,33 @@ Blood results in pat2vec are stored in the `basic_observations` Elasticsearch in
 ### 1. Filter by Test Name Only
 ```python
 # Find all potassium results
-additional_custom_search_string='AND basicobs_itemname_analysed:"Potassium"'
+additional_custom_search_string = 'AND basicobs_itemname_analysed:"Potassium"'
 ```
 
 ### 2. Filter by Value Range (>= 6.0)
 ```python
 # Find all results where value >= 6.0
-additional_custom_search_string='+basicobs_value_numeric:[6.0 TO *]'
+additional_custom_search_string = "+basicobs_value_numeric:[6.0 TO *]"
 ```
 
 ### 3. Combined: Test Name + Value Condition
 ```python
 # Potassium with value >= 6.0 (HYPERKALEMIA)
-additional_custom_search_string='AND basicobs_itemname_analysed:"Potassium" (+basicobs_value_numeric:[6.0 TO *])'
+additional_custom_search_string = (
+    'AND basicobs_itemname_analysed:"Potassium" (+basicobs_value_numeric:[6.0 TO *])'
+)
 ```
 
 ### 4. Multiple Tests Filter
 ```python
 # Either high potassium OR low potassium
-additional_custom_search_string='AND (basicobs_itemname_analysed:"Potassium" AND ((+basicobs_value_numeric:[6.0 TO *]) OR (+basicobs_value_numeric:[* TO 3.5])))'
+additional_custom_search_string = 'AND (basicobs_itemname_analysed:"Potassium" AND ((+basicobs_value_numeric:[6.0 TO *]) OR (+basicobs_value_numeric:[* TO 3.5])))'
 ```
 
 ### 5. Case-Insensitive Search
 ```python
 # Test if item name is stored in different cases
-additional_custom_search_string='AND (basicobs_itemname_analysed:"potassium" OR basicobs_itemname_analysed:"Potassium") (+basicobs_value_numeric:[6.0 TO *])'
+additional_custom_search_string = 'AND (basicobs_itemname_analysed:"potassium" OR basicobs_itemname_analysed:"Potassium") (+basicobs_value_numeric:[6.0 TO *])'
 ```
 
 ## Complete Working Example
@@ -128,7 +130,16 @@ if not df_hyperkalemia.empty:
     print("\nPatient IDs with high potassium:")
     print(df_hyperkalemia["client_idcode"].unique())
     print("\nDetailed results:")
-    print(df_hyperkalemia[["client_idcode", "basicobs_itemname_analysed", "basicobs_value_numeric", "basicobs_entered"]].head(10))
+    print(
+        df_hyperkalemia[
+            [
+                "client_idcode",
+                "basicobs_itemname_analysed",
+                "basicobs_value_numeric",
+                "basicobs_entered",
+            ]
+        ].head(10)
+    )
 else:
     print("No potassium results with value >= 6.0 found in the dummy dataset.")
 ```
@@ -157,7 +168,9 @@ config_obj = config_class(
 pat2vec_obj = main(config_obj=config_obj, cogstack=True)
 
 # Step 1: Extract patient IDs from documents index
-patient_list = get_all_patients_list(config_obj)  # Requires valid treatment_docs path in config
+patient_list = get_all_patients_list(
+    config_obj
+)  # Requires valid treatment_docs path in config
 
 # Step 2: Search for potassium >= 6.0
 df_potassium_high = search_bloods_data(
@@ -228,12 +241,23 @@ df_potassium_high = search_bloods_data(
 )
 
 print(f"Found {len(df_potassium_high)} high potassium records")
-print(f"Unique patients with potassium >= 6.0: {df_potassium_high['client_idcode'].nunique()}")
+print(
+    f"Unique patients with potassium >= 6.0: {df_potassium_high['client_idcode'].nunique()}"
+)
 
 # View the results
 if not df_potassium_high.empty:
     print("\nSample of high potassium results:")
-    print(df_potassium_high[["client_idcode", "basicobs_itemname_analysed", "basicobs_value_numeric", "basicobs_entered"]].head())
+    print(
+        df_potassium_high[
+            [
+                "client_idcode",
+                "basicobs_itemname_analysed",
+                "basicobs_value_numeric",
+                "basicobs_entered",
+            ]
+        ].head()
+    )
 ```
 
 **Alternative: Direct Elasticsearch Search (Advanced)**
@@ -248,7 +272,11 @@ from pat2vec.pat2vec_search.cogstack_search_methods import (
 # Search basic_observations index directly for high potassium records
 high_potassium_records = cohort_searcher_with_terms_and_search(
     index_name="basic_observations",
-    fields_list=["client_idcode", "basicobs_itemname_analysed", "basicobs_value_numeric"],
+    fields_list=[
+        "client_idcode",
+        "basicobs_itemname_analysed",
+        "basicobs_value_numeric",
+    ],
     term_name="client_idcode",
     entered_list=None,  # No patient filter - search all
     search_string='basicobs_itemname_analysed:"Potassium" AND basicobs_value_numeric:[6.0 TO *]',

@@ -169,11 +169,9 @@ For millions of documents:
 # Split into chunks, process independently
 chunk_size = 50_000
 for i in range(0, len(df), chunk_size):
-    df_chunk = df.iloc[i:i+chunk_size]
+    df_chunk = df.iloc[i : i + chunk_size]
     result_chunk, _ = classify_documents(
-        df=df_chunk,
-        queries=queries,
-        config={"cache_dir": f"/tmp/cache_batch_{i}"}
+        df=df_chunk, queries=queries, config={"cache_dir": f"/tmp/cache_batch_{i}"}
     )
     # Append results
 
@@ -187,9 +185,11 @@ Each query can be processed independently:
 ```python
 from multiprocessing import Pool
 
+
 def process_query(query):
     result, _ = classify_documents(df=dfd, queries=[query])
     return result
+
 
 with Pool(processes=4) as pool:
     results_list = pool.map(process_query, list_of_queries)

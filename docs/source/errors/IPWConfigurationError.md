@@ -22,20 +22,19 @@ IPW requires three additional parameters:
 ```python
 config = config_class(
     proj_name="ipw_study",
-
     # Enable IPW mode
     individual_patient_window=True,
-
     # DataFrame with patient IDs and event dates
-    individual_patient_window_df=pd.DataFrame({
-        "patient_id": ["PAT001", "PAT002", "PAT003"],
-        "diagnosis_date": [
-            pd.Timestamp("2020-06-15"),
-            pd.Timestamp("2021-03-22"),
-            pd.Timestamp("2019-11-08")
-        ]
-    }),
-
+    individual_patient_window_df=pd.DataFrame(
+        {
+            "patient_id": ["PAT001", "PAT002", "PAT003"],
+            "diagnosis_date": [
+                pd.Timestamp("2020-06-15"),
+                pd.Timestamp("2021-03-22"),
+                pd.Timestamp("2019-11-08"),
+            ],
+        }
+    ),
     # Column name mappings
     individual_patient_id_column_name="patient_id",
     individual_patient_window_start_column_name="diagnosis_date",
@@ -65,14 +64,16 @@ config = config_class(
 # ✅ CORRECT - Provide DataFrame
 import pandas as pd
 
-df = pd.DataFrame({
-    "patient_id": ["PAT001", "PAT002", "PAT003"],
-    "diagnosis_date": [
-        pd.Timestamp("2020-06-15"),
-        pd.Timestamp("2021-03-22"),
-        pd.Timestamp("2019-11-08")
-    ]
-})
+df = pd.DataFrame(
+    {
+        "patient_id": ["PAT001", "PAT002", "PAT003"],
+        "diagnosis_date": [
+            pd.Timestamp("2020-06-15"),
+            pd.Timestamp("2021-03-22"),
+            pd.Timestamp("2019-11-08"),
+        ],
+    }
+)
 
 config = config_class(
     proj_name="valid_ipw",
@@ -148,16 +149,18 @@ Your `individual_patient_window_df` must have:
 
 ```python
 # Example with different column names
-df = pd.DataFrame({
-    "my_patient_ids": ["PAT001", "PAT002"],
-    "event_dates": [pd.Timestamp("2020-01-01"), pd.Timestamp("2021-01-01")]
-})
+df = pd.DataFrame(
+    {
+        "my_patient_ids": ["PAT001", "PAT002"],
+        "event_dates": [pd.Timestamp("2020-01-01"), pd.Timestamp("2021-01-01")],
+    }
+)
 
 config = config_class(
     proj_name="custom_columns",
     individual_patient_window=True,
     individual_patient_window_df=df,
-    individual_patient_id_column_name="my_patient_ids",      # Your column name
+    individual_patient_id_column_name="my_patient_ids",  # Your column name
     individual_patient_window_start_column_name="event_dates",  # Your date column
 )
 ```
@@ -171,13 +174,15 @@ import pandas as pd
 from datetime import datetime
 
 # Both formats work:
-df = pd.DataFrame({
-    "patient_id": ["PAT001", "PAT002"],
-    "event_date": [
-        pd.Timestamp("2020-06-15"),       # Pandas format
-        datetime(2021, 3, 22),            # Python datetime
-    ]
-})
+df = pd.DataFrame(
+    {
+        "patient_id": ["PAT001", "PAT002"],
+        "event_date": [
+            pd.Timestamp("2020-06-15"),  # Pandas format
+            datetime(2021, 3, 22),  # Python datetime
+        ],
+    }
+)
 ```
 
 ## Time Window Configuration with IPW
@@ -188,9 +193,8 @@ config = config_class(
     individual_patient_window=True,
     individual_patient_window_df=df,
     start_date=pd.Timestamp("2023-01-01"),  # Not used in IPW (ignored)
-    years=2,                                # Length of window per patient
-    lookback=False,                         # Look forward from anchor date
-
+    years=2,  # Length of window per patient
+    lookback=False,  # Look forward from anchor date
     # Time step for feature vectors
     time_window_interval_delta=pd.DateOffset(months=3),
 )

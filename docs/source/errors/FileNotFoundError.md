@@ -20,8 +20,9 @@ Context: provided_path=path/to/patients.csv, working_directory=/current/working/
 ```python
 # Check current directory:
 import os
+
 print(os.getcwd())
-print(os.listdir('.'))
+print(os.listdir("."))
 
 # Verify the file exists and path is correct:
 config = config_class(
@@ -61,6 +62,7 @@ config = config_class(
 1. **Check current working directory:**
    ```python
    import os
+
    print(f"Current directory: {os.getcwd()}")
    ```
 

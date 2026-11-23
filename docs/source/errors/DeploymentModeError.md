@@ -32,8 +32,8 @@ config = config_class(
 
 # ✅ CORRECT - Valid mode values
 config = config_class(mode="development")  # For local development
-config = config_class(mode="staging")      # For testing with mock data
-config = config_class(mode="production")   # For production use
+config = config_class(mode="staging")  # For testing with mock data
+config = config_class(mode="production")  # For production use
 ```
 
 ### Testing Mode Incompatible with Production Features

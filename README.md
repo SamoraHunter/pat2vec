@@ -108,6 +108,7 @@ Run the health check to verify everything is configured:
 
 ```python
 from pat2vec import check_system
+
 check_system()
 ```
 
@@ -137,23 +138,19 @@ from pat2vec.util.helper_functions import get_all_features
 config = config_class(
     treatment_doc_filename="cohort.csv",  # Your patient list
     proj_name="my_analysis",
-
     # Select data sources using main_options dict
     main_options={
         "demo": True,
         "bmi": True,
         "bloods": True,
     },
-
     # Time window: 5 years looking back from start_date
     start_date=datetime(2020, 1, 1),
     years=5,
     lookback=True,
-
     # Ensure global_start_year and global_end_year are set for test mode
     global_start_year=2015,
     global_end_year=2025,
-
     # Use dummy data during setup/testing
     testing=True,  # Set to False when ready for production data
 )

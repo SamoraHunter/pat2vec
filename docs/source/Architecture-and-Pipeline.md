@@ -198,8 +198,8 @@ individual_patient_window_df=pd.read_csv("ipw_dates.csv"),
 
 #### 3. Storage Backend
 ```python
-storage_backend="database",  # SQLite or PostgreSQL
-db_connection_string="sqlite:///output.db"
+storage_backend = ("database",)  # SQLite or PostgreSQL
+db_connection_string = "sqlite:///output.db"
 ```
 
 #### 4. Annotation Filtering

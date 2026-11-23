@@ -13,12 +13,13 @@ from pat2vec.pat2vec_semantic.doctype import DocTypeQuery, classify_documents
 
 ```python
 # Create sample documents for testing
-df = pd.DataFrame({
-    "document_guid": ["doc1", "doc2", "doc3", "doc4", "doc5"],
-    "client_idcode": ["P001", "P002", "P003", "P004", "P005"],
-    "body_analysed": [
-        # echocardiogram report (many sections)
-        """
+df = pd.DataFrame(
+    {
+        "document_guid": ["doc1", "doc2", "doc3", "doc4", "doc5"],
+        "client_idcode": ["P001", "P002", "P003", "P004", "P005"],
+        "body_analysed": [
+            # echocardiogram report (many sections)
+            """
         Study ID: 162846
 
         Interpretation Summary
@@ -42,9 +43,8 @@ df = pd.DataFrame({
         Impression
         Normal echocardiogram.
         """,
-
-        # discharge summary (dates, summary headers)
-        """
+            # discharge summary (dates, summary headers)
+            """
         Admission Date: 2021-01-01
         Discharge Date: 2021-01-05
 
@@ -56,9 +56,8 @@ df = pd.DataFrame({
 
         Follow-up in 7 days outpatient clinic.
         """,
-
-        # liver histology (clinical terms, abbreviations)
-        """
+            # liver histology (clinical terms, abbreviations)
+            """
         Specimen: Liver biopsy
 
         DIAGNOSIS:
@@ -75,9 +74,8 @@ df = pd.DataFrame({
         Comment:
         Findings consistent with non-alcoholic fatty liver disease.
         """,
-
-        # MRI report
-        """
+            # MRI report
+            """
         Radiology Report
 
         Indication: Left knee pain
@@ -90,24 +88,24 @@ df = pd.DataFrame({
         Impression:
         Mild degenerative changes of the medial compartment.
         """,
-
-        # clinical note (few sections)
-        """
+            # clinical note (few sections)
+            """
         Patient presented with chest pain.
         History of hypertension and diabetes.
         ECG: NSR. Troponin T: 15 ng/L.
         Diagnosed with unstable angina.
         Admitted for further investigation.
-        """
-    ],
-    "document_description": [
-        "Cardiac Echo Report",
-        "Discharge Summary",
-        "Liver Histology Report",
-        "Radiology MRI Report",
-        "Clinical Note"
-    ]
-})
+        """,
+        ],
+        "document_description": [
+            "Cardiac Echo Report",
+            "Discharge Summary",
+            "Liver Histology Report",
+            "Radiology MRI Report",
+            "Clinical Note",
+        ],
+    }
+)
 
 print(f"Documents: {len(df)}")
 ```
@@ -127,18 +125,16 @@ config = {
 # Define query
 radiology_query = DocTypeQuery(
     name="radiology_report",
-    definition="Medical imaging report with findings and impression sections"
+    definition="Medical imaging report with findings and impression sections",
 )
 
-result_df, _ = classify_documents(
-    df=df,
-    queries=[radiology_query],
-    config=config
-)
+result_df, _ = classify_documents(df=df, queries=[radiology_query], config=config)
 
 print("\n=== Section Patterns Scores ===")
 for _, row in result_df.iterrows():
-    print(f"{row['document_description']}: {row['doctype_score__radiology_report']:.3f}")
+    print(
+        f"{row['document_description']}: {row['doctype_score__radiology_report']:.3f}"
+    )
 ```
 
 **Expected**: Echocardiogram report > MRI report > others (due to section count).
@@ -155,11 +151,7 @@ config = {
     "weight_ngram_patterns": 0.15,
 }
 
-result_df, _ = classify_documents(
-    df=df,
-    queries=[radiology_query],
-    config=config
-)
+result_df, _ = classify_documents(df=df, queries=[radiology_query], config=config)
 
 # N-grams from "Medical imaging report with findings and impression sections":
 # ["medical", "imaging", "report", "findings", "impression", "sections"]
@@ -177,11 +169,7 @@ config = {
     "weight_document_type_headers": 0.2,
 }
 
-result_df, _ = classify_documents(
-    df=df,
-    queries=[radiology_query],
-    config=config
-)
+result_df, _ = classify_documents(df=df, queries=[radiology_query], config=config)
 ```
 
 ---
@@ -193,7 +181,7 @@ Detect clinical terminology (medications, procedures, liver markers).
 ```python
 liver_query = DocTypeQuery(
     name="liver_histology",
-    definition="Liver histopathology report with tissue examination findings"
+    definition="Liver histopathology report with tissue examination findings",
 )
 
 config = {
@@ -201,11 +189,7 @@ config = {
     "weight_clinical_patterns": 0.2,
 }
 
-result_df, _ = classify_documents(
-    df=df,
-    queries=[liver_query],
-    config=config
-)
+result_df, _ = classify_documents(df=df, queries=[liver_query], config=config)
 ```
 
 **Patterns matched**: ALT, AST, bilirubin, cirrhosis, fibrosis, etc.
@@ -222,11 +206,7 @@ config = {
     "weight_temporal_density": 0.2,
 }
 
-result_df, _ = classify_documents(
-    df=df,
-    queries=[radiology_query],
-    config=config
-)
+result_df, _ = classify_documents(df=df, queries=[radiology_query], config=config)
 ```
 
 ---
@@ -241,11 +221,7 @@ config = {
     "weight_abbreviation_density": 0.2,
 }
 
-result_df, _ = classify_documents(
-    df=df,
-    queries=[radiology_query],
-    config=config
-)
+result_df, _ = classify_documents(df=df, queries=[radiology_query], config=config)
 ```
 
 **Abbreviations detected**: ALT, AST, ALP, GGT, CBC, WBC, etc.
@@ -261,31 +237,23 @@ config = {
     # Base methods (always on)
     "description_patterns": True,
     "text_cues": True,
-
     # New methods (toggle as needed)
     "use_section_patterns": True,
-    "weight_section_patterns": 0.25,      # Structured headers
-
+    "weight_section_patterns": 0.25,  # Structured headers
     "use_ngram_patterns": True,
-    "weight_ngram_patterns": 0.15,        # Semantic phrases
-
+    "weight_ngram_patterns": 0.15,  # Semantic phrases
     "use_document_type_headers": True,
     "weight_document_type_headers": 0.2,  # Document type markers
-
     "use_clinical_patterns": True,
-    "weight_clinical_patterns": 0.15,     # Clinical terminology
-
+    "weight_clinical_patterns": 0.15,  # Clinical terminology
     "use_temporal_density": True,
-    "weight_temporal_density": 0.15,      # Date patterns
-
+    "weight_temporal_density": 0.15,  # Date patterns
     "use_abbreviation_density": True,
-    "weight_abbreviation_density": 0.1,   # Medical abbreviations
+    "weight_abbreviation_density": 0.1,  # Medical abbreviations
 }
 
 result_df, _ = classify_documents(
-    df=df,
-    queries=[radiology_query, liver_query],
-    config=config
+    df=df, queries=[radiology_query, liver_query], config=config
 )
 
 # View all scores
@@ -307,27 +275,22 @@ import numpy as np
 # Define configuration variants
 configs = {
     "baseline": {},
-
     "structural_only": {
         "use_section_patterns": True,
         "weight_section_patterns": 0.3,
     },
-
     "semantic_only": {
         "use_ngram_patterns": True,
         "weight_ngram_patterns": 0.25,
     },
-
     "headers_only": {
         "use_document_type_headers": True,
         "weight_document_type_headers": 0.3,
     },
-
     "clinical_only": {
         "use_clinical_patterns": True,
         "weight_clinical_patterns": 0.3,
     },
-
     "all_methods": {
         "use_section_patterns": True,
         "use_ngram_patterns": True,
@@ -342,11 +305,12 @@ configs = {
         "weight_clinical_patterns": 0.15,
         "weight_temporal_density": 0.15,
         "weight_abbreviation_density": 0.1,
-    }
+    },
 }
 
 # Run comparisons
 import pandas as pd
+
 
 def compute_metrics(result_df, query_name):
     """Compute simple recall/precision metrics."""
@@ -359,22 +323,19 @@ def compute_metrics(result_df, query_name):
     precision = n_positive / len(results) if len(results) > 0 else 0
     recall = min(n_positive / 8, 1.0)  # assume 8 total positives in dataset
 
-    f1 = 2 * (precision * recall) / (precision + recall) if (precision + recall) > 0 else 0
+    f1 = (
+        2 * (precision * recall) / (precision + recall)
+        if (precision + recall) > 0
+        else 0
+    )
 
-    return {
-        "precision": precision,
-        "recall": recall,
-        "f1": f1
-    }
+    return {"precision": precision, "recall": recall, "f1": f1}
+
 
 results_df = pd.DataFrame()
 
 for method_name, config in configs.items():
-    result_df, _ = classify_documents(
-        df=df,
-        queries=[radiology_query],
-        config=config
-    )
+    result_df, _ = classify_documents(df=df, queries=[radiology_query], config=config)
 
     metrics = compute_metrics(result_df, radiology_query.name)
     results_df[method_name] = metrics
@@ -420,11 +381,9 @@ Different document types benefit from different methods:
 # Radiology reports (structural)
 radiology_config = {
     "use_section_patterns": True,
-    "weight_section_patterns": 0.35,      # echocardiograms have many sections
-
+    "weight_section_patterns": 0.35,  # echocardiograms have many sections
     "use_document_type_headers": True,
     "weight_document_type_headers": 0.2,  # "Radiology Report" headers
-
     "use_ngram_patterns": True,
     "weight_ngram_patterns": 0.15,
 }
@@ -432,11 +391,9 @@ radiology_config = {
 # Discharge summaries (temporal)
 discharge_config = {
     "use_temporal_density": True,
-    "weight_temporal_density": 0.3,        # many admission/discharge dates
-
+    "weight_temporal_density": 0.3,  # many admission/discharge dates
     "use_abbreviation_density": True,
-    "weight_abbreviation_density": 0.15,   # medical abbreviations
-
+    "weight_abbreviation_density": 0.15,  # medical abbreviations
     "use_document_type_headers": True,
     "weight_document_type_headers": 0.2,  # "Discharge Summary" headers
 }
@@ -444,11 +401,9 @@ discharge_config = {
 # Pathology reports (clinical patterns)
 pathology_config = {
     "use_clinical_patterns": True,
-    "weight_clinical_patterns": 0.3,       # liver markers, procedures
-
+    "weight_clinical_patterns": 0.3,  # liver markers, procedures
     "use_section_patterns": True,
-    "weight_section_patterns": 0.25,       # DIAGNOSIS sections
-
+    "weight_section_patterns": 0.25,  # DIAGNOSIS sections
     "use_abbreviation_density": True,
     "weight_abbreviation_density": 0.15,
 }
@@ -466,14 +421,10 @@ for threshold in thresholds:
     config = {
         "use_section_patterns": True,
         "weight_section_patterns": 0.25,
-        "prediction_threshold": threshold
+        "prediction_threshold": threshold,
     }
 
-    result_df, _ = classify_documents(
-        df=df,
-        queries=[radiology_query],
-        config=config
-    )
+    result_df, _ = classify_documents(df=df, queries=[radiology_query], config=config)
 
     predictions = (result_df["doctype_score__radiology_report"] >= threshold).sum()
     print(f"Threshold {threshold}: {predictions} docs classified as radiology")
@@ -493,14 +444,10 @@ section_scores = scores["section_patterns"]
 ngram_scores = scores["ngram_patterns"]
 
 # Custom fusion: weight structural more than semantic
-custom_weights = {
-    "section_patterns": 0.6,
-    "ngram_patterns": 0.4
-}
+custom_weights = {"section_patterns": 0.6, "ngram_patterns": 0.4}
 
 fused_scores = fuse_rule_scores(
-    {"section_patterns": section_scores, "ngram_patterns": ngram_scores},
-    custom_weights
+    {"section_patterns": section_scores, "ngram_patterns": ngram_scores}, custom_weights
 )
 
 print("\n=== Custom Fused Scores ===")

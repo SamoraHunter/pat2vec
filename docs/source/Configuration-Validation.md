@@ -243,6 +243,7 @@ def validate_config_before_run(config):
 
     # Feature validation
     from pat2vec import GET_METHOD_INDEX_MAP
+
     for feature in config.features:
         if feature not in GET_METHOD_INDEX_MAP:
             errors.append(f"Unknown feature: {feature}")
@@ -251,6 +252,7 @@ def validate_config_before_run(config):
         raise ValueError("Configuration errors:\n" + "\n".join(errors))
 
     return True
+
 
 # Use it before running
 try:
@@ -264,15 +266,14 @@ except ValueError as e:
 ```python
 from pat2vec.util.config_pat2vec import config_class
 
+
 def get_minimal_valid_config(project_name="my_project"):
     """Return a minimally valid configuration that can be modified."""
 
     return config_class(
         proj_name=project_name,
-
         # Required: Either credentials_path OR direct db_connection_string
         credentials_path="/path/to/credentials.py",  # Set to your path
-
         # Date range (required)
         global_start_year=2020,
         global_start_month=1,
@@ -280,13 +281,12 @@ def get_minimal_valid_config(project_name="my_project"):
         global_end_year=2023,
         global_end_month=12,
         global_end_day=31,
-
         # At least one feature (required)
         features=["demo"],
-
         # Output location
         output_dir="/path/to/output",
     )
+
 
 # Modify as needed
 config = get_minimal_valid_config("my_analysis")

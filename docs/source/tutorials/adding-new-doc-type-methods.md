@@ -155,25 +155,17 @@ import pandas as pd
 from pat2vec.pat2vec_semantic.doctype import classify_documents
 
 # Create test data
-df_test = pd.DataFrame({
-    "document_guid": ["doc1", "doc2"],
-    "body_analysed": [
-        "Text with your patterns",
-        "Text without patterns"
-    ]
-})
+df_test = pd.DataFrame(
+    {
+        "document_guid": ["doc1", "doc2"],
+        "body_analysed": ["Text with your patterns", "Text without patterns"],
+    }
+)
 
 # Enable new method
-config = {
-    "use_method_name": True,
-    "weight_method_name": 0.2
-}
+config = {"use_method_name": True, "weight_method_name": 0.2}
 
-result_df, _ = classify_documents(
-    df=df_test,
-    queries=[query],
-    config=config
-)
+result_df, _ = classify_documents(df=df_test, queries=[query], config=config)
 
 print(result_df["doctype_score__your_query"].values)
 ```
@@ -274,15 +266,16 @@ if not isinstance(text, str) or len(text.strip()) == 0:
 import pytest
 from pat2vec.pat2vec_semantic.doctype import score_by_method_name
 
+
 @pytest.fixture
 def sample_df():
-    return pd.DataFrame({
-        "document_guid": ["doc1", "doc2"],
-        "body_analysed": [
-            "Text with pattern matching",
-            "Text without patterns"
-        ]
-    })
+    return pd.DataFrame(
+        {
+            "document_guid": ["doc1", "doc2"],
+            "body_analysed": ["Text with pattern matching", "Text without patterns"],
+        }
+    )
+
 
 class TestMethodScoring:
     def test_returns_valid_scores(self, sample_df):
@@ -293,9 +286,7 @@ class TestMethodScoring:
         assert all(0 <= s <= 1 for s in scores["method_name_score"])
 
     def test_empty_text(self):
-        df = pd.DataFrame({
-            "body_analysed": ["", None, "Valid text"]
-        })
+        df = pd.DataFrame({"body_analysed": ["", None, "Valid text"]})
 
         scores = score_by_method_name(df, "test_query")
 
@@ -303,12 +294,14 @@ class TestMethodScoring:
         assert scores["method_name_score"][2] > 0.0
 
     def test_high_count_scores_higher(self):
-        df = pd.DataFrame({
-            "body_analysed": [
-                "Short text",  # Low count
-                "Long text with many pattern matches" * 10  # High count
-            ]
-        })
+        df = pd.DataFrame(
+            {
+                "body_analysed": [
+                    "Short text",  # Low count
+                    "Long text with many pattern matches" * 10,  # High count
+                ]
+            }
+        )
 
         scores = score_by_method_name(df, "test_query")
 
@@ -324,9 +317,7 @@ def test_method_integrated_in_pipeline():
     query = DocTypeQuery(name="test", definition="Test query")
 
     result_df, _ = classify_documents(
-        df=df_test,
-        queries=[query],
-        config={"use_method_name": True}
+        df=df_test, queries=[query], config={"use_method_name": True}
     )
 
     assert "method_name" in result_df.columns
@@ -360,6 +351,7 @@ CLINICAL_PATTERNS = {
     "laboratory": [r"(?:ALT|AST|ALP)", r"(?:WBC|RBC)"],
 }
 
+
 def count_category_matches(text, category):
     patterns = CLINICAL_PATTERNS[category]
     return sum(len(re.findall(p, text)) for p in patterns)
@@ -384,7 +376,9 @@ else:
 has_section = len(sections) > 2
 has_keywords = keyword_count > 3
 
-score = 1.0 if has_section and has_keywords else 0.5 if has_section or has_keywords else 0.0
+score = (
+    1.0 if has_section and has_keywords else 0.5 if has_section or has_keywords else 0.0
+)
 
 # OR: either condition sufficient
 score = 1.0 if has_section or has_keywords else 0.0

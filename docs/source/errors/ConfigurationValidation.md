@@ -68,12 +68,10 @@ config = ConfigSchema(
     proj_name="valid_test",
     start_date=(2023, 1, 1),
     years=1,
-
     individual_patient_window=True,
-    individual_patient_window_df=pd.DataFrame({
-        "patient_id": ["PAT001"],
-        "start_date": [pd.Timestamp("2020-06-15")]
-    }),
+    individual_patient_window_df=pd.DataFrame(
+        {"patient_id": ["PAT001"], "start_date": [pd.Timestamp("2020-06-15")]}
+    ),
     individual_patient_id_column_name="patient_id",
 )
 ```

@@ -152,8 +152,8 @@ config = config_class(
     annotations=True,
     medcat=True,
     annot_filter_options={
-        "acc": 0.8,              # Minimum confidence
-        "types": ["disorder"],   # Only extract disorders
+        "acc": 0.8,  # Minimum confidence
+        "types": ["disorder"],  # Only extract disorders
     },
 )
 ```
@@ -171,6 +171,7 @@ config = config_class(
 ```python
 # Case-control study (anchor at diagnosis date)
 from datetime import datetime
+
 config = config_class(
     start_date=datetime(2020, 6, 15),  # Single anchor for all patients
 )
@@ -196,21 +197,27 @@ config = config_class(
 # Short-term monitoring (30 days before date)
 config = config_class(
     start_date=datetime(2020, 1, 1),
-    years=0, months=0, days=30,
+    years=0,
+    months=0,
+    days=30,
     lookback=True,
 )
 
 # Longitudinal research (5 years before anchor)
 config = config_class(
     start_date=datetime(2020, 1, 1),
-    years=5, months=0, days=0,
+    years=5,
+    months=0,
+    days=0,
     lookback=True,
 )
 
 # Forward-looking study (follow-up after date)
 config = config_class(
     start_date=datetime(2020, 1, 1),
-    years=2, months=0, days=0,
+    years=2,
+    months=0,
+    days=0,
     lookback=False,  # Extract data AFTER start_date
 )
 ```
@@ -242,10 +249,10 @@ config = config_class(
     individual_patient_window_df=ipw_df,
     individual_patient_window_start_column_name="anchor_date",
     individual_patient_id_column_name="client_idcode",
-
     # Window duration (applies to each patient)
     start_date=datetime(2020, 1, 1),  # Placeholder (ignored with IPW)
-    years=5, lookback=True,
+    years=5,
+    lookback=True,
 )
 ```
 
@@ -302,8 +309,12 @@ config = config_class(
 **Default UMLS types included:**
 ```python
 default_types = [
-    "qualifier value", "procedure", "substance",
-    "finding", "environment", "disorder",
+    "qualifier value",
+    "procedure",
+    "substance",
+    "finding",
+    "environment",
+    "disorder",
     "observable entity",
 ]
 ```
@@ -315,10 +326,10 @@ default_types = [
 ```python
 config = config_class(
     annot_filter_options={
-        "acc": 0.9,                     # Only top 10% confidence
-        "types": ["disorder"],          # Only clinical diagnoses
-        "Presence_Value": ["True"],     # Only active conditions
-        "Time_Value": ["Recent"],       # Most recent findings only
+        "acc": 0.9,  # Only top 10% confidence
+        "types": ["disorder"],  # Only clinical diagnoses
+        "Presence_Value": ["True"],  # Only active conditions
+        "Time_Value": ["Recent"],  # Most recent findings only
     },
 )
 ```
@@ -332,9 +343,9 @@ config = config_class(
 ```python
 config = config_class(
     annot_filter_options={
-        "acc": 0.85,                    # Good trade-off
+        "acc": 0.85,  # Good trade-off
         "types": ["disorder", "substance"],  # Diagnoses + medications
-        "Presence_Value": ["True", "False"],   # Include negatives
+        "Presence_Value": ["True", "False"],  # Include negatives
         "Subject_Value": ["Patient"],
     },
 )
@@ -349,10 +360,10 @@ config = config_class(
 ```python
 config = config_class(
     annot_filter_options={
-        "acc": 0.7,                     # Lower threshold for sensitivity
-        "types": [],                     # All semantic types
-        "Presence_Value": [],            # No presence filtering
-        "Time_Value": [],                # No time filtering
+        "acc": 0.7,  # Lower threshold for sensitivity
+        "types": [],  # All semantic types
+        "Presence_Value": [],  # No presence filtering
+        "Time_Value": [],  # No time filtering
     },
 )
 ```
@@ -416,14 +427,10 @@ config = config_class(
 config = config_class(proj_name="my_study")
 
 # Custom local database
-config = config_class(
-    db_connection_string="sqlite:///path/to/my.db"
-)
+config = config_class(db_connection_string="sqlite:///path/to/my.db")
 
 # In-memory (fast, loses data on restart)
-config = config_class(
-    db_connection_string="sqlite:///:memory:"
-)
+config = config_class(db_connection_string="sqlite:///:memory:")
 ```
 
 **PostgreSQL examples:**
@@ -462,7 +469,7 @@ config = config_class(
 
 # Large cohort (needs batching)
 config = config_class(
-    batch_mode=True,   # Required for scalability
+    batch_mode=True,  # Required for scalability
     prefetch_pat_batches=False,  # See below
 )
 ```
@@ -490,7 +497,7 @@ config = config_class(
 # Second run (after crash): resumes from where it failed
 config = config_class(
     proj_name="study_v1",  # Same project name
-    strip_list=True,        # Existing data detected and skipped
+    strip_list=True,  # Existing data detected and skipped
 )
 
 # Add new patients: process only unprocessed patients
@@ -574,7 +581,6 @@ config = config_class(
     treatment_doc_filename="diabetes_cases.csv",  # Case patients
     use_controls=True,
     treatment_control_ratio_n=1,  # 1 control per case
-
     # Optional: Match on specific criteria
     # match_variables=["age_group", "sex", "index_year"]
 )
@@ -629,37 +635,31 @@ from datetime import datetime
 
 config = config_class(
     proj_name="diabetes_outcomes_2024",
-
     # Cohort definition
     treatment_doc_filename="diabetes_cohort.csv",
-
     # Time window: 5 years before diagnosis
     start_date=datetime(2020, 1, 1),
     years=5,
     lookback=True,
-
     # diabetes-relevant features
     main_options={
-        "demo": True,         # Age, sex, ethnicity
-        "bmi": True,          # BMI trajectories
-        "bloods": True,       # HbA1c, glucose, lipids
-        "drugs": True,        # Antidiabetic medications
+        "demo": True,  # Age, sex, ethnicity
+        "bmi": True,  # BMI trajectories
+        "bloods": True,  # HbA1c, glucose, lipids
+        "drugs": True,  # Antidiabetic medications
         "diagnostics": True,  # Comorbidities
-        "smoking": True,      # Risk factor
+        "smoking": True,  # Risk factor
     },
-
     # Filter blood tests to diabetes panel
     data_type_filter_dict={
         "bloods": ["glucose", "hba1c", "creatinine", "cholesterol"],
     },
-
     # Quality annotation filtering
     annot_filter_options={
         "acc": 0.85,
         "types": ["disorder", "substance"],
         "Presence_Value": ["True"],
     },
-
     # Production settings
     batch_mode=True,
     strip_list=True,
@@ -676,35 +676,28 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="national_cvd_study",
-
     treatment_doc_filename="cvd_cases.csv",
-
     # Optimized time window
     start_date=datetime(2015, 1, 1),
     years=3,
     lookback=True,
-
     main_options={
         "demo": True,
         "bloods": True,
         "drugs": True,
         "diagnostics": True,
     },
-
     # Aggressive data filtering
     global_start_year=2015,  # Only reliable data period
     global_end_year=2024,
-
     data_type_filter_dict={
         "bloods": ["troponin", "bnp", "cholesterol"],
         "drugs": ["aspirin", "statins", "beta_blockers"],
     },
-
     # Memory optimization for large cohort
     batch_mode=True,
     strip_list=True,
     prefetch_pat_batches=False,  # Stream from disk
-
     sample_treatment_docs=0,  # All patients
 )
 ```
@@ -720,24 +713,18 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="patient_12345_deep",
-
     treatment_doc_filename="single_patient.csv",  # One patient
-
     individual_patient_window=True,
-    individual_patient_window_df=pd.DataFrame({
-        "client_idcode": ["12345"],
-        "anchor_date": [datetime(2024, 6, 1)]
-    }),
+    individual_patient_window_df=pd.DataFrame(
+        {"client_idcode": ["12345"], "anchor_date": [datetime(2024, 6, 1)]}
+    ),
     lookback=True,
     years=10,  # Longitudinal history
-
     main_options={
         "all": True,  # Everything except text (too slow)
     },
-
     annot_filter_options={},
     data_type_filter_dict={},
-
     batch_mode=False,  # Small dataset, all in memory
 )
 ```
@@ -780,8 +767,10 @@ config = config_class(
 config = config_class(
     proj_name="quick_test",
     treatment_doc_filename="test.csv",
-    demo=True, bloods=True,
-    start_date=datetime(2020, 1, 1), years=1,
+    demo=True,
+    bloods=True,
+    start_date=datetime(2020, 1, 1),
+    years=1,
     testing=True,  # Dummy data, no ES needed
 )
 ```
@@ -814,8 +803,10 @@ config = config_class(
 ```python
 # Old style (still works)
 from pat2vec import config_class
+
 old_config = config_class(
-    demo=True, bloods=True,
+    demo=True,
+    bloods=True,
     start_date=datetime(2020, 1, 1),
 )
 

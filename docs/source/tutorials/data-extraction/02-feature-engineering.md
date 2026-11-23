@@ -47,7 +47,7 @@ demographics_df = get_demo(
 )
 
 print("Demographic data:")
-print(demographics_df[['client_idcode', 'age', 'gender']])
+print(demographics_df[["client_idcode", "age", "gender"]])
 ```
 
 ### Ethnicity Mapping to UK Census Categories
@@ -67,7 +67,7 @@ ethnicity_df = abstractor.abstract_ethnicity(
 )
 
 print("Ethnicity classifications:")
-print(ethnicity_df['uk_census_category'].value_counts())
+print(ethnicity_df["uk_census_category"].value_counts())
 ```
 
 ---
@@ -88,7 +88,7 @@ bloods_df = get_current_pat_bloods(
 
 print(f"Total blood tests: {len(bloods_df)}")
 print("\nFirst 3 rows:")
-print(bloods_df[['test_name', 'result_value', 'observedwhen']].head(3))
+print(bloods_df[["test_name", "result_value", "observedwhen"]].head(3))
 ```
 
 ### Calculating Statistical Features
@@ -111,7 +111,7 @@ for feature, value in bloods_features.items():
 ```python
 # Filter to only glucose and HbA1c tests
 glucose_hba1c = bloods_df[
-    bloods_df['test_name'].str.contains('|'.join(['glucose', 'hba1c']), case=False)
+    bloods_df["test_name"].str.contains("|".join(["glucose", "hba1c"]), case=False)
 ]
 
 print(f"Glucose/HbA1c tests: {len(glucose_hba1c)}")
@@ -134,7 +134,7 @@ drugs_df = get_current_pat_drugs(
 
 print(f"Total drug orders: {len(drugs_df)}")
 print("\nDrug categories:")
-print(drugs_df['drug_category'].value_counts())
+print(drugs_df["drug_category"].value_counts())
 ```
 
 ### Calculating Medication Features
@@ -154,9 +154,7 @@ print(f"  Total prescriptions: {drugs_features['total_prescriptions']}")
 
 ```python
 # Find all metformin prescriptions
-metformin = drugs_df[
-    drugs_df['drug_name'].str.contains('metformin', case=False)
-]
+metformin = drugs_df[drugs_df["drug_name"].str.contains("metformin", case=False)]
 
 print(f"Metformin prescriptions: {len(metformin)}")
 
@@ -180,7 +178,7 @@ diagnostics_df = get_current_pat_diagnostics(
 )
 
 print("Diagnoses:")
-print(diagnostics_df[['diag_code', 'diag_name', 'order_createdwhen']])
+print(diagnostics_df[["diag_code", "diag_name", "order_createdwhen"]])
 ```
 
 ###Building Diagnostic Feature Matrix
@@ -226,7 +224,7 @@ annotations_df = get_current_pat_annotations(
 
 print(f"Total annotations: {len(annotations_df)}")
 print("\nTop 5 most common concepts:")
-print(annotations_df['preferred_name'].value_counts().head())
+print(annotations_df["preferred_name"].value_counts().head())
 ```
 
 ### Applying Annotation Filters
@@ -244,7 +242,7 @@ filtered_annots = filter_annot_dataframe(
 
 print(f"After filtering: {len(filtered_annots)} annotations")
 
-#Filter by semantic types (only disorders and substances)
+# Filter by semantic types (only disorders and substances)
 filtered_types = filter_annot_dataframe(
     annotations_df=annotations_df,
     types=["disorder", "substance"],
@@ -265,20 +263,14 @@ print(f"Combined filter results: {len(combined_filter)}")
 
 ```python
 # Separate recent vs past annotations
-recent_annots = filtered_annots[
-    filtered_annots['Time_Value'] == 'Recent'
-]
-past_annots = filtered_annots[
-    filtered_annots['Time_Value'] == 'Past'
-]
+recent_annots = filtered_annots[filtered_annots["Time_Value"] == "Recent"]
+past_annots = filtered_annots[filtered_annots["Time_Value"] == "Past"]
 
 print(f"Recent findings: {len(recent_annots)}")
 print(f"Past findings: {len(past_annots)}")
 
 # Get notes containing specific concepts
-diabetes_concepts = filtered_annots[
-    filtered_annots['cui'].isin(['E11', ' Diabetes'])
-]
+diabetes_concepts = filtered_annots[filtered_annots["cui"].isin(["E11", " Diabetes"])]
 associated_docs = get_docs_for_annotations(
     annotations_df=diabetes_concepts,
     config=config_obj,
@@ -297,28 +289,25 @@ from pat2vec import config_class
 config = config_class(
     proj_name="feature_extraction_demo",
     treatment_doc_filename="my_cohort.csv",
-
     # Enable specific feature types
     main_options={
-        "demo": True,           # Demographics (age, gender)
-        "bmi": True,            # Body Mass Index
-        "bloods": True,         # Laboratory results
-        "drugs": True,          # Medications
-        "diagnostics": True,    # Diagnoses/conditions
-        "annotations": True,    # MedCAT concepts
+        "demo": True,  # Demographics (age, gender)
+        "bmi": True,  # Body Mass Index
+        "bloods": True,  # Laboratory results
+        "drugs": True,  # Medications
+        "diagnostics": True,  # Diagnoses/conditions
+        "annotations": True,  # MedCAT concepts
     },
-
     # Annotation filtering parameters
     annot_filter_options={
-        "acc": 0.85,            # Minimum confidence score
+        "acc": 0.85,  # Minimum confidence score
         "types": ["disorder", "substance"],  # Semantic types to include
         "Time_Value": ["Recent", "Past"],
         "Presence_Value": ["True"],
     },
-
     # Time window settings
     start_date=pd.Timestamp("2018-01-01"),
-    years=5,                  # 5-year observation period
+    years=5,  # 5-year observation period
 )
 ```
 
@@ -382,16 +371,16 @@ bloods_df = get_df_from_db(
 )
 
 # Sort by date and calculate rolling averages
-bloods_sorted = bloods_df.sort_values('observedwhen')
+bloods_sorted = bloods_df.sort_values("observedwhen")
 
 # Calculate 6-month rolling average for glucose
-glucose_data = bloods_sorted[bloods_sorted['test_name'].str.contains('glucose')]
+glucose_data = bloods_sorted[bloods_sorted["test_name"].str.contains("glucose")]
 
 if not glucose_data.empty:
-    glucose_data['date'] = pd.to_datetime(glucose_data['observedwhen'])
-    glucose_data.set_index('date', inplace=True)
+    glucose_data["date"] = pd.to_datetime(glucose_data["observedwhen"])
+    glucose_data.set_index("date", inplace=True)
 
-    rolling_avg = glucose_data['result_value'].rolling('180D').mean()
+    rolling_avg = glucose_data["result_value"].rolling("180D").mean()
     print("6-month rolling average of glucose levels:")
     print(rolling_avg.tail())
 ```
@@ -411,15 +400,17 @@ meds_df = get_df_from_db(
 
 if not meds_df.empty:
     # Calculate duration between first and last prescription
-    meds_df['order_when'] = pd.to_datetime(meds_df['drug_orders_createdwhen'])
+    meds_df["order_when"] = pd.to_datetime(meds_df["drug_orders_createdwhen"])
 
-    first_prescription = meds_df['order_when'].min()
-    last_prescription = meds_df['order_when'].max()
+    first_prescription = meds_df["order_when"].min()
+    last_prescription = meds_df["order_when"].max()
 
     duration_months = relativedelta(last_prescription, first_prescription).months
     duration_years = relativedelta(last_prescription, first_prescription).years
 
-    print(f"Medication treatment duration: {duration_years} years, {duration_months} months")
+    print(
+        f"Medication treatment duration: {duration_years} years, {duration_months} months"
+    )
 ```
 
 ---

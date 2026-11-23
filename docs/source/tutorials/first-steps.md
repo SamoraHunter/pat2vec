@@ -84,10 +84,12 @@ PAT003,2021-01-10,case
 ```python
 import pandas as pd
 
-cohort_df = pd.DataFrame({
-    "client_idcode": ["PAT001", "PAT002", "PAT003"],
-    "diagnosis_date": ["2020-03-15", "2020-06-20", "2021-01-10"]
-})
+cohort_df = pd.DataFrame(
+    {
+        "client_idcode": ["PAT001", "PAT002", "PAT003"],
+        "diagnosis_date": ["2020-03-15", "2020-06-20", "2021-01-10"],
+    }
+)
 
 cohort_df.to_csv("my_cohort.csv", index=False)
 ```
@@ -186,24 +188,19 @@ print(f"Feature matrix shape: {feature_df.shape}")
 ```python
 config.annot_filter_options = {
     # Accuracy threshold - filter low-confidence MedCAT concepts
-    "acc_thresh": 0.85,           # Keep only ≥85% confident extractions
-
+    "acc_thresh": 0.85,  # Keep only ≥85% confident extractions
     # Include only relevant UMLS semantic types
     "types": ["disorder", "substance"],  # Clinical findings + medications
-
     # Temporal context - which time periods to include
-    "Time_Value": ["Recent", "Past"],   # Both recent and historical concepts
-
+    "Time_Value": ["Recent", "Past"],  # Both recent and historical concepts
     # Presence/absence filtering
-    "Presence_Value": ["True"],         # Only positive findings (exclude negatives)
-
+    "Presence_Value": ["True"],  # Only positive findings (exclude negatives)
     # Clinical experiencer
-    "Subject_Value": ["Patient"],       # patient's conditions, not family history
-
+    "Subject_Value": ["Patient"],  # patient's conditions, not family history
     # Confidence thresholds for meta-annotation extraction
-    "Time_Confidence": 0.8,             # Time value confidence threshold
-    "Presence_Confidence": 0.8,         # Presence value confidence threshold
-    "Subject_Confidence": 0.8,          # Subject value confidence threshold
+    "Time_Confidence": 0.8,  # Time value confidence threshold
+    "Presence_Confidence": 0.8,  # Presence value confidence threshold
+    "Subject_Confidence": 0.8,  # Subject value confidence threshold
 }
 ```
 
@@ -224,10 +221,8 @@ config.annot_filter_options = {
 config.data_type_filter_dict = {
     # Only extract blood tests matching these keywords
     "bloods": {"filter": ["glucose", "hba1c", "creatinine", "cholesterol"]},
-
     # Only extract specific medications
     "drugs": {"filter": ["metformin", "simvastatin", "ramipril"]},
-
     # Only include specific ICD-10 diagnosis codes
     "diagnostics": {"filter": ["E11", "I10", "J45"]},
 }
@@ -240,20 +235,16 @@ config.data_type_filter_dict = {
 ```python
 config = config_class(
     proj_name="ipw_analysis",
-
     # Enable IPW mode
     individual_patient_window=True,
-
     # DataFrame with patient IDs and anchor dates (e.g., diagnosis date)
     individual_patient_window_df=pd.read_csv("patient_dates.csv"),
-
     # Column names in your CSV
     individual_patient_id_column_name="client_idcode",
     individual_patient_window_start_column_name="diagnosis_date",
-
     # Time window direction and duration
-    lookback=True,                        # Look back from anchor date
-    years=5,                              # 5 years before diagnosis
+    lookback=True,  # Look back from anchor date
+    years=5,  # 5 years before diagnosis
     months=0,
     days=0,
 )
@@ -266,16 +257,13 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="large_cohort",
-
     # Enable batch mode (critical for large cohorts)
-    strip_list=True,                      # Skip already-processed patients
-
+    strip_list=True,  # Skip already-processed patients
     # Memory management options
-    prefetch_pat_batches=False,           # Set True only if you have ample RAM
-    merged_batch_processing=True,         # Merge batches for performance
-
+    prefetch_pat_batches=False,  # Set True only if you have ample RAM
+    merged_batch_processing=True,  # Merge batches for performance
     # Sampling for development/testing
-    sample_treatment_docs=0,              # 0 = process all, N = random sample
+    sample_treatment_docs=0,  # 0 = process all, N = random sample
 )
 ```
 
@@ -297,10 +285,7 @@ if not validate_credentials(config):
 ```python
 from pat2vec import check_patients_existence
 
-existing = check_patients_existence(
-    patient_ids=config.patient_list,
-    config=config
-)
+existing = check_patients_existence(patient_ids=config.patient_list, config=config)
 missing = set(config.patient_list) - set(existing)
 ```
 
@@ -328,11 +313,7 @@ config.annot_filter_options = {
 ### Extract Specific Blood Tests Only
 
 ```python
-config.data_type_filter_dict = {
-    "filter_term_lists": {
-        "bloods": ["glucose", "hba1c"]
-    }
-}
+config.data_type_filter_dict = {"filter_term_lists": {"bloods": ["glucose", "hba1c"]}}
 ```
 
 ---

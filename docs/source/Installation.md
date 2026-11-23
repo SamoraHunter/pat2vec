@@ -155,6 +155,7 @@ Verify the package loads correctly:
 
 ```python
 import pat2vec
+
 print(f"✅ pat2vec version {pat2vec.__version__} loaded successfully")
 ```
 
@@ -182,14 +183,11 @@ from pat2vec import config_class, main
 config = config_class(
     treatment_doc_filename="cohort.csv",
     proj_name="verification_test",
-
     start_date=datetime(2020, 1, 1),
     years=5,
     lookback=True,
-
     demo=True,
     bmi=True,
-
     testing=True,  # ← Uses synthetic dummy data
 )
 

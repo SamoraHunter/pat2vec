@@ -192,8 +192,8 @@ types = [
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.9,           # Only top 10% most confident extractions
-        "types": ["disorder"],       # Only clinical disorders
+        "acc_thresh": 0.9,  # Only top 10% most confident extractions
+        "types": ["disorder"],  # Only clinical disorders
         "Presence_Value": ["True"],  # Only positive findings
     }
 )
@@ -203,7 +203,7 @@ config = config_class(
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.85,          # Good balance of quality and coverage
+        "acc_thresh": 0.85,  # Good balance of quality and coverage
         "types": ["disorder", "substance"],  # Disorders + medications
         "Presence_Value": ["True", "False"],  # Include negatives too
     }
@@ -215,7 +215,7 @@ config = config_class(
 config = config_class(
     annot_filter_options={
         "acc_thresh": 0.8,
-        "Time_Value": [],            # No time-based filtering
+        "Time_Value": [],  # No time-based filtering
     }
 )
 ```
@@ -321,7 +321,6 @@ All data types support filtering by:
 ```python
 config = config_class(
     proj_name="diabetes_study",
-
     # Extract only relevant feature types
     main_options={
         "demo": True,
@@ -330,16 +329,11 @@ config = config_class(
         "drugs": True,
         "diagnostics": True,
     },
-
     # Filter blood tests to diabetes-relevantpanel
     data_type_filter_dict={
-        "bloods": {
-            "filter": ["glucose", "hba1c", "creatinine", "egfr", "lipid"]
-        },
-        "drugs": {
-            "filter": ["metformin", "empagliflozin", "semaglutide", "insulin"]
-        }
-    }
+        "bloods": {"filter": ["glucose", "hba1c", "creatinine", "egfr", "lipid"]},
+        "drugs": {"filter": ["metformin", "empagliflozin", "semaglutide", "insulin"]},
+    },
 )
 ```
 
@@ -402,40 +396,50 @@ import pandas as pd
 config = config_class(
     # Project identification
     proj_name="diabetes_management_2024",
-
     # Cohort input file containing patient IDs and diagnosis dates
     treatment_doc_filename="cohort/diabetes_patients.csv",
     patient_id_column_name="client_idcode",  # Patient ID column name
-
     # Enable only relevant features for diabetes study
     main_options={
-        "demo": True,              # Age, gender, ethnicity
-        "bmi": True,               # BMI tracking over time
-        "bloods": True,            # Glucose, HbA1c, lipids
-        "drugs": True,             # Diabetes medications
-        "diagnostics": True,       # Diagnosis codes
-        "appointments": True,      # Clinician visits
+        "demo": True,  # Age, gender, ethnicity
+        "bmi": True,  # BMI tracking over time
+        "bloods": True,  # Glucose, HbA1c, lipids
+        "drugs": True,  # Diabetes medications
+        "diagnostics": True,  # Diagnosis codes
+        "appointments": True,  # Clinician visits
     },
-
     # Focus on high-quality annotations for comorbidities
     annot_filter_options={
         "acc_thresh": 0.85,
         "types": ["disorder"],
         "Presence_Value": ["True", "False"],  # Include negatives to track absence
     },
-
     # Filter blood tests to diabetes-relevant panel only
     data_type_filter_dict={
         "bloods": {
-            "filter": ["glucose", "hba1c", "creatinine", "egfr", "cholesterol", "triglycerides"]
+            "filter": [
+                "glucose",
+                "hba1c",
+                "creatinine",
+                "egfr",
+                "cholesterol",
+                "triglycerides",
+            ]
         },
         "drugs": {
-            "filter": ["metformin", "empagliflozin", "semaglutide", "insulin", "gliclazide"]
-        }
+            "filter": [
+                "metformin",
+                "empagliflozin",
+                "semaglutide",
+                "insulin",
+                "gliclazide",
+            ]
+        },
     },
-
     # Time window: 5 years before to 1 year after diagnosis
-    start_date=pd.Timestamp("2019-01-01"),  # Will be overridden by individual patient dates
+    start_date=pd.Timestamp(
+        "2019-01-01"
+    ),  # Will be overridden by individual patient dates
     years=5,
     lookback=True,  # Look backward from diagnosis date
 )
@@ -446,43 +450,41 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="cardiology_outcomes",
-
     # Use a master cohort file
     treatment_doc_filename="cohort/cardiology_cohort.csv",
-
     # Enable comprehensive cardiovascular feature set
     main_options={
         "demo": True,
         "bmi": True,
-        "bloods": True,         # Lipids, cardiac markers
-        "drugs": True,          # Cardiac medications
-        "diagnostics": True,    # ICD-10 codes for heart conditions
-        "news": True,           # Clinical early warning scores
-        "core_02": True,        # Oxygen saturation
-        "hosp_site": True,      # Hospital site tracking
+        "bloods": True,  # Lipids, cardiac markers
+        "drugs": True,  # Cardiac medications
+        "diagnostics": True,  # ICD-10 codes for heart conditions
+        "news": True,  # Clinical early warning scores
+        "core_02": True,  # Oxygen saturation
+        "hosp_site": True,  # Hospital site tracking
     },
-
     # Broader annotation filtering for comorbidities
     annot_filter_options={
         "acc_thresh": 0.8,
         "types": ["disorder", "substance", "procedure"],
-        "Time_Value": [],       # No time filtering - include all historical data
+        "Time_Value": [],  # No time filtering - include all historical data
     },
-
     # Filter to cardiovascular drugs and tests
     data_type_filter_dict={
         "drugs": {
             "filter": [
-                "aspirin", "clopidogrel", "warfarin",
-                "atorvastatin", "simvastatin",
-                "lisinopril", "ramipril", " carvedilol"
+                "aspirin",
+                "clopidogrel",
+                "warfarin",
+                "atorvastatin",
+                "simvastatin",
+                "lisinopril",
+                "ramipril",
+                " carvedilol",
             ]
         },
-        "bloods": {
-            "filter": ["troponin", "bnp", "ntproBNP", "cholesterol", "lipid"]
-        }
+        "bloods": {"filter": ["troponin", "bnp", "ntproBNP", "cholesterol", "lipid"]},
     },
-
     # 10-year observation window
     years=10,
 )
@@ -495,19 +497,16 @@ config = config_class(
 config = config_class(
     proj_name="quick_test",
     treatment_doc_filename="cohort/small_cohort.csv",
-
     # Only enable fastest features to verify setup
     main_options={
         "demo": True,
-        "bmi": False,           # Skip BMI calculations
+        "bmi": False,  # Skip BMI calculations
         "bloods": False,
         "drugs": False,
         "diagnostics": False,
     },
-
     # Use dummy data generator for instant feedback
-    testing=True,              # Generates synthetic patient data
-
+    testing=True,  # Generates synthetic patient data
     # Small sample size
     sample_treatment_docs=10,  # Only process first 10 patients
 )
@@ -523,10 +522,8 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="national_cohort_2024",
-
     # Large cohort input
     treatment_doc_filename="cohort/national_patients.csv",
-
     # Enable all features for comprehensive analysis
     main_options={
         "demo": True,
@@ -534,28 +531,24 @@ config = config_class(
         "bloods": True,
         "drugs": True,
         "diagnostics": True,
-        "annotations": True,           # Full text annotation
+        "annotations": True,  # Full text annotation
         "appointments": True,
         "news": True,
         "smoking": True,
     },
-
     # High-quality filtering for production research
     annot_filter_options={
-        "acc_thresh": 0.9,             # Very strict confidence threshold
+        "acc_thresh": 0.9,  # Very strict confidence threshold
         "types": ["disorder", "substance"],
-        "Presence_Value": ["True"],    # Positive findings only
-        "Time_Value": ["Recent"],      # Most recent clinical concepts only
+        "Presence_Value": ["True"],  # Positive findings only
+        "Time_Value": ["Recent"],  # Most recent clinical concepts only
     },
-
     # Batch processing optimization for large cohorts
-    prefetch_pat_batches=True,       # Fetch all data upfront for speed
-    merged_batch_processing=True,    # Merge batches to reduce overhead
-
+    prefetch_pat_batches=True,  # Fetch all data upfront for speed
+    merged_batch_processing=True,  # Merge batches to reduce overhead
     # Set hard boundaries on data range
     global_start_year=2018,
     global_end_year=2024,
-
     # Longitudinal analysis with monthly steps
     start_date=pd.Timestamp("2023-01-01"),
     years=1,
@@ -567,31 +560,27 @@ config = config_class(
 ```python
 config = config_class(
     proj_name="diagnosis_analysis",
-
     # Enable individual patient windows mode
     individual_patient_window=True,
-
     # DataFrame with patient IDs and diagnosis dates
-    individual_patient_window_df=pd.DataFrame({
-        "patient_id": ["PAT001", "PAT002", "PAT003"],
-        "diagnosis_date": [
-            pd.Timestamp("2020-06-15"),
-            pd.Timestamp("2021-03-22"),
-            pd.Timestamp("2019-11-08")
-        ]
-    }),
-
+    individual_patient_window_df=pd.DataFrame(
+        {
+            "patient_id": ["PAT001", "PAT002", "PAT003"],
+            "diagnosis_date": [
+                pd.Timestamp("2020-06-15"),
+                pd.Timestamp("2021-03-22"),
+                pd.Timestamp("2019-11-08"),
+            ],
+        }
+    ),
     individual_patient_id_column_name="patient_id",
     individual_patient_window_start_column_name="diagnosis_date",
-
     # Extract features for 6 months before and 2 years after diagnosis
     start_date=pd.Timestamp("2023-01-01"),  # Not used in IPW mode
     years=2,
     lookback=False,  # Look forward from diagnosis
-
     # 3-month time steps
     time_window_interval_delta=pd.DateOffset(months=3),
-
     # Enable only needed features for focused analysis
     main_options={
         "demo": True,

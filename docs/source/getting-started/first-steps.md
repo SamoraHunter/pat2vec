@@ -191,7 +191,7 @@ config = config_class(
 **Solution**: For historical/retrospective analysis:
 
 ```python
-lookback=True  # ✅ Looks BACKWARD from start_date
+lookback = True  # ✅ Looks BACKWARD from start_date
 ```
 
 ### 5. Output Directory Confusion

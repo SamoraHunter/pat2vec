@@ -42,7 +42,7 @@ from pat2vec import get_all_features, config_class
 config = config_class(
     proj_name="diabetes_study",
     storage_backend="database",
-    db_connection_string="sqlite:///diabetes_study.db"
+    db_connection_string="sqlite:///diabetes_study.db",
 )
 
 # Get feature matrix from database
@@ -72,10 +72,9 @@ import pandas as pd
 
 # Calculate missing percentage per column
 missing_pct = feature_df.isnull().mean() * 100
-missing_summary = pd.DataFrame({
-    'total_missing': feature_df.isnull().sum(),
-    'percent_missing': missing_pct
-}).sort_values('percent_missing', ascending=False)
+missing_summary = pd.DataFrame(
+    {"total_missing": feature_df.isnull().sum(), "percent_missing": missing_pct}
+).sort_values("percent_missing", ascending=False)
 
 print("Top 10 columns with most missing data:")
 print(missing_summary.head(10))
@@ -88,20 +87,20 @@ from sklearn.impute import SimpleImputer
 import numpy as np
 
 # Identify numeric and categorical columns
-numeric_cols = feature_df.select_dtypes(include=['float64', 'int64']).columns
-categorical_cols = feature_df.select_dtypes(include=['object']).columns
+numeric_cols = feature_df.select_dtypes(include=["float64", "int64"]).columns
+categorical_cols = feature_df.select_dtypes(include=["object"]).columns
 
 print(f"Numeric columns: {len(numeric_cols)}")
 print(f"Categorical columns: {len(categorical_cols)}")
 
 # Strategy 1: Simple mean imputation for numeric
-imputer_numeric = SimpleImputer(strategy='mean')
+imputer_numeric = SimpleImputer(strategy="mean")
 features_numeric = feature_df[numeric_cols].copy()
 
 # Strategy 2: Forward fill + backward fill for time series data
-if 'time_window_start' in feature_df.columns:
-    feature_df = feature_df.sort_values(['client_idcode', 'time_window_start'])
-    feature_df = feature_df.groupby('client_idcode').ffill().bfill()
+if "time_window_start" in feature_df.columns:
+    feature_df = feature_df.sort_values(["client_idcode", "time_window_start"])
+    feature_df = feature_df.groupby("client_idcode").ffill().bfill()
 ```
 
 ### Check Data Distribution
@@ -110,15 +109,15 @@ if 'time_window_start' in feature_df.columns:
 import matplotlib.pyplot as plt
 
 # Plot distribution of key clinical features
-numeric_features = ['age_mean', 'bmi_mean', 'glucose_mean']
+numeric_features = ["age_mean", "bmi_mean", "glucose_mean"]
 
 for col in numeric_features:
     if col in feature_df.columns:
         plt.figure(figsize=(10, 4))
         feature_df[col].hist(bins=50)
-        plt.title(f'Distribution of {col}')
+        plt.title(f"Distribution of {col}")
         plt.xlabel(col)
-        plt.ylabel('Count')
+        plt.ylabel("Count")
         plt.show()
 ```
 
@@ -132,15 +131,14 @@ for col in numeric_features:
 # Example: Predict diabetes risk based on patient features
 
 # Option A: Create target from diagnosis codes
-feature_df['has_diabetes'] = feature_df['client_idcode'].apply(
-    lambda x: 1 if any(cui == 'E11' for cui in
-                      get_diagnosis_cuis_for_patient(x)) else 0
+feature_df["has_diabetes"] = feature_df["client_idcode"].apply(
+    lambda x: 1 if any(cui == "E11" for cui in get_diagnosis_cuis_for_patient(x)) else 0
 )
 
 # Option B: Use ICD-10 diagnosis column
-if 'icd10_code' in feature_df.columns:
-    feature_df['diabetes_flag'] = (
-        feature_df['icd10_code'].str.contains('E11', na=False)
+if "icd10_code" in feature_df.columns:
+    feature_df["diabetes_flag"] = (
+        feature_df["icd10_code"].str.contains("E11", na=False)
     ).astype(int)
 
 # Check class balance
@@ -153,8 +151,11 @@ print(f"Class distribution:\n{feature_df['diabetes_flag'].value_counts()}")
 from sklearn.preprocessing import StandardScaler, MinMaxScaler
 
 # Select features for model (avoid identifier columns)
-feature_cols = [col for col in feature_df.columns
-                if col not in ['client_idcode', 'time_window_start', 'diagnosis_date']]
+feature_cols = [
+    col
+    for col in feature_df.columns
+    if col not in ["client_idcode", "time_window_start", "diagnosis_date"]
+]
 
 X = feature_df[feature_cols].copy()
 
@@ -204,22 +205,22 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 
 # Get unique patients first
-unique_patients = feature_df['client_idcode'].unique()
+unique_patients = feature_df["client_idcode"].unique()
 
 # Split patients, not records
 train_patients, test_patients = train_test_split(
     unique_patients,
     test_size=0.2,
     random_state=42,
-    stratify=None  # If you have class labels, use stratify=y_labels
+    stratify=None,  # If you have class labels, use stratify=y_labels
 )
 
 print(f"Training patients: {len(train_patients)}")
 print(f"Test patients: {len(test_patients)}")
 
 # Now create actual train/test dataframes
-train_df = feature_df[feature_df['client_idcode'].isin(train_patients)]
-test_df = feature_df[feature_df['client_idcode'].isin(test_patients)]
+train_df = feature_df[feature_df["client_idcode"].isin(train_patients)]
+test_df = feature_df[feature_df["client_idcode"].isin(test_patients)]
 
 print(f"Training records: {len(train_df)}")
 print(f"Test records: {len(test_df)}")
@@ -229,12 +230,12 @@ print(f"Test records: {len(test_df)}")
 
 ```python
 # For time series prediction, split by time
-if 'time_window_start' in feature_df.columns:
+if "time_window_start" in feature_df.columns:
     # Convert to datetime
-    feature_df['start_date'] = pd.to_datetime(feature_df['time_window_start'])
+    feature_df["start_date"] = pd.to_datetime(feature_df["time_window_start"])
 
     # Sort by date
-    feature_df = feature_df.sort_values('start_date')
+    feature_df = feature_df.sort_values("start_date")
 
     # Split by time (e.g., use first 80% for training)
     split_idx = int(len(feature_df) * 0.8)
@@ -242,8 +243,12 @@ if 'time_window_start' in feature_df.columns:
     train_df = feature_df.iloc[:split_idx]
     test_df = feature_df.iloc[split_idx:]
 
-    print(f"Train period: {train_df['start_date'].min()} to {train_df['start_date'].max()}")
-    print(f"Test period: {test_df['start_date'].min()} to {test_df['start_date'].max()}")
+    print(
+        f"Train period: {train_df['start_date'].min()} to {train_df['start_date'].max()}"
+    )
+    print(
+        f"Test period: {test_df['start_date'].min()} to {test_df['start_date'].max()}"
+    )
 ```
 
 ---
@@ -259,7 +264,8 @@ from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
 import numpy as np
 
-def prepare_ml_dataset(feature_df, target_column='target'):
+
+def prepare_ml_dataset(feature_df, target_column="target"):
     """
     Prepare pat2vec output for machine learning
 
@@ -272,43 +278,48 @@ def prepare_ml_dataset(feature_df, target_column='target'):
     """
 
     # Step 1: Remove identifier columns
-    exclude_cols = ['client_idcode', 'time_window_start',
-                   'time_window_end', 'patient_vector']
-    feature_cols = [col for col in feature_df.columns
-                    if col not in exclude_cols and col != target_column]
+    exclude_cols = [
+        "client_idcode",
+        "time_window_start",
+        "time_window_end",
+        "patient_vector",
+    ]
+    feature_cols = [
+        col
+        for col in feature_df.columns
+        if col not in exclude_cols and col != target_column
+    ]
 
     # Step 2: Handle missing values
     X = feature_df[feature_cols].copy()
-    y = feature_df[target_column].copy() if target_column in feature_df.columns else None
+    y = (
+        feature_df[target_column].copy()
+        if target_column in feature_df.columns
+        else None
+    )
 
     # Fill missing with column means (numeric) or mode (categorical)
-    imputer = SimpleImputer(strategy='mean')
-    X_imputed = pd.DataFrame(
-        imputer.fit_transform(X),
-        columns=X.columns
-    )
+    imputer = SimpleImputer(strategy="mean")
+    X_imputed = pd.DataFrame(imputer.fit_transform(X), columns=X.columns)
 
     # Step 3: Encode categorical variables
     le = LabelEncoder()
-    for col in X_imputed.select_dtypes(include=['object']).columns:
+    for col in X_imputed.select_dtypes(include=["object"]).columns:
         X_imputed[col] = le.fit_transform(X_imputed[col].astype(str))
 
     # Step 4: Scale features
     scaler = StandardScaler()
-    X_scaled = pd.DataFrame(
-        scaler.fit_transform(X_imputed),
-        columns=X_imputed.columns
-    )
+    X_scaled = pd.DataFrame(scaler.fit_transform(X_imputed), columns=X_imputed.columns)
 
     # Step 5: Patient-level train/test split
-    if 'client_idcode' in feature_df.columns:
-        unique_patients = feature_df['client_idcode'].unique()
+    if "client_idcode" in feature_df.columns:
+        unique_patients = feature_df["client_idcode"].unique()
         train_pats, test_pats = train_test_split(
             unique_patients, test_size=0.2, random_state=42
         )
 
-        train_idx = feature_df[feature_df['client_idcode'].isin(train_pats)].index
-        test_idx = feature_df[feature_df['client_idcode'].isin(test_pats)].index
+        train_idx = feature_df[feature_df["client_idcode"].isin(train_pats)].index
+        test_idx = feature_df[feature_df["client_idcode"].isin(test_pats)].index
 
         X_train = X_scaled.loc[train_idx]
         X_test = X_scaled.loc[test_idx]
@@ -323,6 +334,7 @@ def prepare_ml_dataset(feature_df, target_column='target'):
         )
 
     return X_train, X_test, y_train, y_test, list(X_scaled.columns)
+
 
 # Use the function
 X_train, X_test, y_train, y_test, feature_names = prepare_ml_dataset(feature_df)
@@ -341,9 +353,9 @@ from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.linear_model import LogisticRegression
 
 # Create patient-to-label mapping (one label per patient)
-patient_labels = feature_df.groupby('client_idcode')[target_column].first()
+patient_labels = feature_df.groupby("client_idcode")[target_column].first()
 
-X_patients = feature_df.groupby('client_idcode').mean()
+X_patients = feature_df.groupby("client_idcode").mean()
 y_patients = patient_labels.values
 
 # Stratified k-fold with patient data
@@ -353,7 +365,7 @@ model = LogisticRegression(max_iter=1000)
 scores = cross_val_score(model, X_patients, y_patients, cv=skf)
 
 print(f"Cross-validation scores: {scores}")
-print(f"Mean CV score: {scores.mean():.3f} (+/- {scores.std()*2:.3f})")
+print(f"Mean CV score: {scores.mean():.3f} (+/- {scores.std() * 2:.3f})")
 ```
 
 ### Time Series Cross-Validation
@@ -361,12 +373,12 @@ print(f"Mean CV score: {scores.mean():.3f} (+/- {scores.std()*2:.3f})")
 ```python
 from sklearn.model_selection import TimeSeriesSplit
 
-if 'time_window_start' in feature_df.columns:
+if "time_window_start" in feature_df.columns:
     tscv = TimeSeriesSplit(n_splits=5)
 
     # Prepare time-based features
     X_ts = X_scaled.copy()
-    X_ts['date'] = pd.to_datetime(feature_df['time_window_start'])
+    X_ts["date"] = pd.to_datetime(feature_df["time_window_start"])
 
     for fold, (train_idx, test_idx) in enumerate(tscv.split(X_ts)):
         print(f"Fold {fold}: Train {len(train_idx)}, Test {len(test_idx)}")
@@ -379,8 +391,12 @@ if 'time_window_start' in feature_df.columns:
 ```python
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
-    accuracy_score, precision_score, recall_score,
-    f1_score, roc_auc_score, confusion_matrix
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    roc_auc_score,
+    confusion_matrix,
 )
 
 # Train model
@@ -388,7 +404,7 @@ model = RandomForestClassifier(
     n_estimators=100,
     max_depth=10,
     random_state=42,
-    class_weight='balanced'  # Handle class imbalance
+    class_weight="balanced",  # Handle class imbalance
 )
 model.fit(X_train, y_train)
 
@@ -422,18 +438,18 @@ import pickle
 
 # Save preprocessing artifacts
 artifacts = {
-    'scaler': scaler,
-    'imputer': imputer,
-    'feature_names': feature_names,
-    'label_encoder': le if 'le' in locals() else None
+    "scaler": scaler,
+    "imputer": imputer,
+    "feature_names": feature_names,
+    "label_encoder": le if "le" in locals() else None,
 }
 
-with open('ml_artifacts.pkl', 'wb') as f:
+with open("ml_artifacts.pkl", "wb") as f:
     pickle.dump(artifacts, f)
 
 # Save train/test data
-train_df.to_csv('ml_train_data.csv', index=False)
-test_df.to_csv('ml_test_data.csv', index=False)
+train_df.to_csv("ml_train_data.csv", index=False)
+test_df.to_csv("ml_test_data.csv", index=False)
 
 print("ML dataset and artifacts saved!")
 ```
@@ -444,8 +460,8 @@ print("ML dataset and artifacts saved!")
 import joblib
 
 # Load saved preprocessing pipeline
-artifacts = joblib.load('ml_artifacts.pkl')
-scaler = artifacts['scaler']
+artifacts = joblib.load("ml_artifacts.pkl")
+scaler = artifacts["scaler"]
 
 # Apply to new data
 X_new_scaled = scaler.transform(X_new)
@@ -473,7 +489,7 @@ from scipy import stats
 print(f"Class distribution:\n{y_train.value_counts()}")
 
 # Solution 1: Class weights (built into many algorithms)
-model = RandomForestClassifier(class_weight='balanced')
+model = RandomForestClassifier(class_weight="balanced")
 
 # Solution 2: SMOTE oversampling
 # from imblearn.over_sampling import SMOTE
@@ -489,7 +505,9 @@ print(f"Train max date: {X_train.index.max() if hasattr(X_train, 'index') else '
 print(f"Test min date: {X_test.index.min() if hasattr(X_test, 'index') else 'N/A'}")
 
 # For patient-level splitting with time windows:
-assert train_df['start_date'].max() <= test_df['start_date'].min(), "DATA LEAKAGE DETECTED!"
+assert train_df["start_date"].max() <= test_df["start_date"].min(), (
+    "DATA LEAKAGE DETECTED!"
+)
 ```
 
 ---
@@ -511,6 +529,6 @@ feature_df = get_all_features(config)
 X_train, X_test, y_train, y_test, features = prepare_ml_dataset(feature_df)
 
 # Save artifacts
-joblib.dump(scaler, 'scaler.pkl')
-train_df.to_csv('ml_train.csv', index=False)
+joblib.dump(scaler, "scaler.pkl")
+train_df.to_csv("ml_train.csv", index=False)
 ```

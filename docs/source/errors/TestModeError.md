@@ -62,7 +62,7 @@ from pat2vec import config_class
 config = config_class(
     proj_name="quick_test",
     testing=True,  # Use dummy data generators
-    verbosity=5,   # See what's happening
+    verbosity=5,  # See what's happening
 )
 
 # This will:

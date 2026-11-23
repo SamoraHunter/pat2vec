@@ -900,7 +900,7 @@ class TestIntegrationBenchmark:
         print("\nBaseline Comparison Summary:")
         print(f"  Random baseline:      {random_baseline:.2f}%")
         print(f"  Majority class:       {majority_pct:.2f}%")
-        print(f"  Model accuracy:       {accuracy*100:.2f}%")
+        print(f"  Model accuracy:       {accuracy * 100:.2f}%")
 
         improvement = (
             ((accuracy - majority_pct / 100) / (majority_pct / 100)) * 100

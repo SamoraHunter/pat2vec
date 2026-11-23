@@ -53,15 +53,9 @@ Let's create a simple patient cohort using Python:
 import pandas as pd
 
 # Create a basic patient list
-cohort_df = pd.DataFrame({
-    "client_idcode": [
-        "PAT001",
-        "PAT002",
-        "PAT003",
-        "PAT004",
-        "PAT005"
-    ]
-})
+cohort_df = pd.DataFrame(
+    {"client_idcode": ["PAT001", "PAT002", "PAT003", "PAT004", "PAT005"]}
+)
 
 # Save to CSV (required format for pat2vec)
 cohort_df.to_csv("my_first_cohort.csv", index=False)
@@ -113,7 +107,7 @@ config = config_class(
 # Define search terms
 search_terms = {
     "diabetes": ["diabetes", "dm2", "type 2 diabetes"],
-    "hyperglycemia": ["hyperglycemia", "high blood sugar"]
+    "hyperglycemia": ["hyperglycemia", "high blood sugar"],
 }
 
 # Perform the search
@@ -131,12 +125,10 @@ print(f"Found {len(results_df)} records containing 'diabetes'")
 
 ```python
 # Get unique patient identifiers from search results
-patient_ids = results_df['client_idcode'].unique().tolist()
+patient_ids = results_df["client_idcode"].unique().tolist()
 
 # Save as cohort CSV
-cohort_from_search = pd.DataFrame({
-    "client_idcode": patient_ids
-})
+cohort_from_search = pd.DataFrame({"client_idcode": patient_ids})
 
 cohort_from_search.to_csv("diabetes_patients.csv", index=False)
 
@@ -166,7 +158,7 @@ results_diabetes = cohort_searcher_with_terms_and_search(
 )
 
 # Extract patient IDs
-diabetes_patients = results_diabetes['client_idcode'].unique()
+diabetes_patients = results_diabetes["client_idcode"].unique()
 ```
 
 ### Pattern 2: Cohort by Time Period
@@ -201,7 +193,7 @@ diabetes_results = cohort_searcher_with_terms_and_search(
     term_list=["diabetes", "dm2"],
     config=config,
 )
-diabetes_patients = set(diabetes_results['client_idcode'].unique())
+diabetes_patients = set(diabetes_results["client_idcode"].unique())
 
 # Get cardiovascular patients
 cv_results = cohort_searcher_with_terms_and_search(
@@ -209,16 +201,18 @@ cv_results = cohort_searcher_with_terms_and_search(
     term_list=["cardiovascular", "heart disease", "chf"],
     config=config,
 )
-cv_patients = set(cv_results['client_idcode'].unique())
+cv_patients = set(cv_results["client_idcode"].unique())
 
 # Find intersection (patients with BOTH conditions)
 diabetes_cv_cohort = list(diabetes_patients & cv_patients)
 
 # Save to CSV
-complex_cohort = pd.DataFrame({
-    "client_idcode": diabetes_cv_cohort,
-    "condition_combo": ["Diabetes + CVD"] * len(diabetes_cv_cohort)
-})
+complex_cohort = pd.DataFrame(
+    {
+        "client_idcode": diabetes_cv_cohort,
+        "condition_combo": ["Diabetes + CVD"] * len(diabetes_cv_cohort),
+    }
+)
 
 complex_cohort.to_csv("diabetes_and_cvd.csv", index=False)
 ```
@@ -241,8 +235,8 @@ base_cohort = pd.read_csv("diabetes_patients.csv")
 # (Assumes you have demographics data)
 demographics = pd.read_csv("all_demographics.csv")
 adults_only = base_cohort[
-    ~base_cohort['client_idcode'].isin(
-        demographics[demographics['age'] < 18]['client_idcode']
+    ~base_cohort["client_idcode"].isin(
+        demographics[demographics["age"] < 18]["client_idcode"]
     )
 ]
 
@@ -250,13 +244,13 @@ adults_only = base_cohort[
 complete_records = pd.read_csv("records_coverage.csv")
 
 valid_patients = base_cohort[
-    base_cohort['client_idcode'].isin(
-        complete_records[complete_records['coverage_pct'] > 90]['client_idcode']
+    base_cohort["client_idcode"].isin(
+        complete_records[complete_records["coverage_pct"] > 90]["client_idcode"]
     )
 ]
 
 # Save refined cohort
-valid_patients[['client_idcode']].to_csv("refined_cohort.csv", index=False)
+valid_patients[["client_idcode"]].to_csv("refined_cohort.csv", index=False)
 ```
 
 ### Using pat2vec's Built-in Cohort Searcher
@@ -273,7 +267,7 @@ all_patients_2023 = cohort_searcher_no_terms(
     config=config,
 )
 
-unique_patients = all_patients_2023['client_idcode'].unique()
+unique_patients = all_patients_2023["client_idcode"].unique()
 print(f"Patients with records in 2023: {len(unique_patients)}")
 ```
 
@@ -291,22 +285,23 @@ def validate_cohort(cohort_path):
     print(f"Total patients: {len(df)}")
 
     # Check required column exists
-    if 'client_idcode' not in df.columns:
+    if "client_idcode" not in df.columns:
         raise ValueError("❌ Missing required column: client_idcode")
 
     # Check for duplicates
-    duplicates = df['client_idcode'].duplicated().sum()
+    duplicates = df["client_idcode"].duplicated().sum()
     print(f"Duplicate entries: {duplicates}")
 
     if duplicates > 0:
         print(f"⚠️  Removing {duplicates} duplicate entries")
-        df = df.drop_duplicates(subset=['client_idcode'])
+        df = df.drop_duplicates(subset=["client_idcode"])
 
     # Check for empty values
-    missing_ids = df['client_idcode'].isna().sum()
+    missing_ids = df["client_idcode"].isna().sum()
     print(f"Missing patient IDs: {missing_ids}")
 
     return df
+
 
 # Validate your cohort
 validated_cohort = validate_cohort("diabetes_patients.csv")
@@ -328,11 +323,13 @@ print("\n✅ Cohort validation passed!")
 ### Example: Cohort with Metadata
 
 ```python
-cohort_with_metadata = pd.DataFrame({
-    "client_idcode": ["PAT001", "PAT002", "PAT003"],
-    "diagnosis_date": ["2020-03-15", "2020-06-20", "2021-01-10"],
-    "cohort_label": ["case", "control", "case"],
-})
+cohort_with_metadata = pd.DataFrame(
+    {
+        "client_idcode": ["PAT001", "PAT002", "PAT003"],
+        "diagnosis_date": ["2020-03-15", "2020-06-20", "2021-01-10"],
+        "cohort_label": ["case", "control", "case"],
+    }
+)
 
 cohort_with_metadata.to_csv("study_cohort_2024.csv", index=False)
 ```
@@ -352,10 +349,10 @@ cohort_with_metadata.to_csv("study_cohort_2024.csv", index=False)
 
 ```python
 # Clean patient IDs
-df['client_idcode'] = df['client_idcode'].str.strip()
+df["client_idcode"] = df["client_idcode"].str.strip()
 
 # Convert to uppercase if needed (common in EHR systems)
-df['client_idcode'] = df['client_idcode'].str.upper()
+df["client_idcode"] = df["client_idcode"].str.upper()
 ```
 
 ### Error 2: No Records Found for Search

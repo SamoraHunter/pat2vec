@@ -163,7 +163,7 @@ annot_df = get_current_pat_annotations(
     current_pat_client_id_code="PAT001",
     target_date_range=(2023, 1, 1),
     config_obj=config,
-    cat=cat
+    cat=cat,
 )
 
 # Annotation DataFrame columns:
@@ -178,7 +178,7 @@ annot_df = get_current_pat_annotations(
 **Annotation Filtering Configuration:**
 ```python
 config_obj.annot_filter_options = {
-    "acc": 0.8,                # Minimum accuracy threshold
+    "acc": 0.8,  # Minimum accuracy threshold
     "types": ["disorder", "substance"],  # Include only these semantic types
     "Time_Value": ["Recent", "Past"],
     "Time_Confidence": 0.8,
@@ -204,7 +204,7 @@ semantic_search = SemanticSearch(model_name="all-MiniLM-L6-v2")
 results = semantic_search.search_documents(
     documents_df=epic_notes_df,
     query="heart failure symptoms",
-    text_column="body_analysed"
+    text_column="body_analysed",
 )
 ```
 
@@ -215,10 +215,12 @@ from pat2vec.performance.profiler import PerformanceProfiler
 
 profiler = PerformanceProfiler(output_dir="profile_results")
 
+
 @profiler.profile_function("feature_extraction")
 def extract_features(patient_id):
     # ... extraction logic ...
     pass
+
 
 result = profiler.get_profile("feature_extraction")
 logger.info(f"Time per call: {result.per_call_time_seconds:.4f}s")
@@ -394,7 +396,6 @@ from pat2vec.util.config_pat2vec import config_class
 config = config_class(
     proj_name="diabetes_study_2024",
     treatment_doc_filename="cohort_diabetes.csv",
-
     # Feature selection
     main_options={
         "demo": True,
@@ -403,17 +404,14 @@ config = config_class(
         "annotations": True,  # Enable MedCAT
         "epic_clinical_notes_annotations": True,
     },
-
     # Time window: 5 years lookback from anchor date
     start_date=datetime(2023, 1, 1),
     years=5,
     months=0,
     days=0,
-
     # Use SQLite database for storage
     storage_backend="database",
     db_connection_string="sqlite:///diabetes_study_2024.db",
-
     # Annotation filtering
     annot_filter_options={
         "acc": 0.8,
@@ -433,18 +431,16 @@ config = config_class(
 ```python
 # pat2vec/pat2vec_get_methods/get_method_custom_feature.py
 
+
 def search_custom_data(
     cs: CogStack,
     term_name: str,
     entered_list: list[str],
 ) -> pd.DataFrame:
     """Search Elasticsearch for custom data type."""
-    query = {
-        "query": {
-            "bool": {"terms": {term_name: entered_list}}
-        }
-    }
+    query = {"query": {"bool": {"terms": {term_name: entered_list}}}}
     return cs.cogstack2df(query=query, index="custom_index")
+
 
 def get_current_pat_custom_features(
     current_pat_client_id_code: str,
@@ -460,13 +456,16 @@ def get_current_pat_custom_features(
 
     return features_df
 
+
 def calculate_custom_features(df: pd.DataFrame) -> pd.DataFrame:
     """Aggregate raw data into analytical features."""
     # Feature engineering logic
-    result = pd.DataFrame({
-        "custom_feature_1": [df["value"].mean()],
-        "custom_feature_2": [df["count"].sum()],
-    })
+    result = pd.DataFrame(
+        {
+            "custom_feature_1": [df["value"].mean()],
+            "custom_feature_2": [df["count"].sum()],
+        }
+    )
     return result
 ```
 
@@ -477,7 +476,6 @@ Add to feature configs in `pat2vec_main_methods/main_batch.py`:
 ```python
 feature_configs = [
     # Existing features...
-
     # Add custom feature
     {
         "option": "custom_feature",
