@@ -399,16 +399,6 @@ def get_ascribe_translog(
             sanitized_val = "".join(c if c.isalnum() else "_" for c in str(val))
             feature_dict[f"ascribe_translog_{col}_{sanitized_val}"] = 1
 
-    for col in feature_columns:
-        if col not in current_pat_raw.columns:
-            continue
-
-        grouped = current_pat_raw.groupby(col)
-        for group_name, group_df in grouped:
-            sanitized_val = "".join(c if c.isalnum() else "_" for c in str(group_name))
-            count_key = f"ascribe_translog_{col}_{sanitized_val}_count"
-            feature_dict[count_key] = [len(group_df)]
-
     df_features = pd.DataFrame(feature_dict)
 
     if verbosity >= 6:
