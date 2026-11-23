@@ -53,12 +53,12 @@ microbiology_query = DocTypeQuery(
     definition="Laboratory report containing microbial culture, sensitivity testing, or PCR results from clinical specimens",
     aliases=["culture result", "MC&S", "lab microbiology"],
     text_cues=[
-        "organism",      # Indicates microbes are described
-        "sensitivities", # Sensitivity testing pattern
-        "growth",        # Culture growth patterns
-        "no growth",     # Control verification
-        "specimen"       # Clinical specimen type
-    ]
+        "organism",  # Indicates microbes are described
+        "sensitivities",  # Sensitivity testing pattern
+        "growth",  # Culture growth patterns
+        "no growth",  # Control verification
+        "specimen",  # Clinical specimen type
+    ],
 )
 ```
 
@@ -73,8 +73,8 @@ from pat2vec.pat2vec_semantic.doctype import classify_documents
 result_df, report = classify_documents(
     df=dfd,
     queries=[microbiology_query],
-    text_col="body_analysed",        # Column with document text
-    desc_col="document_description"   # Column with titles
+    text_col="body_analysed",  # Column with document text
+    desc_col="document_description",  # Column with titles
 )
 
 print(f"Processed {report['total_docs']:,} documents")
@@ -96,8 +96,12 @@ positive_scores = result_df["doctype_score__microbiology_report"] >= 0.5
 print(f"Found {positive_scores.sum()} potential microbiology reports")
 
 # View high-confidence matches
-high_confidence = result_df[positive_scores].nlargest(10, "doctype_score__microbiology_report")
-high_confidence[["document_guid", "document_description", "doctype_score__microbiology_report"]]
+high_confidence = result_df[positive_scores].nlargest(
+    10, "doctype_score__microbiology_report"
+)
+high_confidence[
+    ["document_guid", "document_description", "doctype_score__microbiology_report"]
+]
 ```
 
 ### Step 5: Get Top Classification
@@ -136,7 +140,9 @@ The system looks for text cues in your query definition:
 ```python
 # Example rule match
 text_cues = ["organism", "sensitivities", "growth"]
-document_text = "Organism identified: E. coli. Sensitivities show resistance to amoxicillin."
+document_text = (
+    "Organism identified: E. coli. Sensitivities show resistance to amoxicillin."
+)
 
 score = 0.7  # Matches multiple keywords
 ```
@@ -237,16 +243,13 @@ result_df, report = classify_documents(
     config={
         # Change embedding model (must exist locally in models/)
         "embed_model": "all-MiniLM-L6-v2",  # Default
-
         # Enable LLM judge for uncertain documents
-        "judge_mode": "none",               # Options: "none", "llm"
-
+        "judge_mode": "none",  # Options: "none", "llm"
         # Adjust the uncertainty band that triggers LLM review
-        "uncertain_band": [0.25, 0.75],     # Documents in this range go to LLM
-
+        "uncertain_band": [0.25, 0.75],  # Documents in this range go to LLM
         # Custom cache directory
         "cache_dir": "/path/to/cache",
-    }
+    },
 )
 ```
 
@@ -259,31 +262,30 @@ result_df, report = classify_documents(
 microbiology = DocTypeQuery(
     name="microbiology_report",
     definition="Microbiology test results from clinical specimens",
-    text_cues=["organism", "culture", "sensitivity", "specimen"]
+    text_cues=["organism", "culture", "sensitivity", "specimen"],
 )
 
 mdt_note = DocTypeQuery(
     name="mdt_note",
     definition="Multidisciplinary team meeting discussion notes",
-    text_cues=["MDT", "multidisciplinary", "team meeting", "recommendation"]
+    text_cues=["MDT", "multidisciplinary", "team meeting", "recommendation"],
 )
 
 radiology = DocTypeQuery(
     name="radiology_report",
     definition="Imaging study results with findings and impression",
-    text_cues=["CT", "MRI", "finding", "impression", "radiology"]
+    text_cues=["CT", "MRI", "finding", "impression", "radiology"],
 )
 
 discharge = DocTypeQuery(
     name="discharge_summary",
     definition="Hospital discharge summary with final diagnosis and medications",
-    text_cues=["discharge", "diagnosis", "medications", "summary"]
+    text_cues=["discharge", "diagnosis", "medications", "summary"],
 )
 
 # Classify against all types
 results, report = classify_documents(
-    df=dfd,
-    queries=[microbiology, mdt_note, radiology, discharge]
+    df=dfd, queries=[microbiology, mdt_note, radiology, discharge]
 )
 
 # Get counts per type
@@ -304,8 +306,8 @@ high_confidence = result_df[result_df["doctype_score__microbiology_report"] >= 0
 
 # Get uncertain documents that may need manual review
 uncertain = result_df[
-    (result_df["doctype_score__microbiology_report"] >= 0.3) &
-    (result_df["doctype_score__microbiology_report"] <= 0.7)
+    (result_df["doctype_score__microbiology_report"] >= 0.3)
+    & (result_df["doctype_score__microbiology_report"] <= 0.7)
 ]
 ```
 
@@ -361,12 +363,25 @@ query = DocTypeQuery(
     aliases=["culture result", "MC&S", "lab microbiology"],
     text_cues=[
         # Positive indicators
-        "organism", "bacteria", "fungus", "yeast", "mold",
-        "sensitivity", "sensitive", "resistant", "MIC",
-        "growth", "no growth", "positive culture", "negative culture",
+        "organism",
+        "bacteria",
+        "fungus",
+        "yeast",
+        "mold",
+        "sensitivity",
+        "sensitive",
+        "resistant",
+        "MIC",
+        "growth",
+        "no growth",
+        "positive culture",
+        "negative culture",
         # Clinical context
-        "specimen", "clinical specimen", "inoculation", "incubation"
-    ]
+        "specimen",
+        "clinical specimen",
+        "inoculation",
+        "incubation",
+    ],
 )
 ```
 
@@ -383,8 +398,8 @@ query = DocTypeQuery(
     negative_cues=[
         "discharge summary",  # Exclude discharge docs even if they mention organisms
         "admission note",
-        "consultation"
-    ]
+        "consultation",
+    ],
 )
 ```
 

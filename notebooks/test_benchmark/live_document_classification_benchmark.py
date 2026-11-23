@@ -147,10 +147,10 @@ for _idx, row in result_df.head(10).iterrows():
         except:
             pass
     print(
-        f'{symbol} {row["predicted_class"]:20s} | GT: {row["ground_truth_label"]:25s} conf={conf_val}',
+        f"{symbol} {row['predicted_class']:20s} | GT: {row['ground_truth_label']:25s} conf={conf_val}",
     )
 
-print(f"\nSample accuracy: {correct_count}/10 ({correct_count*10:.1f}%)")
+print(f"\nSample accuracy: {correct_count}/10 ({correct_count * 10:.1f}%)")
 
 # =============================================================================
 # 7. FINAL SUMMARY
@@ -167,11 +167,13 @@ print("=== FINAL SUMMARY ===")
 print("=" * 60)
 print(f"Total test documents:  {len(test_df):,}")
 print(f"Overall accuracy:      {accuracy:.2f}%")
-print(f'Macro F1-score:        {report["macro avg"]["f1-score"]*100:.2f}%')
-print(f'Weighted F1-score:     {report["weighted avg"]["f1-score"]*100:.2f}%')
+print(f"Macro F1-score:        {report['macro avg']['f1-score'] * 100:.2f}%")
+print(f"Weighted F1-score:     {report['weighted avg']['f1-score'] * 100:.2f}%")
 
 threshold = 80.0
 status = "PASS" if accuracy >= threshold else "BELOW THRESHOLD"
 print(f"\nTarget: {threshold}%")
 print(f"Status: {status}")
-print(f"\nConfusion Matrix Correctness: {diag_sum}/{total} ({diag_sum/total*100:.2f}%)")
+print(
+    f"\nConfusion Matrix Correctness: {diag_sum}/{total} ({diag_sum / total * 100:.2f}%)",
+)

@@ -150,10 +150,10 @@ for _idx, row in result_df.head(10).iterrows():
             "OK" if row["ground_truth_label"] == row["predicted_class"] else "WRONG"
         )
         print(
-            f'{symbol} {row["predicted_class"]:20s} | GT: {row["ground_truth_label"]}',
+            f"{symbol} {row['predicted_class']:20s} | GT: {row['ground_truth_label']}",
         )
     else:
-        print(f'PRED {row["predicted_class"]:25s}')
+        print(f"PRED {row['predicted_class']:25s}")
 
 # =============================================================================
 # 7. PRODUCTION USE - CLASSIFY NEW BATCHES
