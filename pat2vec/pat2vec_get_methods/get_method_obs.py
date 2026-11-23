@@ -6,9 +6,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from pat2vec.pat2vec_get_methods.get_method_epic_lab_results import (
-    search_epic_lab_results,
-)
 from pat2vec.util.elasticsearch_index_config import OBS_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
@@ -322,51 +319,7 @@ def get_current_pat_obs(
             current_pat_client_id_code,
         )
 
-    main_options = getattr(config_obj, "main_options", None) or {}
-    if main_options.get("epic_lab_results", False):
-        if verbosity >= 1:
-            logger.info("Fetching Epic Lab Results for observations.")
-
-        epic_lab_data = search_epic_lab_results(
-            cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
-            patient_durable_keys=current_pat_client_id_code,
-            id_field_name="document_PatientDurableKey",
-            time_field="document_CollectedDate",
-            fields_override=[
-                "document_PatientDurableKey",
-                "document_CollectedDate",
-                "document_Name",
-                "document_Fields.valueText",
-                "id",
-            ],
-            start_year=start_year,
-            start_month=start_month,
-            start_day=start_day,
-            end_year=end_year,
-            end_month=end_month,
-            end_day=end_day,
-            output_filename=None,
-            config_obj=config_obj,
-        )
-
-        if not epic_lab_data.empty:
-            epic_lab_data = epic_lab_data.rename(
-                columns={
-                    "document_CollectedDate": obs_time_field,
-                    "document_Name": _NAME_COL,
-                    "document_Fields.valueText": _VALUE_COL,
-                },
-            ).reindex(columns=[_NAME_COL, _VALUE_COL, obs_time_field])
-            epic_lab_data = epic_lab_data[epic_lab_data[_NAME_COL] == search_term]
-
-            if not epic_lab_data.empty:
-                if current_pat_obs.empty:
-                    current_pat_obs = epic_lab_data.copy()
-                else:
-                    current_pat_obs = pd.concat(
-                        [current_pat_obs, epic_lab_data],
-                        ignore_index=True,
-                    )
+    getattr(config_obj, "main_options", None) or {}
 
     id_only = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 

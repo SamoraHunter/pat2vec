@@ -5,9 +5,6 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
-from pat2vec.pat2vec_get_methods.get_method_epic_lab_results import (
-    search_epic_lab_results,
-)
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.methods_annotation import calculate_pretty_name_count_features
@@ -228,7 +225,7 @@ def get_current_pat_epic_orders_annotations(
         get_start_end_year_month(target_date_range, config_obj=config_obj)
     )
 
-    main_options = getattr(config_obj, "main_options", None) or {}
+    getattr(config_obj, "main_options", None) or {}
 
     if batch_mode:
         # Guard against empty pat_batch with no columns before filtering
@@ -285,86 +282,6 @@ def get_current_pat_epic_orders_annotations(
             current_pat_epic_orders_annotations[col] = fill
 
     # --- Integrate Epic Lab Results if enabled ---
-    if main_options.get("epic_lab_results", False):
-        if verbosity >= 1:
-            logger.info("Fetching Epic Lab Results for epic orders annotations.")
-
-        epic_lab_data = search_epic_lab_results(
-            cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
-            patient_durable_keys=current_pat_client_id_code,
-            id_field_name="document_PatientDurableKey",
-            time_field="document_CollectedDate",
-            fields_override=[
-                "document_PatientDurableKey",
-                "document_CollectedDate",
-                "document_Name",
-                "document_Fields.valueText",
-                "id",
-            ],
-            start_year=start_year,
-            start_month=start_month,
-            start_day=start_day,
-            end_year=end_year,
-            end_month=end_month,
-            end_day=end_day,
-            output_filename=None,
-            config_obj=config_obj,
-        )
-
-        if not epic_lab_data.empty:
-            epic_lab_data = epic_lab_data.rename(
-                columns={
-                    "document_PatientDurableKey": "client_idcode",
-                    "document_CollectedDate": epic_time_field,
-                    "document_Name": "pretty_name",
-                    "document_Fields.valueText": "value_text",
-                    "id": "_id",
-                },
-            )
-
-            if "epic_orders_annotations_time_field" not in epic_lab_data.columns:
-                epic_lab_data["epic_orders_annotations_time_field"] = np.nan
-
-            for col in ["clientvisit_serviceguid", "updatetime"]:
-                if col not in epic_lab_data.columns:
-                    epic_lab_data[col] = np.nan
-
-            epic_lab_data[epic_time_field] = pd.to_datetime(
-                epic_lab_data[epic_time_field],
-                errors="coerce",
-                utc=True,
-                format="mixed",
-            )
-
-            # Concatenate Epic lab data with existing epic orders annotations data
-            if current_pat_epic_orders_annotations.empty:
-                current_pat_epic_orders_annotations = epic_lab_data.copy()
-            else:
-                current_pat_epic_orders_annotations = pd.concat(
-                    [current_pat_epic_orders_annotations, epic_lab_data],
-                    ignore_index=True,
-                )
-
-    # Coerce numeric values once after merge
-    if "value_text" in current_pat_epic_orders_annotations.columns:
-        current_pat_epic_orders_annotations["value_text"] = pd.to_numeric(
-            current_pat_epic_orders_annotations["value_text"],
-            errors="coerce",
-        )
-
-    # Ensure 'datetime' column is always a proper datetime object
-    if epic_time_field in current_pat_epic_orders_annotations.columns:
-        current_pat_epic_orders_annotations["datetime"] = pd.to_datetime(
-            current_pat_epic_orders_annotations[epic_time_field],
-            errors="coerce",
-            utc=True,
-            format="mixed",
-        )
-
-    pretty_name_list = list(
-        current_pat_epic_orders_annotations["pretty_name"].dropna().unique(),
-    )
-
     if not pretty_name_list:
         return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 

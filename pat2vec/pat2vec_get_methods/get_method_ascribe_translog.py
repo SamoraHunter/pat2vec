@@ -5,9 +5,6 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
-from pat2vec.pat2vec_get_methods.get_method_epic_lab_results import (
-    search_epic_lab_results,
-)
 from pat2vec.util.elasticsearch_index_config import ASCRIBE_TRANSGLOG_FIELDS
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
@@ -291,64 +288,7 @@ def get_ascribe_translog(
         if col not in current_pat_raw.columns:
             current_pat_raw[col] = fill
 
-    main_options = getattr(config_obj, "main_options", None) or {}
-    if main_options.get("epic_lab_results", False):
-        if verbosity >= 1:
-            logger.info("Fetching Epic Lab Results for ascribe translog.")
-
-        epic_lab_data = search_epic_lab_results(
-            cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
-            patient_durable_keys=current_pat_client_id_code,
-            id_field_name="document_PatientDurableKey",
-            time_field="document_CollectedDate",
-            fields_override=[
-                "document_PatientDurableKey",
-                "document_CollectedDate",
-                "document_Name",
-                "document_Fields.valueText",
-                "id",
-            ],
-            start_year=start_year,
-            start_month=start_month,
-            start_day=start_day,
-            end_year=end_year,
-            end_month=end_month,
-            end_day=end_day,
-            output_filename=None,
-            config_obj=config_obj,
-        )
-
-        if not epic_lab_data.empty:
-            epic_lab_data = epic_lab_data.rename(
-                columns={
-                    "document_PatientDurableKey": "client_idcode",
-                    "document_CollectedDate": time_field_es,
-                    "id": "translog_guid",
-                },
-            )
-
-            for col in [
-                "description",
-                "kind",
-                "ward",
-                "consultant",
-                "specialty",
-                "transtype",
-                "storesdescription",
-                "directioncode",
-                "pack_quantity",
-            ]:
-                if col not in epic_lab_data.columns:
-                    epic_lab_data[col] = np.nan
-
-            if current_pat_raw.empty:
-                current_pat_raw = epic_lab_data.copy()
-            else:
-                current_pat_raw = pd.concat(
-                    [current_pat_raw, epic_lab_data],
-                    ignore_index=True,
-                )
-
+    getattr(config_obj, "main_options", None) or {}
     for old_col, new_col in [
         ("nhsnumber", "client_idcode"),
         ("casenumber", "client_idcode"),

@@ -4133,6 +4133,12 @@ def populate_elastic_with_dummy_data(
             logger.info("Creating indices...")
 
             for index_name, schema_data in schemas.items():
+                if cs.elastic.indices.exists(index=index_name):
+                    logger.debug(
+                        f"Index {index_name} already exists, skipping creation",
+                    )
+                    continue
+
                 mappings = schema_data.get("mappings", {})
                 settings = schema_data.get("settings", {})
 
