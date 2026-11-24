@@ -274,6 +274,11 @@ runs:
 
         if [[ -f "${INSTALL_DIR}.complete" && -x "${INSTALL_DIR}/bin/python3" ]]; then
           echo "✅ Python ${PY_VERSION} already in toolcache. Skipping download."
+
+          if [[ -d "${INSTALL_DIR}/lib" ]]; then
+            echo "LD_LIBRARY_PATH=${INSTALL_DIR}/lib" >> "$GITHUB_ENV"
+          fi
+
           "${INSTALL_DIR}/bin/python3" --version
           finish
           exit 0
@@ -335,6 +340,11 @@ runs:
 
         ACTUAL=$("${INSTALL_DIR}/bin/python3" -c 'import platform; print(platform.python_version())')
         echo "✅ Python ${ACTUAL} installed"
+
+        if [[ -d "${INSTALL_DIR}/lib" ]]; then
+          echo "LD_LIBRARY_PATH=${INSTALL_DIR}/lib" >> "$GITHUB_ENV"
+        fi
+
         if [[ "$ACTUAL" != "$PY_VERSION" ]]; then
           echo "::warning::Archive contains Python ${ACTUAL} but python-version input is ${PY_VERSION}. setup-python lookups will use ${PY_VERSION}."
         fi
