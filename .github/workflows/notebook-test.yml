@@ -186,8 +186,9 @@ jobs:
     timeout-minutes: 60
     env:
       GITEA_RUNNER_IMAGE: ${{ vars.GITEA_RUNNER_IMAGE }}
-      CORP_CERTS_HOST_DIR: ${{ vars.CORP_CERTS_HOST_DIR }}
-      ACT_STAGE_DIR: ${{ vars.ACT_STAGE_DIR }}
+      # Hardcoded since act runner image doesn't have these as repo vars
+      CORP_CERTS_HOST_DIR: ".devcontainer/certs"
+      ACT_STAGE_DIR: "/tmp/act-stage"
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -196,8 +197,15 @@ jobs:
         shell: bash
         run: |
           STAGE_DIR="${ACT_STAGE_DIR:-/tmp/act-stage}"
+          echo "DEBUG: CORP_CERTS_HOST_DIR=${CORP_CERTS_HOST_DIR:-NOT_SET}"
+          # Check mounted certs first, then other locations
           CERT_DIRS=()
-          for d in "${STAGE_DIR}/certs" "/tmp/corp-certs" "${CORP_CERTS_HOST_DIR:-}"; do
+          MOUNTED_CERTS="/tmp/corp-certs"
+          if [[ -d "$MOUNTED_CERTS" ]] && compgen -G "${MOUNTED_CERTS}/*" >/dev/null 2>&1; then
+            CERT_DIRS+=("$MOUNTED_CERTS")
+            echo "Found certs in mounted directory: $MOUNTED_CERTS"
+          fi
+          for d in "${STAGE_DIR}/certs" "${CORP_CERTS_HOST_DIR:-}"; do
             if [[ -n "$d" && -d "$d" ]] && compgen -G "${d}/*" >/dev/null 2>&1; then
               CERT_DIRS+=("$d")
             fi
@@ -275,8 +283,8 @@ jobs:
         env:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
           GITEA_RUNNER_IMAGE: ${{ vars.GITEA_RUNNER_IMAGE }}
-          CORP_CERTS_HOST_DIR: ${{ vars.CORP_CERTS_HOST_DIR }}
-          ACT_STAGE_DIR: ${{ vars.ACT_STAGE_DIR }}
+          CORP_CERTS_HOST_DIR: ".devcontainer/certs"
+          ACT_STAGE_DIR: "/tmp/act-stage"
           INTERNAL_PYPI_MIRROR: ${{ vars.INTERNAL_PYPI_MIRROR }}
           INTERNAL_PROXY_HOST: ${{ vars.INTERNAL_PROXY_HOST }}
           INTERNAL_PROXY_PORT: ${{ vars.INTERNAL_PROXY_PORT }}
@@ -303,33 +311,30 @@ jobs:
             -W .github/workflows/notebook-test.yml
             --job test-github
             -P "ubuntu-latest=${RUNNER_IMG}"
+            --no-skip-checkout
             --pull=false
             -s GITEA_TOKEN
           )
 
-          for var_name in GITEA_RUNNER_IMAGE INTERNAL_PYPI_MIRROR INTERNAL_PROXY_HOST INTERNAL_PROXY_PORT INTERNAL_DOMAIN PYTHON_MIRROR_URL PYTHON_VERSION; do
+          for var_name in GITEA_RUNNER_IMAGE INTERNAL_PYPI_MIRROR INTERNAL_PROXY_HOST INTERNAL_PROXY_PORT INTERNAL_DOMAIN PYTHON_MIRROR_URL PYTHON_VERSION ACT_STAGE_DIR; do
             val="${!var_name:-}"
             if [[ -n "$val" ]]; then
               act_args+=(--var "${var_name}=${val}")
             fi
           done
 
-          CERT_MOUNT_SRC=""
-          for d in "${STAGE_DIR}/certs" "${CORP_CERTS_HOST_DIR:-}"; do
-            if [[ -n "$d" && -d "$d" ]] && compgen -G "${d}/*" >/dev/null 2>&1; then
-              CERT_MOUNT_SRC="$d"
-              break
-            fi
-          done
+          # Mount corporate certificates from the host's cert directory
+          # The path ${CORP_CERTS_HOST_DIR} should be available inside act runner containers via volume mount
+          CORP_CERTS_PATH="${CORP_CERTS_HOST_DIR:-/usr/local/share/ca-certificates}"
 
-          if [[ -n "$CERT_MOUNT_SRC" ]]; then
-            echo "Mounting certs from ${CERT_MOUNT_SRC}"
+          if [[ -d "${CORP_CERTS_PATH}" ]] && compgen -G "${CORP_CERTS_PATH}/*" >/dev/null 2>&1; then
+            echo "Mounting certs from ${CORP_CERTS_PATH}"
             act_args+=(
-              --container-options "-v ${CERT_MOUNT_SRC}:/tmp/corp-certs:ro"
+              --container-options "-v ${CORP_CERTS_PATH}:/tmp/corp-certs:ro"
               --var "INTERNAL_CERT_NAME=/tmp/corp-certs"
             )
           else
-            echo "No certs found in any candidate directory"
+            echo "No certs found in ${CORP_CERTS_PATH}"
           fi
 
           act "${act_args[@]}"

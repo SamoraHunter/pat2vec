@@ -281,21 +281,6 @@ def get_current_pat_epic_orders_annotations(
         if col not in current_pat_epic_orders_annotations.columns:
             current_pat_epic_orders_annotations[col] = fill
 
-    # --- Integrate Epic Lab Results if enabled ---
-    if not pretty_name_list:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-
-    # Use window end as reference date for reproducible features
-    pd.Timestamp(
-        year=int(end_year),
-        month=int(end_month),
-        day=int(end_day),
-        tz="UTC",
-    )
-
-    # Group by pretty_name to get unique names for expected_names
-    current_pat_epic_orders_annotations.groupby("pretty_name")
-
     # Get all unique pretty names from the full data (before filtering) for expected_names
     full_pretty_names = None
     if (
@@ -314,19 +299,7 @@ def get_current_pat_epic_orders_annotations(
             expected_names=full_pretty_names,
         )
 
-    # If no annotations but we have expected names, create a DataFrame with zeros
-    if full_pretty_names is not None:
-        counts = pd.Series([0] * len(full_pretty_names), index=full_pretty_names)
-        result_vector = counts.to_frame().T
-        result_vector.columns = [
-            f"pretty_name_count_epic_orders_{col}" for col in result_vector.columns
-        ]
-        result_vector = result_vector.reset_index(drop=True)
-        result_vector = result_vector.astype(float)
-        result_vector.insert(0, "client_idcode", current_pat_client_id_code)
-        return result_vector
-
-    # No pretty names at all - return just client_idcode
+    # No annotations found after date filtering - return just client_idcode without feature columns
     return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
 
