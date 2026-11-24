@@ -250,19 +250,31 @@ def get_current_pat_weight(
         if col not in current_pat_raw_weight.columns:
             current_pat_raw_weight[col] = fill
 
+    if observations_time_field in current_pat_raw_weight.columns:
+        current_pat_raw_weight["datetime"] = pd.to_datetime(
+            current_pat_raw_weight[observations_time_field],
+            errors="coerce",
+            utc=True,
+            format="mixed",
+        )
+
     # --- Integrate Epic Lab Results if enabled ---
     getattr(config_obj, "main_options", None) or {}
+
+    obscatalogmasteritem_displayname_list = list(
+        current_pat_raw_weight["obscatalogmasteritem_displayname"].dropna().unique(),
+    )
+
+    if not obscatalogmasteritem_displayname_list:
+        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
+
     if verbosity >= 1:
         logger.info(
             "After weight filtering: %d rows for %s",
-            len(weight_entries),
+            len(current_pat_raw_weight),
             current_pat_client_id_code,
         )
 
-    if weight_entries.empty:
-        return pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
-
-    # Use window end as reference date for reproducible features
     reference_date = pd.Timestamp(
         year=int(end_year),
         month=int(end_month),
@@ -272,8 +284,7 @@ def get_current_pat_weight(
 
     feature_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
 
-    # Group by item name instead of manual filtering
-    grouped_data = weight_entries.groupby("obscatalogmasteritem_displayname")
+    grouped_data = current_pat_raw_weight.groupby("obscatalogmasteritem_displayname")
 
     for col_name, group_df in grouped_data:
         cleaned_df = group_df.dropna(
