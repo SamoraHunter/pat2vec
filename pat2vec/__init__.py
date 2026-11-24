@@ -162,18 +162,28 @@ from .pat2vec_get_methods.get_method_ascribe_translog import (
     search_ascribe_translog,
 )
 from .pat2vec_get_methods.get_method_bed import (
+    BED_DB_SCHEMA,
+    BED_DB_TABLE,
+    BED_SEARCH_TERM,
     get_bed,
     get_bed_features,
     search_bed_data,
 )
 from .pat2vec_get_methods.get_method_bloods import (
+    calculate_blood_features,
     get_current_pat_bloods,
     search_bloods_data,
 )
 from .pat2vec_get_methods.get_method_bmi import (
+    BMI_EXTREME_THRESHOLD,
+    BMI_HIGH_THRESHOLD,
+    BMI_LOW_THRESHOLD,
+    BMI_OBS_NAME,
     calculate_bmi_features,
     get_bmi_features,
+    HEIGHT_OBS_NAME,
     search_bmi_observations,
+    WEIGHT_OBS_NAME,
 )
 from .pat2vec_get_methods.get_method_core02 import (
     calculate_core_o2_features,
@@ -197,6 +207,7 @@ from .pat2vec_get_methods.get_method_current_pat_annotations_mrc_cs import (
     get_current_pat_annotations_mrc_cs,
 )
 from .pat2vec_get_methods.get_method_demo import (
+    get_current_pat_demographics,
     get_demographics3,
     get_demographics_data,
     process_demographics_data,
@@ -212,8 +223,10 @@ from .pat2vec_get_methods.get_method_diagnostics import (
 )
 from .pat2vec_get_methods.get_method_drugs import (
     calculate_drug_features,
+    COLUMNS_TO_DROP,
     create_drug_features_dataframe,
     get_current_pat_drugs,
+    get_drug_features,
     prepare_drug_datetime,
     search_drug_orders,
 )
@@ -230,6 +243,7 @@ from .pat2vec_get_methods.get_method_epic_clinical_notes_appointments import (
 )
 from .pat2vec_get_methods.get_method_epic_clinical_notes_appointments_annotations import (
     get_current_pat_epic_clinical_notes_appointments_annotations,
+    search_epic_clinical_notes_appointments_annotations_data,
 )
 from .pat2vec_get_methods.get_method_epic_encounters import (
     get_epic_encounters,
@@ -259,6 +273,7 @@ from .pat2vec_get_methods.get_method_epic_orders import (
 )
 from .pat2vec_get_methods.get_method_epic_orders_annotations import (
     get_current_pat_epic_orders_annotations,
+    search_epic_orders_annotations_data,
 )
 from .pat2vec_get_methods.get_method_epic_patients import (
     get_epic_patients,
@@ -266,6 +281,7 @@ from .pat2vec_get_methods.get_method_epic_patients import (
 )
 from .pat2vec_get_methods.get_method_height import (
     calculate_height_features,
+    get_current_pat_height,
     get_height_features,
     search_height_observations,
 )
@@ -279,13 +295,17 @@ from .pat2vec_get_methods.get_method_hosp_site import (
 from .pat2vec_get_methods.get_method_news import (
     compute_feature_stats,
     get_news,
+    get_news_features,
     search_news_observations,
 )
 from .pat2vec_get_methods.get_method_obs import (
     get_current_pat_obs,
+    get_obs_features,
+    search_obs_data,
 )
 from .pat2vec_get_methods.get_method_pat_annotations import (
     get_current_pat_annotations,
+    get_current_pat_annotations_features,
 )
 from .pat2vec_get_methods.get_method_problem_list import (
     get_current_pat_problem_list,
@@ -295,10 +315,10 @@ from .pat2vec_get_methods.get_method_report_annotations import (
 )
 from .pat2vec_get_methods.get_method_smoking import (
     calculate_smoking_features,
-    get_smoking,
-    get_smoking_features,
+    get_current_pat_smoking,
     prepare_smoking_data,
     search_smoking,
+    SMOKING_CATEGORIES,
 )
 from .pat2vec_get_methods.get_method_textual_obs_annotations import (
     get_current_pat_textual_obs_annotations,
@@ -309,10 +329,12 @@ from .pat2vec_get_methods.get_method_vte_status import (
     get_vte_status_features,
     prepare_vte_data,
     search_vte,
+    VTE_STATUS_MAP,
     VTE_TIME_FIELD,
 )
 from .pat2vec_get_methods.get_method_weight import (
     calculate_weight_features,
+    get_current_pat_weight,
     get_weight_features,
     search_weight_observations,
 )
@@ -615,6 +637,8 @@ from .patvec_get_batch_methods.main_get_pat_batch_epr_docs_annotations import (
 )
 from .patvec_get_batch_methods.main_get_pat_batch_height import (
     get_pat_batch_height,
+    HEIGHT_DB_TABLE,
+    HEIGHT_SCHEMA_NAME,
 )
 from .patvec_get_batch_methods.main_get_pat_batch_mct_docs import (
     get_pat_batch_mct_docs,
@@ -1437,9 +1461,16 @@ __all__ = [
     "AVPU_VALUES",
     "AVPU_WEIGHTS",
     "AnomalyDetector",
+    "BED_DB_SCHEMA",
+    "BED_DB_TABLE",
     "BED_FIELDS",
+    "BED_SEARCH_TERM",
     "BLOODS_FIELDS",
+    "BMI_EXTREME_THRESHOLD",
     "BMI_FIELDS",
+    "BMI_HIGH_THRESHOLD",
+    "BMI_LOW_THRESHOLD",
+    "BMI_OBS_NAME",
     "BODY_REGIONS",
     "BackendConfig",
     "BaseDataLoader",
@@ -1541,6 +1572,9 @@ __all__ = [
     "GEO_ZONES",
     "GET_METHOD_DEFAULT_FIELDS_MAP",
     "GET_METHOD_INDEX_MAP",
+    "HEIGHT_DB_TABLE",
+    "HEIGHT_OBS_NAME",
+    "HEIGHT_SCHEMA_NAME",
     "HELPER_FUNCTIONS_VERSION",
     "HOSPITAL_PROBABILITIES",
     "HOSPITAL_TYPES",
@@ -1614,6 +1648,7 @@ __all__ = [
     "SEARCH_TERM",
     "SEARCH_TERM_ES",
     "SEARCH_TERM_PLAIN",
+    "SMOKING_CATEGORIES",
     "SMOKING_FIELDS",
     "SP02_SCALE_VALUES",
     "SP02_TARGET_VALUES",
@@ -1651,10 +1686,12 @@ __all__ = [
     "TimeWindowConfig",
     "TimeoutConfig",
     "VTE_FIELDS",
+    "VTE_STATUS_MAP",
     "VTE_TIME_FIELD",
     "WARD_PROBS_INIT",
     "WARD_TYPES_LIST",
     "WARD_TYPE_WEIGHTS",
+    "WEIGHT_OBS_NAME",
     "ablate_by_stage",
     "add_all_patients_methods_to_main",
     "add_offset_column",
@@ -1709,6 +1746,7 @@ __all__ = [
     "bulk_str_extract_round_robin",
     "bulk_str_findall",
     "calculate_age_append",
+    "calculate_blood_features",
     "calculate_bmi_features",
     "calculate_core_o2_features",
     "calculate_core_resus_features",
@@ -1999,8 +2037,10 @@ __all__ = [
     "get_core_resus",
     "get_covid",
     "get_current_pat_annotations",
+    "get_current_pat_annotations_features",
     "get_current_pat_annotations_mrc_cs",
     "get_current_pat_bloods",
+    "get_current_pat_demographics",
     "get_current_pat_diagnostics",
     "get_current_pat_drugs",
     "get_current_pat_epic_clinical_notes_annotations",
@@ -2008,10 +2048,13 @@ __all__ = [
     "get_current_pat_epic_imaging_reports_annotations",
     "get_current_pat_epic_medical_history_annotations",
     "get_current_pat_epic_orders_annotations",
+    "get_current_pat_height",
     "get_current_pat_obs",
     "get_current_pat_problem_list",
     "get_current_pat_report_annotations",
+    "get_current_pat_smoking",
     "get_current_pat_textual_obs_annotations",
+    "get_current_pat_weight",
     "get_default_fields_for_method",
     "get_demo",
     "get_demographics3",
@@ -2021,6 +2064,7 @@ __all__ = [
     "get_df_from_db",
     "get_df_from_db_with_temporal_filter",
     "get_docs_for_annotations",
+    "get_drug_features",
     "get_empty_date_vector",
     "get_epic_clinical_notes",
     "get_epic_clinical_notes_appointments",
@@ -2056,8 +2100,10 @@ __all__ = [
     "get_method_config",
     "get_migration_v0_4_0",
     "get_news",
+    "get_news_features",
     "get_ngram_patterns_from_query",
     "get_note_template",
+    "get_obs_features",
     "get_or_create_annotations_for_text",
     "get_or_create_anonymizer",
     "get_pat2vec_config",
@@ -2107,8 +2153,6 @@ __all__ = [
     "get_search_client_idcode_list_from_nhs_number_list",
     "get_search_defaults",
     "get_section_stats_for_doc",
-    "get_smoking",
-    "get_smoking_features",
     "get_snomed_api_key",
     "get_standard_query",
     "get_start_end_year_month",
@@ -2325,15 +2369,18 @@ __all__ = [
     "search_drug_orders",
     "search_epic_clinical_notes",
     "search_epic_clinical_notes_appointments",
+    "search_epic_clinical_notes_appointments_annotations_data",
     "search_epic_encounters",
     "search_epic_imaging_reports",
     "search_epic_lab_results",
     "search_epic_medical_history",
     "search_epic_orders",
+    "search_epic_orders_annotations_data",
     "search_epic_patients",
     "search_height_observations",
     "search_hospital_site",
     "search_news_observations",
+    "search_obs_data",
     "search_smoking",
     "search_vte",
     "search_weight_observations",
