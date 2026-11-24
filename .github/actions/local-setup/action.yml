@@ -89,6 +89,10 @@ runs:
         CA_DIR="/usr/local/share/ca-certificates"
         BUNDLE="/etc/ssl/certs/ca-certificates.crt"
 
+        echo "DEBUG: Checking CA_DIR: $CA_DIR"
+        echo "DEBUG: Contents of $CA_DIR:"
+        ls -la "$CA_DIR" 2>&1 || echo "Directory does not exist or is empty"
+
         SUDO=""
         HAVE_ROOT=true
         if [ "$(id -u)" -ne 0 ]; then
@@ -146,6 +150,15 @@ runs:
             | $SUDO tee /etc/apt/apt.conf.d/99insecure >/dev/null
         else
           echo "ℹ️ No corporate certificate configured. Leaving trust store unchanged."
+        fi
+
+        # If certs exist in CA_DIR but CERT_FILES is empty (e.g., via host mount),
+        # run update-ca-certificates to refresh the bundle
+        if [[ "${#CERT_FILES[@]}" -eq 0 && "$HAVE_ROOT" == "true" ]]; then
+          if compgen -G "${CA_DIR}/*.crt" >/dev/null 2>&1; then
+            echo "✅ Found pre-mounted certificates in ${CA_DIR}. Refreshing CA bundle..."
+            $SUDO update-ca-certificates >/dev/null
+          fi
         fi
 
         if [[ -f "$BUNDLE" ]]; then
@@ -225,6 +238,8 @@ runs:
         PYTHON_MIRROR_URL_VAR: ${{ inputs.python-mirror-url }}
         PY_VERSION_VAR: ${{ inputs.python-version }}
         INTERNAL_DOMAIN_VAR: ${{ inputs.internal-domain }}
+        SSL_CERT_FILE: ${{ env.SSL_CERT_FILE }}
+        CURL_CA_BUNDLE: ${{ env.CURL_CA_BUNDLE }}
       run: |
         PYTHON_BINARY_URL="${PYTHON_MIRROR_URL_VAR:-${PYTHON_MIRROR_URL:-}}"
         INTERNAL_DOMAIN="${INTERNAL_DOMAIN_VAR:-${INTERNAL_DOMAIN:-}}"

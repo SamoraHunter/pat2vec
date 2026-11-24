@@ -193,45 +193,29 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Trust corporate certificates in runner container (if present)
+      - name: Trust corporate certificates from host
         shell: bash
         run: |
-          STAGE_DIR="${ACT_STAGE_DIR:-/tmp/act-stage}"
-          echo "DEBUG: CORP_CERTS_HOST_DIR=${CORP_CERTS_HOST_DIR:-NOT_SET}"
-          # Check mounted certs first, then other locations
-          CERT_DIRS=()
-          MOUNTED_CERTS="/tmp/corp-certs"
-          if [[ -d "$MOUNTED_CERTS" ]] && compgen -G "${MOUNTED_CERTS}/*" >/dev/null 2>&1; then
-            CERT_DIRS+=("$MOUNTED_CERTS")
-            echo "Found certs in mounted directory: $MOUNTED_CERTS"
-          fi
-          for d in "${STAGE_DIR}/certs" "${CORP_CERTS_HOST_DIR:-}"; do
-            if [[ -n "$d" && -d "$d" ]] && compgen -G "${d}/*" >/dev/null 2>&1; then
-              CERT_DIRS+=("$d")
+          CA_DIR=/usr/local/share/ca-certificates
+          if curl -sSI --max-time 10 https://github.com >/dev/null 2>&1; then
+            echo "✅ TLS already trusted"
+          else
+            shopt -s nullglob
+            certs=("$CA_DIR"/*.crt)
+            if [ "${#certs[@]}" -eq 0 ]; then
+              echo "❌ No .crt files in $CA_DIR (is the .actrc mount present?)"; exit 1
             fi
-          done
-
-          if [[ "${#CERT_DIRS[@]}" -gt 0 ]]; then
             SUDO=""
             if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
               SUDO="sudo -E"
             fi
-            $SUDO mkdir -p /usr/local/share/ca-certificates
-            for d in "${CERT_DIRS[@]}"; do
-              for f in "${d}"/*.crt "${d}"/*.pem "${d}"/*.cer; do
-                [ -f "$f" ] || continue
-                base=$(basename "$f")
-                $SUDO cp "$f" "/usr/local/share/ca-certificates/${base%.*}.crt"
-              done
-            done
-            if command -v update-ca-certificates >/dev/null 2>&1; then
-              $SUDO update-ca-certificates >/dev/null || true
-            fi
-            if [[ -f /etc/ssl/certs/ca-certificates.crt ]]; then
-              echo "CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt" >> "$GITHUB_ENV"
-              echo "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt" >> "$GITHUB_ENV"
-            fi
+            $SUDO update-ca-certificates
           fi
+          echo "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt" >> "$GITHUB_ENV"
+          echo "REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt" >> "$GITHUB_ENV"
+          echo "CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt" >> "$GITHUB_ENV"
+          echo "PIP_CERT=/etc/ssl/certs/ca-certificates.crt" >> "$GITHUB_ENV"
+
 
       - name: Install act
         shell: bash
@@ -311,30 +295,34 @@ jobs:
             -W .github/workflows/notebook-test.yml
             --job test-github
             -P "ubuntu-latest=${RUNNER_IMG}"
-            --no-skip-checkout
-            --pull=false
-            -s GITEA_TOKEN
           )
+           CA_MOUNT_DIR="/usr/local/share/ca-certificates"
 
-          for var_name in GITEA_RUNNER_IMAGE INTERNAL_PYPI_MIRROR INTERNAL_PROXY_HOST INTERNAL_PROXY_PORT INTERNAL_DOMAIN PYTHON_MIRROR_URL PYTHON_VERSION ACT_STAGE_DIR; do
-            val="${!var_name:-}"
-            if [[ -n "$val" ]]; then
-              act_args+=(--var "${var_name}=${val}")
-            fi
-          done
+           if compgen -G "${CA_MOUNT_DIR}/*.crt" >/dev/null 2>&1; then
+             echo "Passing corporate CA dir ${CA_MOUNT_DIR} to nested act"
+             act_args+=(
+               --var "INTERNAL_CERT_NAME=${CA_MOUNT_DIR}"
+               --container-options="-v${CA_MOUNT_DIR}:${CA_MOUNT_DIR}:ro"
+             )
+           else
+             echo "No .crt files in ${CA_MOUNT_DIR}"
+           fi
 
-          # Mount corporate certificates from the host's cert directory
-          # The path ${CORP_CERTS_HOST_DIR} should be available inside act runner containers via volume mount
-          CORP_CERTS_PATH="${CORP_CERTS_HOST_DIR:-/usr/local/share/ca-certificates}"
+           if [[ -d "${CORP_CERTS_PATH}" ]] && compgen -G "${CORP_CERTS_PATH}/*" >/dev/null 2>&1; then
+               echo "Mounting certs from ${CORP_CERTS_PATH}"
+               act_args+=(
+                 --var "INTERNAL_CERT_NAME=/usr/local/share/ca-certificates"
+                 --container-options="-v/usr/local/share/ca-certificates:/usr/local/share/ca-certificates:ro"
+               )
+             else
+               echo "No certs found in ${CORP_CERTS_PATH}"
+             fi
 
-          if [[ -d "${CORP_CERTS_PATH}" ]] && compgen -G "${CORP_CERTS_PATH}/*" >/dev/null 2>&1; then
-            echo "Mounting certs from ${CORP_CERTS_PATH}"
-            act_args+=(
-              --container-options "-v ${CORP_CERTS_PATH}:/tmp/corp-certs:ro"
-              --var "INTERNAL_CERT_NAME=/tmp/corp-certs"
+            act_env=(
+              --env SSL_CERT_FILE
+              --env REQUESTS_CA_BUNDLE
+              --env CURL_CA_BUNDLE
+              --env PIP_CERT
             )
-          else
-            echo "No certs found in ${CORP_CERTS_PATH}"
-          fi
 
-          act "${act_args[@]}"
+            act "${act_args[@]}" "${act_env[@]}"
