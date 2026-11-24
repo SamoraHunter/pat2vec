@@ -204,6 +204,8 @@ def get_pat_batch_epic_orders_annotations(
                 _logger.debug(
                     f"Got {len(pat_batch)} rows from raw epic_orders DB table",
                 )
+        else:
+            pat_batch = pd.DataFrame()
 
         # If not in DB, try from file
         if pat_batch.empty:
