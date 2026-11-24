@@ -396,8 +396,6 @@ def save_patient_features(
                     "sqlite:///:memory:",
                 ):
                     db_file = db_path.replace("sqlite:///", "")
-                    import os
-
                     try:
                         db_dir = os.path.dirname(db_file)
                         if db_dir and not os.access(db_dir, os.W_OK):
