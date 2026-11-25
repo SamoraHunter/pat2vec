@@ -277,5 +277,8 @@ tmp/*
 # PyPI mirror configuration
 .pypi_mirror
 pat2vec/joint_distribution_generator/test_data/test_joint_dist.db
+
+# Local environment variables (contains sensitive data)
+.env.local
 .devcontainer/*
 replicate-cdci-job.sh
