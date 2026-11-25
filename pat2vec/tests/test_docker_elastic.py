@@ -1,3 +1,4 @@
+import itertools
 import unittest
 from unittest.mock import MagicMock, mock_open, patch
 
@@ -201,11 +202,19 @@ class TestElasticContainer(unittest.TestCase):
     @patch("requests.Session")
     @patch("time.time")
     def test_wait_for_ready_timeout(self, mock_time, mock_session):
-        # Advance time to trigger timeout: start at 100, then increment
-        mock_time.side_effect = [100, 101, 105, 106, 111]  # Exceeds timeout of 10
-        mock_session.return_value.get.side_effect = (
-            requests.exceptions.RequestException()
-        )
+        # Use a generator that produces incrementing times indefinitely
+        def time_generator():
+            t = 100
+            while True:
+                yield t
+                t += 5
+
+        mock_time.side_effect = time_generator()
+
+        def raise_on_call(*args, **kwargs):
+            raise requests.exceptions.RequestException()
+
+        mock_session.return_value.get.side_effect = raise_on_call
 
         with self.assertRaises(Pat2VecTimeoutError):
             self.container._wait_for_ready(timeout=10)

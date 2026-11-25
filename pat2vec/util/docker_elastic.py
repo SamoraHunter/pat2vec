@@ -491,6 +491,7 @@ class ElasticContainer:
         logger.info(f"Waiting for Elasticsearch health on targets: {targets}")
 
         while time.time() - start_time < timeout:
+            last_attempt = (time.time() - start_time) >= (timeout - 5)
             for test_host, test_port in targets:
                 test_url = f"http://{test_host}:{test_port}/_cluster/health"
                 try:
@@ -505,13 +506,28 @@ class ElasticContainer:
                             self.host = test_host
                             self.port = test_port
                             return
-                except (requests.exceptions.RequestException, ConnectionError):
-                    continue
+                except (
+                    requests.exceptions.ConnectionError,
+                    requests.exceptions.Timeout,
+                ) as e:
+                    if last_attempt:
+                        logger.warning(
+                            f"Connection refused/timeout for {test_url}: {type(e).__name__},",
+                        )
+                except requests.exceptions.RequestException as e:
+                    if last_attempt:
+                        logger.debug(
+                            f"Request error for {test_url}: {type(e).__name__}: {e}",
+                        )
                 except Exception as e:
-                    logger.warning(
-                        f"Unexpected health check error for {test_host}: {e}",
-                    )
+                    if last_attempt:
+                        logger.warning(
+                            f"Unexpected health check error for {test_host}: {e},",
+                        )
 
+            remaining = int(timeout - (time.time() - start_time))
+            if remaining > 0:
+                logger.debug(f"Health check retry in 5s, timeout in ~{remaining}s")
             time.sleep(5)
 
         msg = (
