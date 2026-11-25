@@ -120,6 +120,7 @@ class TestElasticContainer(unittest.TestCase):
     @patch.object(ElasticContainer, "_ensure_image", return_value=True)
     @patch.object(ElasticContainer, "_is_port_free", return_value=True)
     @patch.object(ElasticContainer, "_get_mapped_port", return_value=19200)
+    @patch.object(ElasticContainer, "_own_network", return_value=None)
     @patch.object(ElasticContainer, "_wait_for_ready")
     @patch("subprocess.run")
     @patch("atexit.register")
@@ -131,6 +132,7 @@ class TestElasticContainer(unittest.TestCase):
         mock_port,
         mock_free,
         mock_image,
+        mock_network,
         mock_cleanup,
     ):
         mock_run.side_effect = [

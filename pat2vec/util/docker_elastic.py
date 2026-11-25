@@ -43,6 +43,7 @@ class ElasticContainer:
         self.password = "test_password_123"
         self.container_id: str | None = None
         self.host = "127.0.0.1"
+        self.network: str | None = None
 
     def __enter__(self):
         if not self.start():
@@ -53,7 +54,6 @@ class ElasticContainer:
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.stop()
 
-    @staticmethod
     @staticmethod
     def cleanup_orphans() -> None:
         """Finds and removes orphaned pat2vec test containers that are no longer in use.
@@ -325,6 +325,25 @@ class ElasticContainer:
             pass
         return "127.0.0.1"
 
+    def _own_network(self) -> str | None:
+        """Docker network of the container we're running in, if any."""
+        if not os.path.exists("/.dockerenv"):
+            return None
+        r = subprocess.run(
+            [
+                "docker",
+                "inspect",
+                socket.gethostname(),
+                "-f",
+                "{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        nets = r.stdout.split()
+        return nets[0] if r.returncode == 0 and nets and nets[0] != "host" else None
+
     def start(self, timeout: int = 300) -> bool:
         """Starts an Elasticsearch container. Returns True if successful."""
         # First, clean up any containers from previous failed runs
@@ -368,14 +387,15 @@ class ElasticContainer:
             # preventing accidental access to production servers from other machines
             port_mapping = f"127.0.0.1:{self.port}:9200"
 
-        cmd = [
+        self.network = self._own_network()
+        logger.info(f"Detected job container network: {self.network}")
+
+        cmd_base = [
             "docker",
             "run",
             "-d",
             "--name",
             self.container_name,
-            "-p",
-            port_mapping,
             "--add-host=host.docker.internal:host-gateway",
             "-e",
             "discovery.type=single-node",
@@ -389,42 +409,25 @@ class ElasticContainer:
             "ES_JAVA_OPTS=-Xms512m -Xmx512m",
             "-e",
             "cluster.routing.allocation.disk.threshold_enabled=false",  # Prevent disk watermark from blocking shard allocation
-            self.image,
         ]
 
-        cmd = [
-            "docker",
-            "run",
-            "-d",
-            "--name",
-            self.container_name,
-            "-p",
-            port_mapping,
-            "--add-host=host.docker.internal:host-gateway",
-            "-e",
-            "discovery.type=single-node",
-            "-e",
-            "xpack.security.enabled=false",
-            "-e",
-            f"ELASTIC_PASSWORD={self.password}",
-            "-e",
-            f"ELASTICSEARCH_PASSWORD={self.password}",  # Compatibility with Bitnami images
-            "-e",
-            "ES_JAVA_OPTS=-Xms512m -Xmx512m",
-            "-e",
-            "cluster.routing.allocation.disk.threshold_enabled=false",  # Prevent disk watermark from blocking shard allocation
-            self.image,
-        ]
+        if self.network:
+            cmd_base.extend(["--network", self.network])
+        else:
+            cmd_base.extend(["-p", port_mapping])
+
+        cmd_base.append(self.image)
 
         logger.info(f"Starting Elasticsearch container: {self.container_name}")
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True)
+            result = subprocess.run(cmd_base, capture_output=True, text=True)
             if result.returncode != 0:
                 logger.error(f"Failed to start container: {result.stderr}")
                 return False
 
             self.container_id = result.stdout.strip()
-            self.port = self._get_mapped_port()
+            if not self.network:
+                self.port = self._get_mapped_port() or self.port
             logger.info(f"Container started on port {self.port}")
             atexit.register(self.stop)
             self._wait_for_ready(timeout)
@@ -480,13 +483,27 @@ class ElasticContainer:
         gateway_ip = self._get_host_gateway_ip()
 
         # Target list: (host, port)
-        targets = [
-            ("127.0.0.1", self.port),
-            (gateway_ip, self.port),
-            ("host.docker.internal", self.port),
-        ]
-        if container_ip:
-            targets.append((container_ip, self.port))
+        targets = []
+
+        if self.network:
+            targets.extend(
+                [
+                    (self.container_name, 9200),
+                    ("127.0.0.1", 9200),
+                ],
+            )
+            if container_ip:
+                targets.append((container_ip, 9200))
+        else:
+            targets.extend(
+                [
+                    ("127.0.0.1", self.port),
+                    (gateway_ip, self.port),
+                    ("host.docker.internal", self.port),
+                ],
+            )
+            if container_ip:
+                targets.append((container_ip, 9200))
 
         logger.info(f"Waiting for Elasticsearch health on targets: {targets}")
 
