@@ -26,15 +26,27 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run local runner setup
+        id: setup
         uses: ./.github/actions/local-setup
         with:
           gitea-token: ${{ secrets.GITEA_TOKEN }}
           python-mirror-url: ${{ vars.PYTHON_MIRROR_URL || env.PYTHON_MIRROR_URL }}
           python-version: ${{ vars.PYTHON_VERSION || env.PYTHON_VERSION }}
+          python-full-version: ${{ vars.PYTHON_FULL_VERSION || '3.10.18' }}
           internal-proxy-host: ${{ vars.INTERNAL_PROXY_HOST || env.INTERNAL_PROXY_HOST }}
           internal-proxy-port: ${{ vars.INTERNAL_PROXY_PORT || env.INTERNAL_PROXY_PORT }}
           internal-domain: ${{ vars.INTERNAL_DOMAIN || env.INTERNAL_DOMAIN }}
           internal-cert-name: ${{ vars.INTERNAL_CERT_NAME || env.INTERNAL_CERT_NAME }}
+
+      - name: Verify pre-installed Python works
+        if: ${{ vars.PYTHON_MIRROR_URL != '' }}
+        shell: bash
+        run: |
+          PYBIN="${{ steps.setup.outputs.python-path }}"
+          [ -n "$PYBIN" ] || { echo "::error::python-path output empty"; exit 1; }
+          "$PYBIN/python3" --version
+          "$PYBIN/python3" -c "import ssl, sqlite3, ctypes"
+          ldd "$PYBIN/python3" | grep "not found" && exit 1 || true
 
       - name: Set up Docker (skip if already available)
         shell: bash
@@ -185,13 +197,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      GITEA_RUNNER_IMAGE: ${{ vars.GITEA_RUNNER_IMAGE }}
-      # Hardcoded since act runner image doesn't have these as repo vars
+      RUNNER_IMAGE: ${{ vars.RUNNER_IMAGE }}
       CORP_CERTS_HOST_DIR: ".devcontainer/certs"
       ACT_STAGE_DIR: "/tmp/act-stage"
+      PYTHON_MIRROR_URL: ${{ vars.PYTHON_MIRROR_URL || '' }}
+      PYTHON_VERSION: ${{ vars.PYTHON_VERSION || '3.10' }}
+      PYTHON_FULL_VERSION: ${{ vars.PYTHON_FULL_VERSION || '3.10.18' }}
+      INTERNAL_PROXY_HOST: ${{ vars.INTERNAL_PROXY_HOST }}
+      INTERNAL_PROXY_PORT: ${{ vars.INTERNAL_PROXY_PORT }}
+      INTERNAL_DOMAIN: ${{ vars.INTERNAL_DOMAIN }}
+      INTERNAL_PYPI_MIRROR: ${{ vars.INTERNAL_PYPI_MIRROR }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Load environment variables from .env.local
+        shell: bash
+        run: |
+          if [[ -f .env.local ]]; then
+            set -a
+            source .env.local
+            set +a
+            echo "RUNNER_IMAGE=${RUNNER_IMAGE:-}" >> "$GITHUB_ENV"
+          fi
 
       - name: Trust corporate certificates from host
         shell: bash
@@ -266,63 +294,82 @@ jobs:
         shell: bash
         env:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-          GITEA_RUNNER_IMAGE: ${{ vars.GITEA_RUNNER_IMAGE }}
-          CORP_CERTS_HOST_DIR: ".devcontainer/certs"
-          ACT_STAGE_DIR: "/tmp/act-stage"
-          INTERNAL_PYPI_MIRROR: ${{ vars.INTERNAL_PYPI_MIRROR }}
-          INTERNAL_PROXY_HOST: ${{ vars.INTERNAL_PROXY_HOST }}
-          INTERNAL_PROXY_PORT: ${{ vars.INTERNAL_PROXY_PORT }}
-          INTERNAL_DOMAIN: ${{ vars.INTERNAL_DOMAIN }}
-          PYTHON_MIRROR_URL: ${{ vars.PYTHON_MIRROR_URL }}
-          PYTHON_VERSION: ${{ vars.PYTHON_VERSION }}
         run: |
           STAGE_DIR="${ACT_STAGE_DIR:-/tmp/act-stage}"
-          RUNNER_IMG="${GITEA_RUNNER_IMAGE:-}"
-          if [[ -z "$RUNNER_IMG" ]]; then
-            # Prefer an internal-registry copy of the runner image over the public one.
-            RUNNER_IMG=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E 'runner-images' | grep -v '^docker\.gitea\.com/' | head -n 1 || true)
+
+          if [[ -z "${PYTHON_MIRROR_URL:-}" ]]; then
+            echo "::error::PYTHON_MIRROR_URL is not set. Set vars.PYTHON_MIRROR_URL or export PYTHON_MIRROR_URL."
+            exit 1
           fi
-          if [[ -z "$RUNNER_IMG" ]]; then
-            RUNNER_IMG=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E 'runner-images' | head -n 1 || true)
+
+          if [[ -z "${GITEA_TOKEN:-}" ]]; then
+            echo "::error::GITEA_TOKEN is not set. Internal downloads will fail."
+            exit 1
           fi
+
+          if [[ -n "${INTERNAL_PROXY_HOST:-}" ]] && ! timeout 5 bash -c "exec 3<>/dev/tcp/${INTERNAL_PROXY_HOST}/${INTERNAL_PROXY_PORT:-8008}" 2>/dev/null; then
+            echo "::warning::Proxy not reachable, but INTERNAL_PROXY_HOST is set. This may cause issues on the real runner."
+          fi
+
+          RUNNER_IMG="${RUNNER_IMAGE:-}"
           if [[ -z "$RUNNER_IMG" ]]; then
-            RUNNER_IMG="docker.gitea.com/runner-images:ubuntu-latest"
+            echo "::error::RUNNER_IMAGE is not set. Configure vars.RUNNER_IMAGE or .env.local with the runner image to use."
+            exit 1
           fi
 
           echo "Container: ${RUNNER_IMG}"
+
           act_args=(
             push
             -W .github/workflows/notebook-test.yml
             --job test-github
             -P "ubuntu-latest=${RUNNER_IMG}"
+            --var PYTHON_MIRROR_URL="${PYTHON_MIRROR_URL}"
+            --var PYTHON_VERSION="${PYTHON_VERSION:-3.10}"
+            --var INTERNAL_PROXY_HOST="${INTERNAL_PROXY_HOST:-}"
+            --var INTERNAL_PROXY_PORT="${INTERNAL_PROXY_PORT:-8008}"
+            --var INTERNAL_DOMAIN="${INTERNAL_DOMAIN:-}"
+            --var PYTHON_FULL_VERSION="${PYTHON_FULL_VERSION:-3.10.18}"
+            --var INTERNAL_PYPI_MIRROR="${INTERNAL_PYPI_MIRROR:-}"
+            -s GITEA_TOKEN
           )
-           CA_MOUNT_DIR="/usr/local/share/ca-certificates"
 
-           if compgen -G "${CA_MOUNT_DIR}/*.crt" >/dev/null 2>&1; then
-             echo "Passing corporate CA dir ${CA_MOUNT_DIR} to nested act"
-             act_args+=(
-               --var "INTERNAL_CERT_NAME=${CA_MOUNT_DIR}"
-               --container-options="-v${CA_MOUNT_DIR}:${CA_MOUNT_DIR}:ro"
-             )
-           else
-             echo "No .crt files in ${CA_MOUNT_DIR}"
-           fi
+          CA_MOUNT_DIR="/usr/local/share/ca-certificates"
 
-           if [[ -d "${CORP_CERTS_PATH}" ]] && compgen -G "${CORP_CERTS_PATH}/*" >/dev/null 2>&1; then
-               echo "Mounting certs from ${CORP_CERTS_PATH}"
-               act_args+=(
-                 --var "INTERNAL_CERT_NAME=/usr/local/share/ca-certificates"
-                 --container-options="-v/usr/local/share/ca-certificates:/usr/local/share/ca-certificates:ro"
-               )
-             else
-               echo "No certs found in ${CORP_CERTS_PATH}"
-             fi
-
-            act_env=(
-              --env SSL_CERT_FILE
-              --env REQUESTS_CA_BUNDLE
-              --env CURL_CA_BUNDLE
-              --env PIP_CERT
+          if [[ "${CORP_CERTS_HOST_DIR}" != "" ]] && compgen -G "${CORP_CERTS_HOST_DIR}/*" >/dev/null 2>&1; then
+            echo "Mounting certs from $(pwd)/${CORP_CERTS_HOST_DIR}"
+            act_args+=(
+              --var INTERNAL_CERT_NAME="${CA_MOUNT_DIR}"
+              --container-options="-v$(pwd)/${CORP_CERTS_HOST_DIR}:${CA_MOUNT_DIR}:ro"
             )
+          else
+            echo "No certs in ${CORP_CERTS_HOST_DIR}, simulating empty CA_DIR on real runner"
+            act_args+=(
+              --var INTERNAL_CERT_NAME="${CA_MOUNT_DIR}/missing.crt"
+            )
+          fi
 
-            act "${act_args[@]}" "${act_env[@]}"
+          act_env=(
+            --env SSL_CERT_FILE
+            --env REQUESTS_CA_BUNDLE
+            --env CURL_CA_BUNDLE
+            --env PIP_CERT
+          )
+
+          echo "=== Running nested act (output logged for verification) ===" >&2
+          ACT_OUTPUT=$(mktemp)
+          trap 'rm -f "$ACT_OUTPUT"' EXIT
+
+          if ! act "${act_args[@]}" "${act_env[@]}" >"$ACT_OUTPUT" 2>&1; then
+            cat "$ACT_OUTPUT"
+            echo "::error::Nested act failed"
+            exit 1
+          fi
+
+          if grep -q "Skipping pre-installation of Python" "$ACT_OUTPUT"; then
+            echo "::error::Nested run skipped Python installation, bug simulation failed!"
+            cat "$ACT_OUTPUT"
+            exit 1
+          fi
+
+          echo "✅ Nested act completed successfully and Python was installed"
