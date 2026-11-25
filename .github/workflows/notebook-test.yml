@@ -356,20 +356,19 @@ jobs:
             --env PIP_CERT
           )
 
-          echo "=== Running nested act (output logged for verification) ===" >&2
+          echo "=== Running nested act (streaming output) ===" >&2
+
           ACT_OUTPUT=$(mktemp)
           trap 'rm -f "$ACT_OUTPUT"' EXIT
 
-          if ! act "${act_args[@]}" "${act_env[@]}" >"$ACT_OUTPUT" 2>&1; then
-            cat "$ACT_OUTPUT"
-            echo "::error::Nested act failed"
-            exit 1
+          if ! act "${act_args[@]}" "${act_env[@]}" 2>&1 | tee "$ACT_OUTPUT"; then
+              echo "::error::Nested act failed"
+              exit 1
           fi
 
           if grep -q "Skipping pre-installation of Python" "$ACT_OUTPUT"; then
-            echo "::error::Nested run skipped Python installation, bug simulation failed!"
-            cat "$ACT_OUTPUT"
-            exit 1
+              echo "::error::Nested run skipped Python installation, bug simulation failed!"
+              exit 1
           fi
 
           echo "✅ Nested act completed successfully and Python was installed"
