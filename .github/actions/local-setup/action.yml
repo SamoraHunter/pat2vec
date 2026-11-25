@@ -12,6 +12,9 @@ inputs:
     description: 'Python version the archive contains (used for the toolcache path)'
     required: false
     default: '3.10.18'
+  python-full-version:
+    description: 'Full Python version for toolcache directory (major.minor.patch)'
+    required: false
   internal-proxy-host:
     description: 'Internal proxy host'
     required: false
@@ -237,13 +240,14 @@ runs:
         GITEA_TOKEN: ${{ inputs.gitea-token }}
         PYTHON_MIRROR_URL_VAR: ${{ inputs.python-mirror-url }}
         PY_VERSION_VAR: ${{ inputs.python-version }}
+        PY_FULL_VERSION_VAR: ${{ inputs.python-full-version }}
         INTERNAL_DOMAIN_VAR: ${{ inputs.internal-domain }}
         SSL_CERT_FILE: ${{ env.SSL_CERT_FILE }}
         CURL_CA_BUNDLE: ${{ env.CURL_CA_BUNDLE }}
       run: |
         PYTHON_BINARY_URL="${PYTHON_MIRROR_URL_VAR:-${PYTHON_MIRROR_URL:-}}"
         INTERNAL_DOMAIN="${INTERNAL_DOMAIN_VAR:-${INTERNAL_DOMAIN:-}}"
-        PY_VERSION="${PY_VERSION_VAR:-3.10.18}"
+        PY_VERSION="${PY_FULL_VERSION_VAR:-${PY_VERSION_VAR:-3.10.18}}"
 
         PYTHON_BINARY_URL=$(echo "$PYTHON_BINARY_URL" | sed -e 's/^"//' -e 's/"$//')
 
@@ -276,7 +280,8 @@ runs:
           echo "✅ Python ${PY_VERSION} already in toolcache. Skipping download."
 
           if [[ -d "${INSTALL_DIR}/lib" ]]; then
-            echo "LD_LIBRARY_PATH=${INSTALL_DIR}/lib" >> "$GITHUB_ENV"
+            export LD_LIBRARY_PATH="${INSTALL_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+            echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
           fi
 
           "${INSTALL_DIR}/bin/python3" --version
@@ -338,14 +343,20 @@ runs:
           exit 1
         fi
 
+        if [[ -d "${INSTALL_DIR}/lib" ]]; then
+          export LD_LIBRARY_PATH="${INSTALL_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+          echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+        fi
+
+        if ldd "${INSTALL_DIR}/bin/python3" 2>&1 | grep "not found"; then
+          echo "::error::Python has missing shared libraries"
+          exit 1
+        fi
+
         ACTUAL=$("${INSTALL_DIR}/bin/python3" -c 'import platform; print(platform.python_version())')
         echo "✅ Python ${ACTUAL} installed"
 
-        if [[ -d "${INSTALL_DIR}/lib" ]]; then
-          echo "LD_LIBRARY_PATH=${INSTALL_DIR}/lib" >> "$GITHUB_ENV"
-        fi
-
-        if [[ "$ACTUAL" != "$PY_VERSION" ]]; then
+        if [[ "$ACTUAL" != "${PYTHON_FULL_VERSION_VAR:-$PY_VERSION}" ]]; then
           echo "::warning::Archive contains Python ${ACTUAL} but python-version input is ${PY_VERSION}. setup-python lookups will use ${PY_VERSION}."
         fi
 
