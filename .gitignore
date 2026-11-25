@@ -282,3 +282,5 @@ pat2vec/joint_distribution_generator/test_data/test_joint_dist.db
 .env.local
 .devcontainer/*
 replicate-cdci-job.sh
+scripts/runner-exec.sh
+bin/gitea-runner
