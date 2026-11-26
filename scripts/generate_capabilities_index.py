@@ -51,7 +51,7 @@ def load_tag_map() -> dict[str, list[str]]:
         if name in tag_map:
             sys.exit(f"Duplicate key in capabilities_tags.yaml: {name}")
 
-        tag_map[name] = sorted(set(t for t in tags if isinstance(t, str)))
+        tag_map[name] = sorted({t for t in tags if isinstance(t, str)})
 
     return tag_map
 
@@ -138,7 +138,7 @@ def scan_package(pkg_dir: Path) -> list[dict[str, Any]]:
         # Skip __init__.py files
         if path.name == "__init__.py":
             continue
-        module_path = "pat2vec." + ".".join(rel_parts[:-1] + (path.stem,))
+        module_path = "pat2vec." + ".".join((*rel_parts[:-1], path.stem))
 
         try:
             source = path.read_text(encoding="utf-8")
@@ -510,7 +510,7 @@ def check_git_consistency(repo_root: Path) -> None:
     ]
     try:
         result = subprocess.run(
-            ["git", "status", "--porcelain", "--"] + GENERATED,
+            ["git", "status", "--porcelain", "--", *GENERATED],
             cwd=repo_root,
             capture_output=True,
             text=True,

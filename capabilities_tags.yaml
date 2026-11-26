@@ -1,0 +1,85 @@
+get_current_pat_bloods:
+  - blood
+  - lab
+  - labs
+  - hematology
+
+search_bloods_data:
+  - blood
+  - lab
+  - labs
+  - hematology
+
+calculate_blood_features:
+  - blood
+  - lab
+  - labs
+  - hematology
+
+cluster_docs_with_llm_classification:
+  - cluster
+  - grouping
+
+cluster_docs_batched:
+  - cluster
+  - grouping
+
+cluster_docs_approximate:
+  - cluster
+  - grouping
+
+cluster_docs_streaming:
+  - cluster
+  - grouping
+
+cluster_docs_all:
+  - cluster
+  - grouping
+
+cluster_docs_by_queries:
+  - cluster
+  - grouping
+
+get_cluster_breakdown:
+  - cluster
+  - grouping
+
+plot_cluster_distribution:
+  - cluster
+  - grouping
+
+plot_query_similarity_distribution:
+  - cluster
+  - grouping
+
+get_cluster_descriptions:
+  - cluster
+  - grouping
+
+plot_method_comparison:
+  - cluster
+  - grouping
+
+plot_cluster_vs_document_type:
+  - cluster
+  - grouping
+
+plot_semantic_query_breakdown:
+  - cluster
+  - grouping
+
+cluster_documents:
+  - cluster
+  - grouping
+
+explain_clusters:
+  - cluster
+  - grouping
+
+find_cluster_neighbors:
+  - cluster
+  - grouping
+
+DocumentClusterer:
+  - cluster
+  - grouping
