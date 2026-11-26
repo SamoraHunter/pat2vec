@@ -1,10 +1,13 @@
 """Semantic search using local sentence-transformers with caching."""
 
+import logging
 import os
 from typing import Any
 
 import numpy as np
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 
 class SemanticSearch:
@@ -141,7 +144,9 @@ class SemanticSearch:
             existing_embeddings = df[self.embedding_col].dropna()
             if len(existing_embeddings) > 0:
                 self._embeddings = np.array(existing_embeddings.tolist())
-                print(f"Using existing embeddings from {self.embedding_col} column")
+                logger.info(
+                    f"Using existing embeddings from {self.embedding_col} column",
+                )
                 texts = self._documents_df[self.text_column].fillna("").tolist()
                 for idx, text in enumerate(texts):
                     if pd.notna(text) and text != "":
@@ -155,7 +160,7 @@ class SemanticSearch:
 
         if os.path.exists(cached_embeddings_path):
             self._embeddings = np.load(cached_embeddings_path)
-            print(f"Loaded embeddings from cache: {cached_embeddings_path}")
+            logger.info(f"Loaded embeddings from cache: {cached_embeddings_path}")
         else:
             model = self._get_model()
 
@@ -174,7 +179,7 @@ class SemanticSearch:
             self._embeddings = np.vstack(all_embeddings)
 
             np.save(cached_embeddings_path, self._embeddings)
-            print(f"Cached embeddings to: {cached_embeddings_path}")
+            logger.info(f"Cached embeddings to: {cached_embeddings_path}")
 
         for idx, text in enumerate(texts):
             self._text_to_idx[text] = idx

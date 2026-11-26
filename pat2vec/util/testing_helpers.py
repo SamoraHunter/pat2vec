@@ -126,49 +126,51 @@ def _print_production_block_message(
     port: int,
 ) -> None:
     """Print detailed safety warning and raise RuntimeError for production cluster."""
-    print("\n" + "=" * 80)
-    print("❌ CRITICAL SAFETY BLOCK: PRODUCTION CLUSTER DETECTED")
-    print("=" * 80)
-    print(f"\nCredentials file: {credentials_path}")
-    print(f"Detected host: {host_url}")
-    print("-" * 80)
-    print("\n⚠️  DANGER: Your credentials point to a REAL Elasticsearch cluster!")
-    print()
-    print("   The following operations could cause CATASTROPHIC data loss:")
-    print("     • Creating/deleting indices (irreversible!)")
-    print("     • Bulk update/bulk delete operations")
-    print("     • Modifying index mappings or cluster settings")
-    print("     • Shard relocation and allocation changes")
-    print()
-    print(f"   Your credentials are configured to access: {host_url}")
-    print(
+    logger.critical("\n" + "=" * 80)
+    logger.critical("❌ CRITICAL SAFETY BLOCK: PRODUCTION CLUSTER DETECTED")
+    logger.critical("=" * 80)
+    logger.critical(f"\nCredentials file: {credentials_path}")
+    logger.critical(f"Detected host: {host_url}")
+    logger.critical("-" * 80)
+    logger.critical(
+        "\n⚠️  DANGER: Your credentials point to a REAL Elasticsearch cluster!",
+    )
+    logger.critical("")
+    logger.critical("   The following operations could cause CATASTROPHIC data loss:")
+    logger.critical("     • Creating/deleting indices (irreversible!)")
+    logger.critical("     • Bulk update/bulk delete operations")
+    logger.critical("     • Modifying index mappings or cluster settings")
+    logger.critical("     • Shard relocation and allocation changes")
+    logger.critical("")
+    logger.critical(f"   Your credentials are configured to access: {host_url}")
+    logger.critical(
         f"   This is a PRODUCTION cluster (port {port} is outside test range "
         f"{TEST_PORT_START}-{TEST_PORT_END})",
     )
-    print()
-    print("   ⚡ IMMEDIATE ACTIONS:")
-    print()
-    print("   Option A: Use Local Docker Test Cluster (STRONGLY RECOMMENDED)")
-    print("     → Run Section 0 of this notebook first")
-    print(
+    logger.critical("")
+    logger.critical("   ⚡ IMMEDIATE ACTIONS:")
+    logger.critical("")
+    logger.critical("   Option A: Use Local Docker Test Cluster (STRONGLY RECOMMENDED)")
+    logger.critical("     → Run Section 0 of this notebook first")
+    logger.critical(
         "     → ElasticContainer.start() creates isolated test cluster on port "
         f"{TEST_PORT_START}-{TEST_PORT_END}",
     )
-    print(
+    logger.critical(
         "     → Automatically generates 'test_elastic_credentials.py' with safe settings",
     )
-    print()
-    print("   Option B: Modify Configuration to Use Test Credentials")
-    print("     → Set credentials_path='test_elastic_credentials.py'")
-    print("     → Ensure testing=True in config_obj")
-    print()
-    print("   Option C: If You Intend Production Access, DO THIS:")
-    print(
+    logger.critical("")
+    logger.critical("   Option B: Modify Configuration to Use Test Credentials")
+    logger.critical("     → Set credentials_path='test_elastic_credentials.py'")
+    logger.critical("     → Ensure testing=True in config_obj")
+    logger.critical("")
+    logger.critical("   Option C: If You Intend Production Access, DO THIS:")
+    logger.critical(
         "     → Comment out this safety check ONLY after understanding the risks",
     )
-    print(f"     → Verify you have READ-ONLY permissions on {host_url}")
-    print("     → NEVER run operations that modify data/indices/settings")
-    print("=" * 80 + "\n")
+    logger.critical(f"     → Verify you have READ-ONLY permissions on {host_url}")
+    logger.critical("     → NEVER run operations that modify data/indices/settings")
+    logger.critical("=" * 80 + "\n")
 
     msg = (
         f"SAFETY BLOCK: Production cluster detected at {host_url}. "

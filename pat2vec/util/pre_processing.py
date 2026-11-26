@@ -382,29 +382,29 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
         if "client_idcode" not in search_results.columns:
             return search_results
 
-        print("\n=== Search Results Summary ===")
-        print(f"Total documents: {len(search_results)}")
-        print(
+        logger.info("\n=== Search Results Summary ===")
+        logger.info(f"Total documents: {len(search_results)}")
+        logger.info(
             f"Unique client_idcode values: {search_results['client_idcode'].nunique()}",
         )
 
         if "source_name" in search_results.columns:
-            print("\nDocuments by source:")
+            logger.info("\nDocuments by source:")
             source_counts = search_results["source_name"].value_counts()
             for source, count in source_counts.items():
-                print(f"  {source}: {count}")
+                logger.info(f"  {source}: {count}")
 
         if "document_description" in search_results.columns:
-            print("\nDocuments by type (document_description):")
+            logger.info("\nDocuments by type (document_description):")
             doc_type_counts = search_results["document_description"].value_counts()
             for doc_type, count in doc_type_counts.items():
-                print(f"  {doc_type}: {count}")
+                logger.info(f"  {doc_type}: {count}")
 
         if "search_term" in search_results.columns:
-            print("\nDocuments by search term:")
+            logger.info("\nDocuments by search term:")
             term_counts = search_results["search_term"].value_counts()
             for term, count in term_counts.items():
-                print(f"  {term}: {count}")
+                logger.info(f"  {term}: {count}")
 
         if "updatetime" in search_results.columns:
             search_results["updatetime_parsed"] = pd.to_datetime(
@@ -414,7 +414,7 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
             )
             valid_dates = search_results["updatetime_parsed"].dropna()
             if len(valid_dates) > 0:
-                print("\nDate range:")
+                logger.info("\nDate range:")
                 earliest_str = (
                     valid_dates.min().strftime("%Y-%m-%d")
                     if pd.notna(valid_dates.min())
@@ -425,10 +425,10 @@ def get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(
                     if pd.notna(valid_dates.max())
                     else "N/A"
                 )
-                print(f"  Earliest: {earliest_str}")
-                print(f"  Latest: {latest_str}")
+                logger.info(f"  Earliest: {earliest_str}")
+                logger.info(f"  Latest: {latest_str}")
 
-        print("=" * 40)
+        logger.info("=" * 40)
 
     return search_results
 
