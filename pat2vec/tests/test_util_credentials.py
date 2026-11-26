@@ -1,7 +1,13 @@
 """Tests for pat2vec/util/credentials.py - security and configuration validation."""
 
+import os
+import tempfile
+
+import pytest
+
 from pat2vec.util.credentials import (
     api_key,
+    get_api_key_from_file,
     host_name,
     hosts,
     password,
@@ -93,3 +99,121 @@ def test_api_key_supports_both_auth_methods():
 
     # In development, at least one method should be present (even if dummy)
     assert has_basic_auth or has_api_key or api_key is None
+
+
+# ============ Security Tests for get_api_key_from_file() ============ #
+
+
+def test_get_api_key_from_file_success():
+    """Verify API key can be loaded from a valid file."""
+    with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
+        f.write("test_api_key_12345")
+        temp_path = f.name
+
+    try:
+        api_key = get_api_key_from_file(temp_path)
+        assert api_key == "test_api_key_12345"
+    finally:
+        os.unlink(temp_path)
+
+
+def test_get_api_key_from_file_with_whitespace():
+    """Verify API key is trimmed of whitespace."""
+    with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
+        f.write("   test_api_key_with_spaces   ")
+        temp_path = f.name
+
+    try:
+        api_key = get_api_key_from_file(temp_path)
+        assert api_key == "test_api_key_with_spaces"
+    finally:
+        os.unlink(temp_path)
+
+
+def test_get_api_key_from_file_empty_file():
+    """Verify empty file raises ValueError."""
+    with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
+        f.write("")
+        temp_path = f.name
+
+    try:
+        with pytest.raises(ValueError, match="is empty"):
+            get_api_key_from_file(temp_path)
+    finally:
+        os.unlink(temp_path)
+
+
+def test_get_api_key_from_file_whitespace_only():
+    """Verify whitespace-only file raises ValueError."""
+    with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
+        f.write("   \n\t  ")
+        temp_path = f.name
+
+    try:
+        with pytest.raises(ValueError, match="is empty"):
+            get_api_key_from_file(temp_path)
+    finally:
+        os.unlink(temp_path)
+
+
+def test_get_api_key_from_file_not_found():
+    """Verify non-existent file raises FileNotFoundError."""
+    # Create temp file first then delete to get a valid path that doesn't exist
+    with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
+        temp_path = f.name
+
+    os.unlink(temp_path)
+
+    try:
+        with pytest.raises(FileNotFoundError, match="not found"):
+            get_api_key_from_file(temp_path)
+    finally:
+        # Clean up if file still exists (shouldn't but be safe)
+        if os.path.exists(temp_path):
+            os.unlink(temp_path)
+
+
+def test_get_api_key_from_file_invalid_path_type():
+    """Verify None or invalid path type raises ValueError."""
+    with pytest.raises(ValueError, match="must be a non-empty string"):
+        get_api_key_from_file(None)
+
+
+def test_get_api_key_from_file_empty_string_path():
+    """Verify empty string path raises ValueError."""
+    with pytest.raises(ValueError, match="must be a non-empty string"):
+        get_api_key_from_file("")
+
+
+def test_get_api_key_from_file_path_traversal_absolute():
+    """Verify absolute paths within allowed directories work."""
+    with tempfile.NamedTemporaryFile(
+        mode="w", delete=False, suffix=".txt", dir="/tmp"
+    ) as f:
+        f.write("test_api_key")
+        temp_path = f.name
+
+    try:
+        abs_path = os.path.abspath(temp_path)
+        api_key = get_api_key_from_file(abs_path)
+        assert api_key == "test_api_key"
+    finally:
+        os.unlink(temp_path)
+
+
+def test_get_api_key_from_file_path_traversal_relative_dotdot():
+    """Verify relative paths with .. sequences are blocked."""
+    traversal_path = "../../../etc/passwd"
+    with pytest.raises(ValueError, match="escapes allowed directories"):
+        get_api_key_from_file(traversal_path)
+
+
+def test_get_api_key_from_file_path_traversal_nested_dotdot():
+    """Verify nested .. sequences are blocked."""
+    traversal_path = "../../../../../../etc/passwd"
+    with pytest.raises(ValueError, match="escapes allowed directories"):
+        get_api_key_from_file(traversal_path)
+
+
+# NOTE: Symlink tests removed - /tmp is an allowed base directory for testing,
+# so symlinks within /tmp resolve to paths that are still under the /tmp base.

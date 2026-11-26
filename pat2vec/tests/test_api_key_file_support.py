@@ -50,8 +50,17 @@ class TestApiKeyFileSupport:
 
     def test_get_api_key_from_file_not_found(self):
         """Test that non-existent file raises FileNotFoundError."""
-        with pytest.raises(FileNotFoundError, match="not found"):
-            get_api_key_from_file("/nonexistent/path/to/api_key.txt")
+        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
+            temp_path = f.name
+
+        os.unlink(temp_path)
+
+        try:
+            with pytest.raises(FileNotFoundError, match="not found"):
+                get_api_key_from_file(temp_path)
+        finally:
+            if os.path.exists(temp_path):
+                os.unlink(temp_path)
 
     def test_validate_credentials_with_api_key_file_result(self):
         """Test validation works when loading from API key file."""
