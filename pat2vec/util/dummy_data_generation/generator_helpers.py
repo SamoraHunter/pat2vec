@@ -15,20 +15,13 @@ import numpy as np
 # Random state alias for backward compatibility
 random_state = 42
 
+import ipaddress
 
-def is_safe_host(h: str) -> bool:
-    """Checks if a host is local or part of a private network to permit dummy data population.
+# Must match the names generated in ElasticContainer.__init__ (uuid4().hex[:8])
+TEST_CONTAINER_RE = re.compile(r"^pat2vec-test-elastic-[0-9a-f]{8}$")
 
-    Args:
-    ----
-        h: The hostname or IP address to check.
-
-    Returns:
-    -------
-        True if the host is safe for dummy data operations, False otherwise.
-
-    """
-    if h in [
+_LOCAL_HOSTS = frozenset(
+    {
         "localhost",
         "127.0.0.1",
         "0.0.0.0",
@@ -36,16 +29,20 @@ def is_safe_host(h: str) -> bool:
         "elasticsearch",
         "es01",
         "host.docker.internal",
-    ]:
-        return True
+    },
+)
 
-    # Allow private IP ranges (common for Docker bridge/internal networks)
-    return bool(
-        re.match(
-            r"^(127\.|10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|172\.17\.0\.1|192\.168\.)",
-            h,
-        ),
-    )
+
+def is_safe_host(h: str) -> bool:
+    """True for loopback/private IPs, known local names, and our own test container."""
+    h = (h or "").strip().lower()
+    if h in _LOCAL_HOSTS or TEST_CONTAINER_RE.fullmatch(h):
+        return True
+    try:
+        ip = ipaddress.ip_address(h)
+    except ValueError:
+        return False  # any other hostname is not trusted
+    return ip.is_loopback or ip.is_private
 
 
 def maybe_nan(value: Any, probability: float = 0.2) -> Any:
