@@ -294,6 +294,17 @@ class TestHelperFunctions(unittest.TestCase):
         )
         self.assertEqual(len(result), 1)
 
+
+def test_single_is_safe_host():
+    """Verify is_safe_host is shared across modules and tests."""
+    from pat2vec.util import get_dummy_data_cohort_searcher as g
+    from pat2vec.util.dummy_data_generation import generator_helpers as h
+
+    assert g.is_safe_host is h.is_safe_host
+    assert h.is_safe_host("pat2vec-test-elastic-300e53ce")
+    assert not h.is_safe_host("pat2vec-test-elastic-prod")
+    assert not h.is_safe_host("10.prod.example.com")
+
     @patch("pat2vec.util.helper_functions.text")
     @patch("pandas.read_sql")
     def test_get_df_from_db_with_temporal_filter_chunking(
@@ -397,6 +408,17 @@ class TestHelperFunctions(unittest.TestCase):
             end_date="2023-12-31",
         )
         self.assertEqual(len(result), 1)
+
+
+def test_single_is_safe_host():
+    """Verify is_safe_host is shared across modules and tests."""
+    from pat2vec.util import get_dummy_data_cohort_searcher as g
+    from pat2vec.util.dummy_data_generation import generator_helpers as h
+
+    assert g.is_safe_host is h.is_safe_host
+    assert h.is_safe_host("pat2vec-test-elastic-300e53ce")
+    assert not h.is_safe_host("pat2vec-test-elastic-prod")
+    assert not h.is_safe_host("10.prod.example.com")
 
     def test_save_patient_features_sqlite_column_limit(self):
         """Test JSON packing avoids SQLite column limit with many features."""
@@ -530,3 +552,14 @@ class TestHelperFunctions(unittest.TestCase):
             end_date="2023-12-31",
         )
         self.assertEqual(len(result), 1)
+
+
+def test_single_is_safe_host():
+    """Verify is_safe_host is shared across modules and tests."""
+    from pat2vec.util import get_dummy_data_cohort_searcher as g
+    from pat2vec.util.dummy_data_generation import generator_helpers as h
+
+    assert g.is_safe_host is h.is_safe_host
+    assert h.is_safe_host("pat2vec-test-elastic-300e53ce")
+    assert not h.is_safe_host("pat2vec-test-elastic-prod")
+    assert not h.is_safe_host("10.prod.example.com")

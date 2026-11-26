@@ -30,6 +30,7 @@ from pat2vec.util.dummy_data_files.dummy_lists import (
 # Import from dummy_data_generation for backward compatibility
 from pat2vec.util.dummy_data_generation.generator_helpers import (
     create_random_date_from_globals,
+    is_safe_host,
 )
 from pat2vec.util.elasticsearch_methods import ingest_data_to_elasticsearch
 
@@ -42,42 +43,6 @@ np.random.seed(random_state)
 random.seed(random_state)
 
 faker = Faker()
-
-
-def is_safe_host(h: str) -> bool:
-    """Checks if a host is local or part of a private network to permit dummy data population.
-
-    Args:
-    ----
-        h: The hostname or IP address to check.
-
-    Returns:
-    -------
-        True if the host is safe for dummy data operations, False otherwise.
-
-    Raises:
-    ------
-        None
-
-    """
-    if h in [
-        "localhost",
-        "127.0.0.1",
-        "0.0.0.0",
-        "::1",
-        "elasticsearch",
-        "es01",
-        "host.docker.internal",
-    ]:
-        return True
-    # Allow private IP ranges (common for Docker bridge/internal networks)
-    # 127.x.x.x, 10.x.x.x, 172.16-31.x.x, 192.168.x.x
-    return bool(
-        re.match(
-            r"^(127\.|10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|172\.17\.0\.1|192\.168\.)",
-            h,
-        ),
-    )
 
 
 def maybe_nan(value: Any, probability: float = 0.2) -> Any | float:

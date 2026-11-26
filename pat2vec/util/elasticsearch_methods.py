@@ -19,6 +19,8 @@ from elasticsearch import Elasticsearch, helpers
 from elasticsearch.helpers import BulkIndexError
 from tqdm import tqdm
 
+from .dummy_data_generation.generator_helpers import is_safe_host
+
 logger = logging.getLogger(__name__)
 
 
@@ -61,17 +63,8 @@ def ingest_data_to_elasticsearch(
     es = es_client
 
     if es is None:
-        # Safeguard: Block ingestion to non-local/test hosts
-        safe_hosts = [
-            "localhost",
-            "127.0.0.1",
-            "0.0.0.0",
-            "::1",
-            "elasticsearch",
-            "es01",
-        ]
-
-        if host_name not in safe_hosts:
+        # Safeguard: Block ingestion to non-local/test hosts using shared helper
+        if not is_safe_host(host_name):
             msg = f"Safety Block: Ingestion to '{host_name}' denied. Only local/test clusters allowed."
             raise ConnectionError(
                 msg,

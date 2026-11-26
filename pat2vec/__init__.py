@@ -883,6 +883,7 @@ from .util.dummy_data_generation.generator_helpers import (
     generate_uuid_list,
     is_safe_host,
     maybe_nan,
+    TEST_CONTAINER_RE,
 )
 from .util.dummy_data_generation.observation_router import (
     cohort_searcher_with_terms_and_search_dummy,
@@ -1667,6 +1668,7 @@ __all__ = [
     "StructuredLogger",
     "SyntheticTimelineGenerator",
     "TABLE_TEXT_COLUMNS",
+    "TEST_CONTAINER_RE",
     "TEST_DB",
     "TEST_PORT_END",
     "TEST_PORT_START",
