@@ -455,7 +455,7 @@ def get_all_index_configs() -> dict[str, IndexConfig]:
         description="National Early Warning Score observations (fields not defined)",
     )
 
-    configs["get_smoking"] = IndexConfig(
+    configs["get_current_pat_smoking"] = IndexConfig(
         index_pattern="observations",
         fields=SMOKING_FIELDS,
         time_field=None,
