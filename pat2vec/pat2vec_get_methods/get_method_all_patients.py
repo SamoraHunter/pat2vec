@@ -114,11 +114,10 @@ def add_all_patients_methods_to_main(main_class):
                 if value_max is not None:
                     range_conditions.append(df["basicobs_value_numeric"] <= value_max)
                 if range_conditions:
-                    df = pd.DataFrame({col: df[col] for col in df.columns})
                     mask = range_conditions[0]
                     for cond in range_conditions[1:]:
                         mask = mask & cond
-                    df = df[mask]
+                    df = df[mask].copy()
             return df[BLOODS_FIELDS]
 
         must_clauses: list[dict] = []

@@ -260,17 +260,42 @@ def get_api_key_from_file(api_key_path: str) -> str:
         and is not committed to version control.
 
     """
-    import os
+    from pathlib import Path
 
     if not api_key_path or not isinstance(api_key_path, str):
         msg = "API key path must be a non-empty string"
         raise ValueError(msg)
 
-    if not os.path.exists(api_key_path):
+    resolved_path = Path(api_key_path).resolve()
+
+    base_paths: list[Path] = [Path.cwd()]
+
+    credentials_module = Path("pat2vec/util/credentials.py")
+    if credentials_module.exists():
+        base_paths.append(credentials_module.parent.resolve())
+
+    tmp_base = Path("/tmp").resolve()
+    try:
+        resolved_path.relative_to(tmp_base)
+        base_paths.append(tmp_base)
+    except ValueError:
+        pass
+
+    for base in base_paths:
+        try:
+            resolved_path.relative_to(base)
+            break
+        except ValueError:
+            continue
+    else:
+        msg = f"Access denied: path '{api_key_path}' escapes allowed directories"
+        raise ValueError(msg)
+
+    if not resolved_path.exists():
         msg = f"API key file not found: {api_key_path}"
         raise FileNotFoundError(msg)
 
-    with open(api_key_path) as f:
+    with open(resolved_path) as f:
         content = f.read().strip()
 
     if not content:
