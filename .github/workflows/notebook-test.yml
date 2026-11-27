@@ -109,6 +109,8 @@ jobs:
           "$PY_BIN" -m venv "${VENV_DIR}"
           VENV_PIP="${VENV_DIR}/bin/pip"
           VENV_PYTHON="${VENV_DIR}/bin/python"
+          echo "VENV_PIP=${VENV_PIP}" >> "$GITHUB_ENV"
+          echo "VENV_PYTHON=${VENV_PYTHON}" >> "$GITHUB_ENV"
           "${VENV_PYTHON}" --version
 
           pip_install_args=()
@@ -143,14 +145,7 @@ jobs:
             echo "::error::capabilities.json not found"
             exit 1
           fi
-          "${VENV_PYTHON}" -c "
-            import json
-            with open('pat2vec/capabilities.json') as f:
-                data = json.load(f)
-            assert 'capabilities' in data, 'Missing capabilities key'
-            assert len(data['capabilities']) > 0, 'No capabilities found'
-            print(f'Loaded {len(data[\"capabilities\"])} capabilities')
-          "
+          "${VENV_PYTHON}" -c 'import json; f=open("pat2vec/capabilities.json"); data=json.load(f); assert "capabilities" in data, "Missing capabilities key"; assert len(data["capabilities"]) > 0, "No capabilities found"; n=data["capabilities"]; print("Loaded {} capabilities".format(len(n)))'
 
       - name: Check CAPABILITIES.md is up to date
         shell: bash
