@@ -7,6 +7,14 @@ It exposes the main functions and methods of the pat2vec library for easy access
 
 __version__ = "0.3.4"
 
+from .capabilities import (
+    find,
+    get_by_category,
+    get_by_index,
+    list_all,
+    main,
+    WEIGHTS,
+)
 from .cli import (
     changelog,
     cli,
@@ -23,7 +31,6 @@ from .joint_distribution_generator.cli.cli import (
     command_analyze,
     command_generate,
     create_argument_parser,
-    main,
 )
 from .joint_distribution_generator.data_models.database import (
     DatabaseConfig,
@@ -1693,6 +1700,7 @@ __all__ = [
     "WARD_PROBS_INIT",
     "WARD_TYPES_LIST",
     "WARD_TYPE_WEIGHTS",
+    "WEIGHTS",
     "WEIGHT_OBS_NAME",
     "ablate_by_stage",
     "add_all_patients_methods_to_main",
@@ -1948,6 +1956,7 @@ __all__ = [
     "filter_dataframe_by_timestamp",
     "filter_dataframe_n_lists",
     "filter_stripped_list",
+    "find",
     "find_all_matches",
     "find_cluster_neighbors",
     "find_date",
@@ -2031,6 +2040,8 @@ __all__ = [
     "get_bed",
     "get_bed_features",
     "get_bmi_features",
+    "get_by_category",
+    "get_by_index",
     "get_cat",
     "get_cluster_breakdown",
     "get_cluster_descriptions",
@@ -2205,6 +2216,7 @@ __all__ = [
     "join_icd10_codes_to_annot",
     "json_to_dataframe",
     "json_to_rows",
+    "list_all",
     "list_chunker",
     "list_dir_wrapper",
     "load_merged_epr_mct_annots",
