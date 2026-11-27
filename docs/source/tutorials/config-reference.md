@@ -258,7 +258,7 @@ config = config_class(
     # Processing options
     batch_mode=True,
     strip_list=True,
-    prefarch_pat_batches=False,
+    prefetch_pat_batches=False,
     verbosity=5,
 )
 ```

@@ -231,6 +231,6 @@ When ready for real data:
 | `Permission denied` during install | Need sudo/root | Use `pip install --user pat2vec[all]` or fix permissions |
 | Elasticsearch connection timeout | Wrong credentials/host | Update `credentials.py` and verify Elasticsearch is running |
 
-For more help, see [Frequently-Ask ed-Questions.md](./Frequently-Ask ed-Questions.md).
+For more help, see [Frequently-Asked-Questions](./Frequently-Asked-Questions.md).
 
 ---

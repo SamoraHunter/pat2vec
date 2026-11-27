@@ -76,6 +76,16 @@ __pycache__/
 
 *.kilo
 
+
+# ============================================
+# PAT2VEC-SPECIFIC PYCACHE IGNORES (override glob pattern above)
+# ============================================
+
+# Document similarity and semantic search pycache
+pat2vec/pat2vec_semantic/searching/__pycache__/*
+pat2vec/pat2vec_semantic/document_labeller/__pycache__/query_matcher.cpython-310.pyc
+
+
 # Distribution / packaging
 .Python
 build/
