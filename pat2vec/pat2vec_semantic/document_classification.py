@@ -190,8 +190,11 @@ class DocumentClassifier:
             results_df = documents_df.copy()
             results_df["predicted_class"] = [self.classes_[p] for p in predictions]
 
-            for idx, class_name in enumerate(self.classes_):
-                results_df[f"prob_{class_name}"] = probabilities[:, idx]
+            prob_cols = {
+                f"prob_{class_name}": probabilities[:, idx]
+                for idx, class_name in enumerate(self.classes_)
+            }
+            results_df = pd.concat([results_df, pd.DataFrame(prob_cols)], axis=1)
 
         else:
             results_df = self._zero_shot_predict(embeddings, documents_df)
@@ -333,10 +336,11 @@ class DocumentClassifier:
         results_df["predicted_class"] = [self.classes_[p] for p in predictions]
         results_df["confidence"] = confidences
 
-        for idx, class_name in enumerate(self.classes_):
-            results_df[f"similarity_{class_name}"] = normalized_sims[:, idx]
-
-        return results_df
+        similarity_cols = {
+            f"similarity_{class_name}": normalized_sims[:, idx]
+            for idx, class_name in enumerate(self.classes_)
+        }
+        return pd.concat([results_df, pd.DataFrame(similarity_cols)], axis=1)
 
     def _zero_shot_single(
         self,
