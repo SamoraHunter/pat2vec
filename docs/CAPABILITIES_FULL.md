@@ -76,6 +76,15 @@ Builds a merged CSV of documents from EPR and MCT sources (file or DB).
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `build_pat2vec_retrieval_pipeline`
+
+Build complete retrieval pipeline from pat2vec merged batch data.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.integration`
+- **Signature**: `(csv_path: str | Path, model_name: str='all-MiniLM-L6-v2', training_csv_path: str | Path | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `build_patient_dict`
 
 Builds a dictionary mapping patient IDs to (start, end) datetime tuples.
@@ -290,6 +299,14 @@ Rich-based progress manager for batch patient processing.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `BenchmarkMetrics`
+
+Compute benchmark metrics comparing cluster labels to ground truth.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.benchmarking`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `ChunkRetriever`
 
 Retrieve relevant chunks from long documents using semantic search.
@@ -306,11 +323,27 @@ Circuit breaker pattern implementation for resilience.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `ClinicalBERTModelLoader`
+
+ClinicalBERT-based model loader with ModelLoader-compatible interface.
+
+- **Module**: `pat2vec.pat2vec_semantic.util.clinicalbert_integration`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `ClinicalNotesConfig`
 
 Clinical notes processing configuration.
 
 - **Module**: `pat2vec.util.config_schema`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `Clusterer`
+
+Cluster documents using K-Means or HDBSCAN algorithms.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.clustering`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -350,7 +383,15 @@ JSON formatter for machine parsing and log aggregation.
 
 Index of MEDCAT concepts with support for hierarchy expansion and meta-filtering.
 
-- **Module**: `pat2vec.pat2vec_semantic.concept_index`
+- **Module**: `pat2vec.pat2vec_semantic.searching.concept_index`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `Config`
+
+Configuration class for document labelling system.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.config`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -514,6 +555,14 @@ Validates that generated data matches learned distributions.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `DocLabeler`
+
+Complete pipeline: clustering -> LLM labeling -> benchmarking.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.pipeline`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `DocTypeQuery`
 
 A document type query definition for classification.
@@ -522,11 +571,19 @@ A document type query definition for classification.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `DocumentChunker`
+
+Chunks long documents into overlapping segments for classification.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.preprocessing.document_chunker`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `DocumentClassifier`
 
 Classify documents into predefined categories using embeddings.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_classification`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_classification`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -534,7 +591,23 @@ Classify documents into predefined categories using embeddings.
 
 Discover document clusters/families using sentence-transformers embeddings.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_discovery`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_discovery`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `DocumentIndexer`
+
+Indexes documents with embeddings for semantic search.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.indexer`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `DocumentRetrievalTrainer`
+
+Fine-tunes embedding models for document retrieval.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.training_pipeline`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -542,7 +615,7 @@ Discover document clusters/families using sentence-transformers embeddings.
 
 Simplified API for document type discovery and semantic search.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_searcher`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_searcher`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -550,7 +623,7 @@ Simplified API for document type discovery and semantic search.
 
 Compute pairwise document similarities using sentence-transformers embeddings.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_similarity`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_similarity`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -674,6 +747,14 @@ Feature selection based on variance and correlation.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `HardNegativeSampler`
+
+Samples hard negatives for contrastive learning.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.negative_sampler`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `HealthCheckManager`
 
 Manages health checks for all services.
@@ -710,7 +791,7 @@ Human-readable log formatter with context.
 
 Combine keyword, semantic, and concept scores into unified hybrid score.
 
-- **Module**: `pat2vec.pat2vec_semantic.hybrid_ranking`
+- **Module**: `pat2vec.pat2vec_semantic.searching.hybrid_ranking`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -718,7 +799,7 @@ Combine keyword, semantic, and concept scores into unified hybrid score.
 
 Combine keyword, semantic, and MEDCAT concept searches with configurable weights.
 
-- **Module**: `pat2vec.pat2vec_semantic.hybrid_search`
+- **Module**: `pat2vec.pat2vec_semantic.searching.hybrid_search`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -727,6 +808,14 @@ Combine keyword, semantic, and MEDCAT concept searches with configurable weights
 Configuration for a single Elasticsearch index.
 
 - **Module**: `pat2vec.util.elasticsearch_index_config`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `IndexingConfig`
+
+Configuration for document indexing.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.config`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -754,6 +843,22 @@ Local LLM judge for document classification.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `LLMLabeler`
+
+Label clusters using LLM with configurable sampling.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.llm_labeler`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `LabelRegistry`
+
+Manages a collection of document classification labels.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_registry`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `LegacyDataLoader`
 
 Database loader for legacy Elasticsearch-based SQLite databases.
@@ -766,7 +871,7 @@ Database loader for legacy Elasticsearch-based SQLite databases.
 
 Local BM25 keyword search without Elasticsearch dependency.
 
-- **Module**: `pat2vec.pat2vec_semantic.keyword_search`
+- **Module**: `pat2vec.pat2vec_semantic.searching.keyword_search`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -802,6 +907,46 @@ Manages database schema migrations for pat2vec.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `ModelLoader`
+
+Loads and manages embedding models with version tracking.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.model_loader`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `ModernBertClassifier`
+
+Wrapper for ModernBERT zero-shot classification pipeline.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.classifiers.zero_shot`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `ModernBertService`
+
+High-level service for document classification.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.service`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `NLIFineTuner`
+
+Fine-tunes ModernBERT for NLI-based document classification.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.trainer`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `NVIDatasetLoader`
+
+Loads and prepares NLI-style training datasets.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.dataset_loader`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `NegationConfig`
 
 Negation configuration.
@@ -830,7 +975,7 @@ Base class for all pat2vec custom exceptions.
 
 DataFrame accessor for pat2vec filtering operations.
 
-- **Module**: `pat2vec.pat2vec_semantic.filters`
+- **Module**: `pat2vec.pat2vec_semantic.searching.filters`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -938,11 +1083,19 @@ Progress bar phase definitions that provide clear state tracking.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `QueryMatcher`
+
+Match documents to clusters using LLM query-based classification.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.query_matcher`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `QueryTemplateBuilder`
 
 Build semantic search queries from natural language descriptions.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_searcher`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_searcher`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -950,7 +1103,7 @@ Build semantic search queries from natural language descriptions.
 
 Standalone RRF implementation for advanced use cases.
 
-- **Module**: `pat2vec.pat2vec_semantic.hybrid_ranking`
+- **Module**: `pat2vec.pat2vec_semantic.searching.hybrid_ranking`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -959,6 +1112,22 @@ Standalone RRF implementation for advanced use cases.
 Caches compiled regex patterns per data type.
 
 - **Module**: `pat2vec.util.methods_annotation_regex`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `RetrievalConfig`
+
+Configuration for document retrieval operations.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.config`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `RetrievalEvaluator`
+
+Evaluates document retrieval quality.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.evaluation`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -1002,11 +1171,19 @@ Result of section matching for a single document.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `SemanticRetriever`
+
+Retrieves semantically similar documents for user queries.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.retriever`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `SemanticSearch`
 
 Semantic search using sentence-transformers embeddings with caching.
 
-- **Module**: `pat2vec.pat2vec_semantic.semantic_search`
+- **Module**: `pat2vec.pat2vec_semantic.searching.semantic_search`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -1111,6 +1288,14 @@ Time window configuration.
 Timeout configuration per operation type.
 
 - **Module**: `pat2vec.util.config_schema`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `TrainingConfig`
+
+Configuration for embedding model training.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.config`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -1373,11 +1558,29 @@ Get detailed breakdown for a clustering method.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `get_cluster_breakdown`
+
+Get detailed breakdown for a clustering method.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, method: str='kmeans', text_column: str='body_analysed')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `get_cluster_descriptions`
 
 Generate descriptive names for clusters based on query matching.
 
 - **Module**: `pat2vec.pat2vec_clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `get_cluster_descriptions`
+
+Generate descriptive names for clusters based on query matching.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
 - **Signature**: `(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed')`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -1598,6 +1801,15 @@ Retrieves the default list of fields for a given `get` method.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `get_default_model_name`
+
+Get default embedding model name for document retrieval.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.model_loader`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `get_demo`
 
 Retrieves demographic features for a patient.
@@ -1640,6 +1852,15 @@ Get the appropriate description column name based on available columns.
 
 - **Module**: `pat2vec.pat2vec_semantic.doctype.rules`
 - **Signature**: `(df: pd.DataFrame)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `get_device`
+
+Detect available computation device.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.models.model_loader`
+- **Signature**: `()`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -1823,11 +2044,38 @@ Retrieves the default Elasticsearch index for a given `get` method.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `get_label_hierarchy`
+
+
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.label_normalizer`
+- **Signature**: `(labels: list[str] | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `get_label_hierarchy`
+
+Get label hierarchy mapping fine-grained to coarse labels.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.label_normalizer`
+- **Signature**: `(labels: list[str] | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `get_llm_classification_summary`
 
 Generate summary statistics from LLM classification results.
 
 - **Module**: `pat2vec.pat2vec_clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, type_column: str='llm_document_type')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `get_llm_classification_summary`
+
+Generate summary statistics from LLM classification results.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
 - **Signature**: `(df: pd.DataFrame, type_column: str='llm_document_type')`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -1981,6 +2229,33 @@ Retrieves the configuration for a given search method.
 Get schema migration for v0.4.0 (first production migration).
 
 - **Module**: `pat2vec.util.database_migrations`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `get_model_embedding_dim`
+
+Get the default embedding dimension for a model.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.model_loader`
+- **Signature**: `(model_name: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `get_model_loader_class`
+
+Lazy import ModelLoader to avoid circular dependencies.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.training_pipeline`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `get_model_version`
+
+Get the current model version identifier.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.models.model_loader`
 - **Signature**: `()`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -2547,7 +2822,7 @@ Get the text column(s) to anonymize for a given raw data table.
 
 Get top matching documents for a specific query.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_type_scoring`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_type_scoring`
 - **Signature**: `(scored_df: pd.DataFrame, query_name: str, n: int=10, method: str | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -2907,6 +3182,15 @@ Adds a new column with a time offset from a starting datetime column.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `aggregate_chunk_scores`
+
+Aggregate classification scores across chunks.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.preprocessing.document_chunker`
+- **Signature**: `(chunk_results: list[dict[str, Any]], aggregation_method: str='max')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `aggregate_classification_votes`
 
 Aggregate classification votes across multiple queries.
@@ -3240,6 +3524,51 @@ Increases the number of dummy annotations in the pickle file.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `benchmark_from_csv`
+
+Run document retrieval benchmark on synthetic data.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_benchmark`
+- **Signature**: `(csv_path, text_column='body_analysed', label_column='document_description', top_k=10, batch_size=1000)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `benchmark_from_dataframe`
+
+Benchmark classifier on DataFrame.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.benchmark`
+- **Signature**: `(df: pd.DataFrame, text_column: str='body_analysed', label_column: str='label')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `benchmark_long_documents`
+
+Benchmark handling of long documents with chunking.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.benchmark`
+- **Signature**: `(df: pd.DataFrame, classifier: Any, text_column: str='body_analysed', label_defs: dict[str, str] | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `benchmark_with_pipeline`
+
+Run full pipeline benchmark.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.benchmark`
+- **Signature**: `(df: pd.DataFrame, classifier: Any, text_column: str='body_analysed', label_column: str='label', mode: str='single')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `benchmark_with_threshold_sweep`
+
+Benchmark with multiple threshold values.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.benchmark`
+- **Signature**: `(df: pd.DataFrame, classifier: Any, label_defs: dict[str, str], text_column: str='body_analysed', thresholds: list[float] | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `bulk_str_extract`
 
 Applies multiple regex `extract` operations to a source column.
@@ -3397,7 +3726,7 @@ Classify documents against multiple section-based queries.
 
 Classify documents into families using unsupervised clustering.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_type_discovery`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_type_discovery`
 - **Signature**: `(documents_df: pd.DataFrame, text_column: str='body_analysed', method: str='hdbscan', n_clusters: int | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -3413,9 +3742,18 @@ Classify documents against multiple queries using cascade scoring.
 
 ### `classify_documents`
 
+Convenience function for batch classification.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.service`
+- **Signature**: `(texts: list[str], labels: list[str], mode: str='single')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `classify_documents`
+
 Convenience function for document classification.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_classification`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_classification`
 - **Signature**: `(documents_df: pd.DataFrame, text_column: str='body_analysed', labels: list[str] | None=None, class_descriptions: dict[str, str] | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -3424,8 +3762,62 @@ Convenience function for document classification.
 
 Assign document type classifications based on likelihood scores.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_type_scoring`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_type_scoring`
 - **Signature**: `(scored_df: pd.DataFrame, query_names: list[str], threshold: float | dict[str, float]=50.0)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `classify_multi`
+
+Classify document with multiple possible labels.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.classifiers.multi_label`
+- **Signature**: `(text: str, candidate_labels: list[str], pipeline: PipelineType, hypothesis_template: str='This document is a {}.', threshold: float=0.5)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `classify_multi_with_descriptions`
+
+Classify using label name + description combinations.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.classifiers.multi_label`
+- **Signature**: `(text: str, label_definitions: dict[str, str], pipeline: PipelineType, hypothesis_template: str='This document is a {}.', threshold: float=0.5)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `classify_single`
+
+Classify document with exactly one predicted label.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.classifiers.single_label`
+- **Signature**: `(text: str, candidate_labels: list[str], pipeline: PipelineType, hypothesis_template: str='This document is a {}.')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `classify_single_with_descriptions`
+
+Classify using label name + description combinations.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.classifiers.single_label`
+- **Signature**: `(text: str, label_definitions: dict[str, str], pipeline: PipelineType, hypothesis_template: str='This document is a {}.')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `clean_document_text`
+
+Clean and validate document text.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.preprocessing`
+- **Signature**: `(text, max_length: int=8000, min_length: int=50)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `clean_document_text`
+
+Clean and normalize document text.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.preprocessing.text_cleaner`
+- **Signature**: `(text: str)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -3510,11 +3902,29 @@ Run all clustering and classification methods on documents.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `cluster_docs_all`
+
+Run all clustering and classification methods on documents.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed', method: str='all', model_name: str | None=None, model_path: str | None=None, ollama_base_url: str='http://localhost:11434', ollama_model: str='gemma2:latest', max_retries: int=3, timeout: int=300, enable_kmeans: bool=True, enable_hdbscan: bool=True, enable_hierarchical: bool=True, enable_semantic_clustering: bool=True, enable_llm_classification: bool=True, use_approximate: bool=False, batch_size: int=1000, show_progress: bool=False, verbose: bool=False)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `cluster_docs_approximate`
 
 Cluster documents using approximate nearest neighbor search.
 
 - **Module**: `pat2vec.pat2vec_clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, queries: list[str], method: str='hnsw', model_name: str | None=None, model_path: str | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `cluster_docs_approximate`
+
+Cluster documents using approximate nearest neighbor search.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
 - **Signature**: `(df: pd.DataFrame, queries: list[str], method: str='hnsw', model_name: str | None=None, model_path: str | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -3528,11 +3938,29 @@ Cluster documents in batches for memory efficiency.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `cluster_docs_batched`
+
+Cluster documents in batches for memory efficiency.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, queries: list[str], batch_size: int=32, method: str='kmeans', model_name: str | None=None, model_path: str | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `cluster_docs_by_queries`
 
 Cluster documents using query-based semantic similarity.
 
 - **Module**: `pat2vec.pat2vec_clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed', method: str='all', model_name: str | None=None, model_path: str | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `cluster_docs_by_queries`
+
+Cluster documents using query-based semantic similarity.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
 - **Signature**: `(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed', method: str='all', model_name: str | None=None, model_path: str | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -3546,6 +3974,15 @@ Cluster documents using streaming approach for very large datasets.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `cluster_docs_streaming`
+
+Cluster documents using streaming approach for very large datasets.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, queries: list[str], model_name: str | None=None, model_path: str | None=None, batch_size: int=1000)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `cluster_docs_with_llm_classification`
 
 Classify documents into query categories using LLM or semantic similarity.
@@ -3555,11 +3992,29 @@ Classify documents into query categories using LLM or semantic similarity.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `cluster_docs_with_llm_classification`
+
+Classify documents into query categories using LLM or semantic similarity.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, queries: list[str], model_name: str | None=None, model_path: str | None=None, ollama_base_url: str='http://localhost:11434', ollama_model: str='gemma2:latest', max_retries: int=3, timeout: int=300, show_progress: bool=False, verbose: bool=False)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `cluster_documents`
 
 Cluster documents using their embeddings.
 
 - **Module**: `pat2vec.pat2vec_clustering.clustering`
+- **Signature**: `(df: pd.DataFrame, embedding_col: str='embedding', n_clusters: int | None=None, method: str='kmeans', min_df: int=2)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `cluster_documents`
+
+Cluster documents using their embeddings.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.clustering`
 - **Signature**: `(df: pd.DataFrame, embedding_col: str='embedding', n_clusters: int | None=None, method: str='kmeans', min_df: int=2)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -3739,7 +4194,7 @@ Compare correlation structure between original and synthetic data.
 
 Compare two document fingerprints for exact match.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_similarity`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_similarity`
 - **Signature**: `(fp1: str, fp2: str)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -3807,6 +4262,15 @@ Compute calibration curve (ECE).
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `compute_classification_metrics`
+
+Compute classification evaluation metrics.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.metrics`
+- **Signature**: `(y_true: list[str], y_pred: list[str], labels: list[str] | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `compute_correlation_matrix`
 
 Compute correlation matrix between numeric columns.
@@ -3820,7 +4284,7 @@ Compute correlation matrix between numeric columns.
 
 Compute SHA256 fingerprint for document text.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_similarity`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_similarity`
 - **Signature**: `(text: str)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -3847,7 +4311,7 @@ Computes summary statistics for a feature column in the NEWS dataset.
 
 Score documents against multiple queries using specified methods.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_type_scoring`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_type_scoring`
 - **Signature**: `(documents_df: pd.DataFrame, queries: dict[str, str | list[str]], text_column: str='body_analysed', methods: list[str] | None=None, model_name: str='all-MiniLM-L6-v2', force_cpu: bool=True)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -3858,6 +4322,15 @@ Compute MinHash shingles for a document.
 
 - **Module**: `pat2vec.pat2vec_semantic.doctype.preprocessing`
 - **Signature**: `(text: str, ngram_size: int=3)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `compute_multilabel_metrics`
+
+Compute multi-label classification metrics.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.metrics`
+- **Signature**: `(y_true: list[list[str]], y_pred: list[list[str]])`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -3879,6 +4352,15 @@ Compute all rule-based scores for a query.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `compute_score_statistics`
+
+Compute score distribution statistics.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.metrics`
+- **Signature**: `(scores: list[float])`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `compute_text_hash`
 
 Compute SHA256 hash of normalized text for exact deduplication.
@@ -3894,6 +4376,15 @@ Compute optimal thresholds for each query type adaptively.
 
 - **Module**: `pat2vec.pat2vec_semantic.doctype.rules`
 - **Signature**: `(results_df: pd.DataFrame, query_names: list[str], method: str='adaptive')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `compute_top_k_accuracy`
+
+Compute top-k accuracy.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.metrics`
+- **Signature**: `(ranked_labels: list[list[str]], true_labels: list[str], k: int=3)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -4221,6 +4712,15 @@ Factory function to create errors with default documentation URLs.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `create_evaluator_from_merged_output`
+
+Create test queries and ground truth from merged batch output.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.integration`
+- **Signature**: `(csv_path: str | Path, text_column: str='body_analysed', label_column: str='document_description')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `create_folders`
 
 Creates folders for each patient in the specified paths.
@@ -4266,6 +4766,15 @@ Creates an index on the specified table and columns, if it doesn't already exist
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `create_label_definitions`
+
+Create label definitions for fine-tuning.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.modernbert_finetune_benchmark`
+- **Signature**: `(selected_labels: list[str])`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `create_local_folders`
 
 Creates local project directories for storing intermediate files.
@@ -4281,6 +4790,24 @@ Creates a Pandas DataFrame from NER evaluation dictionaries.
 
 - **Module**: `pat2vec.util.medcat_misc_methods`
 - **Signature**: `(fps, fns, tps, cui_prec, cui_rec, cui_f1, cui_counts, cat=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `create_nli_sample`
+
+Create an NLI training sample.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.pair_generator`
+- **Signature**: `(text: str, label_def: dict[str, Any], is_entailment: bool=True)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `create_positive_pair`
+
+Create a positive (text, description) pair.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.pair_generator`
+- **Signature**: `(text: str, label_or_desc: str | dict, description: str | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -4477,7 +5004,7 @@ Ensures all column names in a DataFrame are unique.
 
 Convenience function for document clustering.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_discovery`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_discovery`
 - **Signature**: `(documents_df: pd.DataFrame, method: str='hdbscan', text_column: str='body_analysed', **kwargs)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -4608,12 +5135,39 @@ Comprehensive evaluation of how well synthetic data matches original.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `evaluate_held_out_document_types`
+
+Evaluate retrieval performance on held-out document types.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.evaluation`
+- **Signature**: `(retriever: SemanticRetriever, all_queries: dict[str, list[int]], held_out_queries: list[str], k_values: list[int]=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `evaluate_model_comparison`
+
+Compare retrieval performance of pretrained vs fine-tuned models.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.evaluation`
+- **Signature**: `(pretrained_retriever: SemanticRetriever, fine_tuned_retriever: SemanticRetriever, query_to_relevant_docs: dict[str, list[int]], test_queries: list[str])`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `evaluate_per_patient_fidelity`
 
 Comprehensive per-patient fidelity evaluation.
 
 - **Module**: `pat2vec.joint_distribution_generator.validation.per_patient_comparison`
 - **Signature**: `(original_df: pd.DataFrame, cohort: list[dict[str, Any]], numeric_columns: list[str] | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `evaluate_retrieval_system`
+
+Evaluate retrieval system using existing document types as queries.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.integration`
+- **Signature**: `(csv_path: str | Path, trained_retriever: SemanticRetriever, pretrained_retriever: SemanticRetriever | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -4644,6 +5198,15 @@ Generate natural language explanations for top clusters.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `explain_clusters`
+
+Generate natural language explanations for top clusters.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.clustering`
+- **Signature**: `(clusters_df: pd.DataFrame, n_top_clusters: int=5)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `export_for_labelling`
 
 Export documents for manual labeling.
@@ -4666,7 +5229,7 @@ Export orchestration result to JSON file for external tool consumption.
 
 Export scored documents to CSV with optional score filtering.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_type_scoring`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_type_scoring`
 - **Signature**: `(scored_df: pd.DataFrame, output_path: str, include_scores: list[str] | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -4833,6 +5396,15 @@ Extracts a search term from an 'obscatalogmasteritem_displayname' query.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `extract_section_headers`
+
+Extract section headers from clinical document text.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.preprocessing.text_cleaner`
+- **Signature**: `(text: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `extract_section_headers_dynamic`
 
 Extract section headers and their content from clinical text.
@@ -4995,6 +5567,15 @@ Find documents that bridge clusters (borderline cases).
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `find_cluster_neighbors`
+
+Find documents that bridge clusters (borderline cases).
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.clustering`
+- **Signature**: `(df: pd.DataFrame, cluster_col: str='cluster', embedding_col: str='embedding', top_n: int=3)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `find_date`
 
 Finds and extracts date-stamped text chunks from a larger text body.
@@ -5008,8 +5589,17 @@ Finds and extracts date-stamped text chunks from a larger text body.
 
 Find and score documents matching specified types using semantic search.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_type_discovery`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_type_discovery`
 - **Signature**: `(documents_df: pd.DataFrame, type_queries: dict[str, str | list[str]], text_column: str='body_analysed')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `find_matching_labels`
+
+Find labels whose names match text content.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_matcher`
+- **Signature**: `(text: str, registry: Any, threshold: float=0.8)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -5499,6 +6089,15 @@ Generates a generic clinical note when specific templates are unavailable.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `generate_hard_negative`
+
+Generate a hard negative example for contrastive learning.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.pair_generator`
+- **Signature**: `(label_def: dict[str, Any], registry: LabelRegistry)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `generate_height_data`
 
 Generates dummy data for Height observations.
@@ -5764,7 +6363,7 @@ Generates dummy data for smoking status observations.
 
 Generate summary statistics for document type scoring results.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_type_scoring`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_type_scoring`
 - **Signature**: `(scored_df: pd.DataFrame, query_names: list[str])`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -5908,7 +6507,7 @@ Generate comprehensive health check response for API endpoints.
 
 Convenience function for merging and ranking multiple search results.
 
-- **Module**: `pat2vec.pat2vec_semantic.hybrid_ranking`
+- **Module**: `pat2vec.pat2vec_semantic.searching.hybrid_ranking`
 - **Signature**: `(*results_dfs: pd.DataFrame, method: str='rrf', weights: dict[str, float] | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -5937,6 +6536,15 @@ Imputes missing datetime values based on temporal order within patient groups.
 
 - **Module**: `pat2vec.util.post_processing_dataframe`
 - **Signature**: `(df: pd.DataFrame, datetime_column: str='datetime', patient_column: str='client_idcode', forward: bool=True, backward: bool=True, mean_impute: bool=True, verbose: bool=False)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `infer_coarse_label`
+
+Infer the coarse category from a fine-grained label.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.label_normalizer`
+- **Signature**: `(desc: str)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -5971,7 +6579,7 @@ Initialize processing state for existing patients in bulk.
 
 Combine supervised classification and unsupervised clustering.
 
-- **Module**: `pat2vec.pat2vec_semantic.document_type_discovery`
+- **Module**: `pat2vec.pat2vec_semantic.searching.document_type_discovery`
 - **Signature**: `(documents_df: pd.DataFrame, type_queries: dict[str, str | list[str]], text_column: str='body_analysed')`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -6210,6 +6818,60 @@ Lists the contents of a directory, either locally or remotely via SFTP.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `load_classifier_model`
+
+Load ModernBERT zero-shot classification pipeline.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.models.model_loader`
+- **Signature**: `(model_name: str=MODEL_NAME, cache_dir: str | Path | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `load_config_from_dict`
+
+Create RetrievalConfig from dictionary (e.g., loaded from JSON/YAML).
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.config`
+- **Signature**: `(config_dict: dict[str, Any])`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `load_embedding_model`
+
+Convenience function to create configured ModelLoader instance.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.model_loader`
+- **Signature**: `(model_name: str | None=None, force_cpu: bool=True)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `load_indexing_config_from_dict`
+
+Create IndexingConfig from dictionary.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.config`
+- **Signature**: `(config_dict: dict[str, Any])`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `load_labels_from_json`
+
+Load label definitions from JSON file.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_loader`
+- **Signature**: `(filepath: str | Path)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `load_merged_batch_documents`
+
+Load documents from pat2vec merged batch output.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.integration`
+- **Signature**: `(csv_path: str | Path, text_column: str='body_analysed', label_column: str='document_description')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `load_merged_epr_mct_annots`
 
 Loads merged EPR and MCT annotations.
@@ -6219,12 +6881,39 @@ Loads merged EPR and MCT annotations.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `load_ollama_config`
+
+Load Ollama configuration from .env file.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.config`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `load_result_json`
 
 Load previously exported orchestration result from JSON file.
 
 - **Module**: `pat2vec.orchestration`
 - **Signature**: `(output_path: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `load_standard_labels`
+
+Load standard medical document label definitions.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_loader`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `load_training_config_from_dict`
+
+Create TrainingConfig from dictionary.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.config`
+- **Signature**: `(config_dict: dict[str, Any])`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -6251,6 +6940,60 @@ Decorator to catch errors and continue execution with logging.
 Main entry point for CLI.
 
 - **Module**: `pat2vec.joint_distribution_generator.cli.cli`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `main`
+
+
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.cluster_llm_label_benchmark`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `main`
+
+
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_classification_benchmark`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `main`
+
+
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_benchmark`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `main`
+
+
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_finetune_benchmark`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `main`
+
+
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.modernbert_benchmark`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `main`
+
+
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.modernbert_finetune_benchmark`
 - **Signature**: `()`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -6561,6 +7304,15 @@ Merge all reports data (files or DB) that match the patient list.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `merge_similar_labels`
+
+Remove duplicate or similar labels from list.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_matcher`
+- **Signature**: `(labels: list[str], registry: Any)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `merge_smoking_csv`
 
 Merge all smoking status data.
@@ -6759,6 +7511,96 @@ Convert timezone-aware datetimes to UTC-naive strings for SQLite compatibility.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `normalize_document_description`
+
+Normalize document descriptions to canonical forms.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.cluster_llm_label_benchmark`
+- **Signature**: `(desc: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `normalize_document_description`
+
+Normalize document descriptions to canonical forms.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_classification_benchmark`
+- **Signature**: `(desc: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `normalize_document_description`
+
+Normalize document descriptions to canonical forms.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_benchmark`
+- **Signature**: `(desc)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `normalize_document_description`
+
+Normalize document descriptions to canonical forms.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_finetune_benchmark`
+- **Signature**: `(desc: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `normalize_document_description`
+
+Normalize document descriptions to canonical forms.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.modernbert_benchmark`
+- **Signature**: `(desc: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `normalize_document_description`
+
+Normalize document descriptions to canonical forms.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.modernbert_finetune_benchmark`
+- **Signature**: `(desc: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `normalize_document_description`
+
+Normalize document descriptions to canonical coarse-level forms.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.label_normalizer`
+- **Signature**: `(desc: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `normalize_document_description`
+
+Normalize document descriptions to canonical forms.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.preprocessing`
+- **Signature**: `(desc)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `normalize_label_name`
+
+Normalize label name for comparison.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_matcher`
+- **Signature**: `(name: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `normalize_labels_in_dataframe`
+
+Normalize all labels in a DataFrame column.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.label_normalizer`
+- **Signature**: `(df: pd.DataFrame, column: str='document_description')`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `normalize_scores_percentile`
 
 Normalize scores using percentile-based scaling.
@@ -6773,6 +7615,15 @@ Normalize scores using percentile-based scaling.
 Normalize whitespace in text (collapse spaces, trim).
 
 - **Module**: `pat2vec.pat2vec_semantic.doctype.preprocessing`
+- **Signature**: `(text: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `normalize_whitespace`
+
+Normalize whitespace in text.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.preprocessing`
 - **Signature**: `(text: str)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -6864,6 +7715,15 @@ Keeps only CORE_SmokingStatus rows that have a status value.
 
 - **Module**: `pat2vec.pat2vec_get_methods.get_method_smoking`
 - **Signature**: `(raw_data: pd.DataFrame)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `prepare_training_pairs`
+
+Prepare positive training pairs from documents by class.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_finetune_benchmark`
+- **Signature**: `(df: pd.DataFrame, text_column: str='body_analysed', label_column: str='document_description', max_pairs_per_class: int=10)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -7087,7 +7947,7 @@ Creates binary flags for pattern presence/absence.
 
 Register pandas DataFrame accessor for natural filter syntax.
 
-- **Module**: `pat2vec.pat2vec_semantic.filters`
+- **Module**: `pat2vec.pat2vec_semantic.searching.filters`
 - **Signature**: `()`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -7098,6 +7958,15 @@ Register a standard query for reuse.
 
 - **Module**: `pat2vec.pat2vec_semantic.doctype.queries`
 - **Signature**: `(query: DocTypeQuery)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `remap_basicobs_to_description`
+
+Remap basicobs_itemname_analysed columns to document_description if empty.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_benchmark`
+- **Signature**: `(df, description_column='document_description')`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -7116,6 +7985,24 @@ Replaces placeholder conditions in a template with realistic medical terms.
 
 - **Module**: `pat2vec.util.dummy_data_generation.epic.clinical_notes`
 - **Signature**: `(template: str, condition: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `resolve_label_from_text`
+
+Try to match document text to a known label.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_matcher`
+- **Signature**: `(text: str, registry: Any)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `retrieve_by_document_type`
+
+Retrieve documents matching a document type description.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.retriever`
+- **Signature**: `(document_type_description: str, indexer: DocumentIndexer, top_k: int=10)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -7173,6 +8060,15 @@ Retrieves patient data based on data type and storage backend configuration.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `retrieve_similar_documents`
+
+Convenience function for semantic document retrieval.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.retriever`
+- **Signature**: `(query: str, indexer: DocumentIndexer, top_k: int=10)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `retry_with_exponential_backoff`
 
 Decorator for retrying operations with exponential backoff.
@@ -7218,6 +8114,33 @@ Process multiple patient batches sequentially with aggregated results.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `run_battery_from_pat2vec`
+
+Run semantic battery starting from pat2vec patient list.
+
+- **Module**: `pat2vec.pat2vec_semantic.run_battery`
+- **Signature**: `(all_patient_list: list[Any], config_obj: Any, queries: list[str], overwrite_merged: bool=False, **kwargs: Any)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `run_cluster_llm_label_benchmark`
+
+Run cluster-based LLM document labelling benchmark.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.cluster_llm_label_benchmark`
+- **Signature**: `(csv_path: str | Path, output_path: str | Path='/tmp/cluster_labeller_results.json', text_column: str='body_analysed', description_column: str='document_description', n_clusters: int | None=None, use_llm: bool=False)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `run_document_classification_benchmark`
+
+Run document classification benchmark on synthetic data.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_classification_benchmark`
+- **Signature**: `(csv_path: str | Path, output_path: str | Path='/tmp/document_classification_results.json', text_column: str='body_analysed', description_column: str='document_description', test_size: float=0.2, random_state: int=42, n_selected_labels: int=10)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `run_generate_patient_timeline_and_append`
 
 Generates and appends dummy patient timelines to a CSV file.
@@ -7245,6 +8168,24 @@ Run all pending migrations.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `run_modernbert_benchmark`
+
+Run ModernBERT document classification benchmark on synthetic data.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.modernbert_benchmark`
+- **Signature**: `(csv_path: str | Path, output_path: str | Path=Path(__file__).resolve().parent / 'modernbert_results.json', text_column: str='body_analysed', description_column: str='document_description', test_size: float=0.2, random_state: int=42, n_selected_labels: int=10)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `run_modernbert_finetune_benchmark`
+
+Run ModernBERT fine-tuning benchmark on synthetic data.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.modernbert_finetune_benchmark`
+- **Signature**: `(csv_path: str | Path, output_path: str | Path='/tmp/fine_tuning_results.json', text_column: str='body_analysed', description_column: str='document_description', test_size: float=0.2, random_state: int=42, n_selected_labels: int=10)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `run_pat2vec`
 
 Run pat2vec feature extraction with structured output for orchestration integration.
@@ -7260,6 +8201,24 @@ Runs pip-compile on requirements.in.
 
 - **Module**: `pat2vec.util.compile_requirements`
 - **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `run_retrieval_finetune_benchmark`
+
+Run document retrieval fine-tuning benchmark.
+
+- **Module**: `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_finetune_benchmark`
+- **Signature**: `(csv_path: str | Path, output_path: str | Path='/tmp/retrieval_finetune_results.json', text_column: str='body_analysed', description_column: str='document_description', num_epochs: int=2, batch_size: int=4, max_pairs_per_class: int=10)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `run_semantic_battery`
+
+Run semantic methods on merged epr_mct dataframe, attaching results as columns.
+
+- **Module**: `pat2vec.pat2vec_semantic.run_battery`
+- **Signature**: `(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed', model_name: str='all-MiniLM-L6-v2', enable_kmeans: bool=True, kmeans_clusters: int | None=10, enable_hdbscan: bool=False, enable_llm_classification: bool=False, llm_ollama_url: str='http://localhost:11434', llm_ollama_model: str='gemma2:latest')`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -7326,12 +8285,30 @@ Saves an annotation batch for a patient to the database.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `save_config_to_dict`
+
+Convert RetrievalConfig to dictionary for serialization.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.config`
+- **Signature**: `(config: RetrievalConfig)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `save_group`
 
 Saves a single patient's data group to a CSV file.
 
 - **Module**: `pat2vec.patvec_get_batch_methods.get_merged_batches`
 - **Signature**: `(client_idcode_group: tuple[str, pd.DataFrame], save_folder: str)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `save_labels_to_json`
+
+Save label definitions to JSON file.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_loader`
+- **Signature**: `(labels: list[dict[str, Any]], filepath: str | Path)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -7677,6 +8654,15 @@ Context manager for creating and cleaning up temporary files.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `test_clinicalbert`
+
+Quick test of ClinicalBERT encoding functionality.
+
+- **Module**: `pat2vec.pat2vec_semantic.util.clinicalbert_integration`
+- **Signature**: `()`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `test_datetime_formats`
 
 Test the function with various datetime formats
@@ -7719,6 +8705,33 @@ Context manager that yields tqdm or plain iterator based on verbosity.
 
 - **Module**: `pat2vec.pat2vec_semantic.doctype.preprocessing`
 - **Signature**: `(iterable, desc: str, enabled: bool=True, verbosity: int=1)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `train_embedding_model`
+
+Convenience function for training embedding models.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_retrieval.training_pipeline`
+- **Signature**: `(documents_df: pd.DataFrame, model_loader: ModelLoader | None=None, text_column: str='body_analysed', label_column: str | None=None, desc_column: str | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `trim_text_to_token_limit`
+
+Trim text to fit within token limit.
+
+- **Module**: `pat2vec.pat2vec_semantic.modernbert_zeroshot.preprocessing.text_cleaner`
+- **Signature**: `(text: str, tokenizer: Any, max_tokens: int)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `truncate_text`
+
+Truncate text to maximum length.
+
+- **Module**: `pat2vec.pat2vec_semantic.document_labeller.preprocessing`
+- **Signature**: `(text: str, max_length: int=8000)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
@@ -7895,11 +8908,29 @@ Plot distribution of documents across clusters.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `plot_cluster_distribution`
+
+Plot distribution of documents across clusters.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, method: str='kmeans', title: str | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `plot_cluster_vs_document_type`
 
 Plot cluster distribution broken down by document type/description.
 
 - **Module**: `pat2vec.pat2vec_clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, method: str='kmeans', title: str | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `plot_cluster_vs_document_type`
+
+Plot cluster distribution broken down by document type/description.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
 - **Signature**: `(df: pd.DataFrame, method: str='kmeans', title: str | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -7927,6 +8958,15 @@ Plots feature importances as a horizontal bar chart.
 Compare clustering results across different methods.
 
 - **Module**: `pat2vec.pat2vec_clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, cluster_cols: list[str] | None=None, title: str | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `plot_method_comparison`
+
+Compare clustering results across different methods.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
 - **Signature**: `(df: pd.DataFrame, cluster_cols: list[str] | None=None, title: str | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
@@ -7976,6 +9016,15 @@ Plot query similarity distribution as heatmap.
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`
 
+### `plot_query_similarity_distribution`
+
+Plot query similarity distribution as heatmap.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, n_queries: int=3, title: str | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
 ### `plot_roc_curve`
 
 Plots the Receiver Operating Characteristic (ROC) curve.
@@ -7990,6 +9039,15 @@ Plots the Receiver Operating Characteristic (ROC) curve.
 Plot how documents are distributed across semantic query matches.
 
 - **Module**: `pat2vec.pat2vec_clustering.cluster_by_queries`
+- **Signature**: `(df: pd.DataFrame, queries: list[str], title: str | None=None)`
+- **Elasticsearch Index**: `N/A`
+- **Time Field**: `None`
+
+### `plot_semantic_query_breakdown`
+
+Plot how documents are distributed across semantic query matches.
+
+- **Module**: `pat2vec.pat2vec_semantic.clustering.cluster_by_queries`
 - **Signature**: `(df: pd.DataFrame, queries: list[str], title: str | None=None)`
 - **Elasticsearch Index**: `N/A`
 - **Time Field**: `None`

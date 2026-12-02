@@ -12,6 +12,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.simplified_api.data_sources.build_merged_docs_simple(db_path: str, proj_name: str='project', overwrite: bool=False, chunk_size: int=1, deduplicate: bool=False)`: Build merged document dataframe from EPR and MCT sources.
 - `pat2vec.util.post_processing_build_methods.build_merged_epr_mct_annot_df(all_pat_list: list[str], config_obj: Any, overwrite: bool=False, deduplicate: bool=False)`: Builds a merged DataFrame of annotations.
 - `pat2vec.util.post_processing_build_methods.build_merged_epr_mct_doc_df(all_pat_list: list[str], config_obj: Any, overwrite: bool=False, chunk_size: int=1, deduplicate: bool=False)`: Builds a merged CSV of documents from EPR and MCT sources (file or DB).
+- `pat2vec.pat2vec_semantic.document_retrieval.integration.build_pat2vec_retrieval_pipeline(csv_path: str | Path, model_name: str='all-MiniLM-L6-v2', training_csv_path: str | Path | None=None)`: Build complete retrieval pipeline from pat2vec merged batch data.
 - `pat2vec.util.methods_get.build_patient_dict(dataframe: pd.DataFrame, patient_id_column: str, start_column: str, end_column: str)`: Builds a dictionary mapping patient IDs to (start, end) datetime tuples.
 - `pat2vec.util.shared_search_impl.build_search_string(time_field, start_year, start_month, start_day, end_year, end_month, end_day, additional_custom_search_string=None, search_filter_term=None)`:
 
@@ -42,14 +43,18 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.patvec_get_batch_methods.get_prefetch_batches.BatchConfig`: Configuration for a single data type batch processing operation.
 - `pat2vec.performance.profiler.BatchProfileResult`: Profile result for batch operations with per-patient metrics.
 - `pat2vec.util.methods_get.BatchProgressManager`: Rich-based progress manager for batch patient processing.
+- `pat2vec.pat2vec_semantic.document_labeller.benchmarking.BenchmarkMetrics`: Compute benchmark metrics comparing cluster labels to ground truth.
 - `pat2vec.pat2vec_chunk_retrieval.chunk_retrieval.ChunkRetriever`: Retrieve relevant chunks from long documents using semantic search.
 - `pat2vec.util.error_handling.CircuitBreaker`: Circuit breaker pattern implementation for resilience.
+- `pat2vec.pat2vec_semantic.util.clinicalbert_integration.ClinicalBERTModelLoader`: ClinicalBERT-based model loader with ModelLoader-compatible interface.
 - `pat2vec.util.config_schema.ClinicalNotesConfig`: Clinical notes processing configuration.
+- `pat2vec.pat2vec_semantic.document_labeller.clustering.Clusterer`: Cluster documents using K-Means or HDBSCAN algorithms.
 - `pat2vec.pat2vec_search.cogstack_search_methods.CogStack`:
 - `pat2vec.util.analysis.CohortProfile`: Generate comprehensive cohort profile statistics.
 - `pat2vec.util.anonymize_column.ColumnAnonymizer`: Provides deterministic pseudonymisation of DataFrame column values using a keyed hash.
 - `pat2vec.util.logging.CompactJsonFormatter`: JSON formatter for machine parsing and log aggregation.
-- `pat2vec.pat2vec_semantic.concept_index.ConceptIndex`: Index of MEDCAT concepts with support for hierarchy expansion and meta-filtering.
+- `pat2vec.pat2vec_semantic.searching.concept_index.ConceptIndex`: Index of MEDCAT concepts with support for hierarchy expansion and meta-filtering.
+- `pat2vec.pat2vec_semantic.document_labeller.config.Config`: Configuration class for document labelling system.
 - `pat2vec.util.config_schema.ConfigSchema`: Main pat2vec configuration schema.
 - `pat2vec.util.error_handling.ConfigValidationError`: Raised when configuration validation fails.
 - `pat2vec.util.logging.ContextFilter`: Add structured context to log records.
@@ -70,11 +75,15 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.joint_distribution_generator.statistical_analysis.distribution_fitter.DistributionFitter`: Fits various probability distributions to data and selects the best fit.
 - `pat2vec.joint_distribution_generator.sampling.distribution_sampler.DistributionSampler`: Samples values from learned marginal and joint distributions.
 - `pat2vec.joint_distribution_generator.validation.validator.DistributionValidator`: Validates that generated data matches learned distributions.
+- `pat2vec.pat2vec_semantic.document_labeller.pipeline.DocLabeler`: Complete pipeline: clustering -> LLM labeling -> benchmarking.
 - `pat2vec.pat2vec_semantic.doctype.queries.DocTypeQuery`: A document type query definition for classification.
-- `pat2vec.pat2vec_semantic.document_classification.DocumentClassifier`: Classify documents into predefined categories using embeddings.
-- `pat2vec.pat2vec_semantic.document_discovery.DocumentClusterer`: Discover document clusters/families using sentence-transformers embeddings.
-- `pat2vec.pat2vec_semantic.document_searcher.DocumentSearcher`: Simplified API for document type discovery and semantic search.
-- `pat2vec.pat2vec_semantic.document_similarity.DocumentSimilarity`: Compute pairwise document similarities using sentence-transformers embeddings.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.preprocessing.document_chunker.DocumentChunker`: Chunks long documents into overlapping segments for classification.
+- `pat2vec.pat2vec_semantic.searching.document_classification.DocumentClassifier`: Classify documents into predefined categories using embeddings.
+- `pat2vec.pat2vec_semantic.searching.document_discovery.DocumentClusterer`: Discover document clusters/families using sentence-transformers embeddings.
+- `pat2vec.pat2vec_semantic.document_retrieval.indexer.DocumentIndexer`: Indexes documents with embeddings for semantic search.
+- `pat2vec.pat2vec_semantic.document_retrieval.training_pipeline.DocumentRetrievalTrainer`: Fine-tunes embedding models for document retrieval.
+- `pat2vec.pat2vec_semantic.searching.document_searcher.DocumentSearcher`: Simplified API for document type discovery and semantic search.
+- `pat2vec.pat2vec_semantic.searching.document_similarity.DocumentSimilarity`: Compute pairwise document similarities using sentence-transformers embeddings.
 - `pat2vec.util.anonymise_raw_docs.DummyDeIdAnonymizer`: A dummy anonymizer for testing when MedCAT is not available.
 - `pat2vec.util.docker_elastic.ElasticContainer`: Manages a transient Elasticsearch Docker container for testing.
 - `pat2vec.util.config_schema.ElasticsearchConfig`: Elasticsearch-specific configuration.
@@ -90,26 +99,35 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.error_handling.FailedPatientsLogger`: Logger for tracking failed patient processing attempts.
 - `pat2vec.util.config_schema.FeatureOptions`: Feature extraction options.
 - `pat2vec.util.analysis.FeatureSelector`: Feature selection based on variance and correlation.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.negative_sampler.HardNegativeSampler`: Samples hard negatives for contrastive learning.
 - `pat2vec.util.health_check.HealthCheckManager`: Manages health checks for all services.
 - `pat2vec.util.health_check.HealthCheckResult`: Health check result with detailed status information.
 - `pat2vec.util.health_check.HealthStatus`: Health status codes following RFC 9457 problem details.
 - `pat2vec.util.logging.HumanReadableFormatter`: Human-readable log formatter with context.
-- `pat2vec.pat2vec_semantic.hybrid_ranking.HybridRanking`: Combine keyword, semantic, and concept scores into unified hybrid score.
-- `pat2vec.pat2vec_semantic.hybrid_search.HybridSearch`: Combine keyword, semantic, and MEDCAT concept searches with configurable weights.
+- `pat2vec.pat2vec_semantic.searching.hybrid_ranking.HybridRanking`: Combine keyword, semantic, and concept scores into unified hybrid score.
+- `pat2vec.pat2vec_semantic.searching.hybrid_search.HybridSearch`: Combine keyword, semantic, and MEDCAT concept searches with configurable weights.
 - `pat2vec.util.elasticsearch_index_config.IndexConfig`: Configuration for a single Elasticsearch index.
+- `pat2vec.pat2vec_semantic.document_retrieval.config.IndexingConfig`: Configuration for document indexing.
 - `pat2vec.joint_distribution_generator.generators.main_generator.JointDistributionGenerator`: Main generator class for synthetic patient data.
 - `pat2vec.joint_distribution_generator.sampling.joint_sampler.JointSampler`: Generates synthetic patient data following learned joint distributions.
 - `pat2vec.pat2vec_semantic.doctype.rerank.LLMJudge`: Local LLM judge for document classification.
+- `pat2vec.pat2vec_semantic.document_labeller.llm_labeler.LLMLabeler`: Label clusters using LLM with configurable sampling.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_registry.LabelRegistry`: Manages a collection of document classification labels.
 - `pat2vec.joint_distribution_generator.database.legacy_loader.LegacyDataLoader`: Database loader for legacy Elasticsearch-based SQLite databases.
-- `pat2vec.pat2vec_semantic.keyword_search.LocalKeywordSearch`: Local BM25 keyword search without Elasticsearch dependency.
+- `pat2vec.pat2vec_semantic.searching.keyword_search.LocalKeywordSearch`: Local BM25 keyword search without Elasticsearch dependency.
 - `pat2vec.util.config_schema.LogRotationConfig`: Log rotation configuration for production-grade log management.
 - `pat2vec.joint_distribution_generator.statistical_analysis.marginal_distributions.MarginalDistributionAnalyzer`: Analyzes marginal distributions of values across different observation types.
 - `pat2vec.util.config_schema.MedCATConfig`: MedCAT NLP configuration.
 - `pat2vec.util.database_migrations.MigrationManager`: Manages database schema migrations for pat2vec.
+- `pat2vec.pat2vec_semantic.document_retrieval.model_loader.ModelLoader`: Loads and manages embedding models with version tracking.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.classifiers.zero_shot.ModernBertClassifier`: Wrapper for ModernBERT zero-shot classification pipeline.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.service.ModernBertService`: High-level service for document classification.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.trainer.NLIFineTuner`: Fine-tunes ModernBERT for NLI-based document classification.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.dataset_loader.NVIDatasetLoader`: Loads and prepares NLI-style training datasets.
 - `pat2vec.util.config_schema.NegationConfig`: Negation configuration.
 - `pat2vec.util.config_schema.OperationalConfig`: Operational flags and settings.
 - `pat2vec.util.error_handling.PAT2VECCUSTOMERROR`: Base class for all pat2vec custom exceptions.
-- `pat2vec.pat2vec_semantic.filters.PandasFilterAccessor`: DataFrame accessor for pat2vec filtering operations.
+- `pat2vec.pat2vec_semantic.searching.filters.PandasFilterAccessor`: DataFrame accessor for pat2vec filtering operations.
 - `pat2vec.util.simplified_api.pat2vec_project.Pat2VecProject`: High-level interface for loading existing pat2vec projects.
 - `pat2vec.util.error_handling.Pat2VecTimeoutError`: Raised when operations exceed time limits.
 - `pat2vec.util.config_schema.PathConfig`: Path-related configuration.
@@ -123,15 +141,19 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.config_schema.ProcessingConfig`: Processing control configuration.
 - `pat2vec.performance.profiler.ProfileResult`: Result of a performance profile run.
 - `pat2vec.util.methods_get.ProgressBarPhase`: Progress bar phase definitions that provide clear state tracking.
-- `pat2vec.pat2vec_semantic.document_searcher.QueryTemplateBuilder`: Build semantic search queries from natural language descriptions.
-- `pat2vec.pat2vec_semantic.hybrid_ranking.ReciprocalRankFusion`: Standalone RRF implementation for advanced use cases.
+- `pat2vec.pat2vec_semantic.document_labeller.query_matcher.QueryMatcher`: Match documents to clusters using LLM query-based classification.
+- `pat2vec.pat2vec_semantic.searching.document_searcher.QueryTemplateBuilder`: Build semantic search queries from natural language descriptions.
+- `pat2vec.pat2vec_semantic.searching.hybrid_ranking.ReciprocalRankFusion`: Standalone RRF implementation for advanced use cases.
 - `pat2vec.util.methods_annotation_regex.RegexPatternCache`: Caches compiled regex patterns per data type.
+- `pat2vec.pat2vec_semantic.document_retrieval.config.RetrievalConfig`: Configuration for document retrieval operations.
+- `pat2vec.pat2vec_semantic.document_retrieval.evaluation.RetrievalEvaluator`: Evaluates document retrieval quality.
 - `pat2vec.util.config_schema.RetryConfig`: Retry configuration for external services.
 - `pat2vec.joint_distribution_generator.sdvsynthesizers.sdv_interface.SDVSynthesizer`: Wrapper for SDV synthesizers.
 - `pat2vec.util.get_method_param_config.SearchMethodConfig`: Configuration for a single search method.
 - `pat2vec.util.search_method_mixin.SearchMethodMixin`: Mixin class providing common search method functionality.
 - `pat2vec.pat2vec_semantic.doctype.section_classify.SectionMatchResult`: Result of section matching for a single document.
-- `pat2vec.pat2vec_semantic.semantic_search.SemanticSearch`: Semantic search using sentence-transformers embeddings with caching.
+- `pat2vec.pat2vec_semantic.document_retrieval.retriever.SemanticRetriever`: Retrieves semantically similar documents for user queries.
+- `pat2vec.pat2vec_semantic.searching.semantic_search.SemanticSearch`: Semantic search using sentence-transformers embeddings with caching.
 - `pat2vec.util.config_enums.StorageBackend`: Storage backend options.
 - `pat2vec.util.logging.StructuredLogger`: Wrapper around structured logging with automatic context management.
 - `pat2vec.joint_distribution_generator.temporal_analysis.synthetic_timeline.SyntheticTimelineGenerator`: Generates synthetic patient timelines with realistic temporal patterns.
@@ -145,6 +167,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.time_series.TimeSeriesFeatures`: Time series feature engineering for pat2vec.
 - `pat2vec.util.config_schema.TimeWindowConfig`: Time window configuration.
 - `pat2vec.util.config_schema.TimeoutConfig`: Timeout configuration per operation type.
+- `pat2vec.pat2vec_semantic.document_retrieval.config.TrainingConfig`: Configuration for embedding model training.
 - `pat2vec.util.config_pat2vec.config_class`: Configuration object for the pat2vec feature extraction pipeline.
 - `pat2vec.util.get_dummy_data_cohort_searcher.dummy_CAT`: A dummy MedCAT-like object for testing.
 - `pat2vec.util.get_dummy_data_medcat_annotation.dummy_CAT`: A dummy MedCAT class for testing purposes.
@@ -177,7 +200,9 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.capabilities.get_by_index(index_name: str)`:
 - `pat2vec.util.methods_get_medcat.get_cat(config_obj: Any)`: Loads and returns a MedCAT model instance based on configuration.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.get_cluster_breakdown(df: pd.DataFrame, method: str='kmeans', text_column: str='body_analysed')`: Get detailed breakdown for a clustering method.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.get_cluster_breakdown(df: pd.DataFrame, method: str='kmeans', text_column: str='body_analysed')`: Get detailed breakdown for a clustering method.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.get_cluster_descriptions(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed')`: Generate descriptive names for clusters based on query matching.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.get_cluster_descriptions(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed')`: Generate descriptive names for clusters based on query matching.
 - `pat2vec.util.simplified_api.database.get_config_for_db(db_path: str, proj_name: str='project', root_path: str | None=None)`: Create minimal config object for database backend using just a db path.
 - `pat2vec.pat2vec_get_methods.get_method_core02.get_core_02(current_pat_client_id_code: str, target_date_range: tuple[tuple[int, int], tuple[int, int]], pat_batch: pd.DataFrame, config_obj: Any | None=None, cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None=None)`: Retrieves CORE_SpO2 features for a patient within a date range. [index: observations]
 - `pat2vec.pat2vec_get_methods.get_method_core_resus.get_core_resus(current_pat_client_id_code: str, target_date_range: tuple[tuple[int, int], tuple[int, int]], pat_batch: pd.DataFrame, cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None=None, config_obj: Any | None=None)`: Retrieves CORE_RESUS_STATUS features for a patient within a date range. [index: observations]
@@ -202,11 +227,13 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.pat2vec_get_methods.get_method_textual_obs_annotations.get_current_pat_textual_obs_annotations(current_pat_client_id_code: str, target_date_range: tuple, textual_obs_annotations: pd.DataFrame | None=None, config_obj: Any=None, t: Any=None, cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None=None, cat: Any=None, pat_batch: pd.DataFrame | None=None)`: Retrieves count features from a patient's textual observation annotations. [index: basic_observations]
 - `pat2vec.pat2vec_get_methods.get_method_weight.get_current_pat_weight(current_pat_client_id_code: str, target_date_range: tuple[tuple[int, int], tuple[int, int]], pat_batch: pd.DataFrame, cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None=None, config_obj: Any | None=None)`: Retrieves weight-related features for a patient within a specified date range.
 - `pat2vec.util.get_method_default_fields_map.get_default_fields_for_method(method_name: str)`: Retrieves the default list of fields for a given `get` method.
+- `pat2vec.pat2vec_semantic.document_retrieval.model_loader.get_default_model_name()`: Get default embedding model name for document retrieval.
 - `pat2vec.pat2vec_get_methods.get_method_demographics.get_demo(current_pat_client_id_code: str, target_date_range: tuple, pat_batch: pd.DataFrame, config_obj: Any=None, cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None=None)`: Retrieves demographic features for a patient. [index: epr_documents]
 - `pat2vec.pat2vec_get_methods.get_method_demo.get_demographics3(patlist: list[str], target_date_range: tuple, cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None, config_obj: Any=None)`: Gets demographics features for a list of patients in one search. [index: epr_documents]
 - `pat2vec.pat2vec_get_methods.get_method_demographics.get_demographics3_batch(patlist: list[str], target_date_range: tuple, pat_batch: pd.DataFrame, config_obj: Any=None, cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None=None)`: Retrieves the latest demographic record for each patient in a window.
 - `pat2vec.pat2vec_get_methods.get_method_demo.get_demographics_data(pat2vec_obj: Any, pat_list: list[str], cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None=None)`: Retrieves and processes demographics data for a list of patients.
 - `pat2vec.pat2vec_semantic.doctype.rules.get_description_column(df: pd.DataFrame)`: Get the appropriate description column name based on available columns.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.models.model_loader.get_device()`: Detect available computation device.
 - `pat2vec.util.helper_functions.get_df_from_db(config_obj: Any, schema: str, table: str, patient_ids: list[str] | None=None, patient_id_column: str='client_idcode', columns: list[str] | None=None, warn_on_missing: bool=True)`: Generic helper to retrieve a DataFrame from the database backend.
 - `pat2vec.util.helper_functions.get_df_from_db_with_temporal_filter(config_obj: Any, schema: str, table: str, patient_ids: list[str] | None=None, time_column: str='updatetime', start_date: Any | None=None, end_date: Any | None=None, patient_id_column: str='client_idcode')`: Retrieves DataFrame from database with optional temporal filtering.
 - `pat2vec.util.post_processing_annotations.get_docs_for_annotations(all_pat_list: list[str], config_obj: Any, annotations_df: pd.DataFrame, overwrite: bool=False)`: Retrieves documents corresponding to annotation document_guid fields.
@@ -227,7 +254,10 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.pat2vec_get_methods.get_method_hosp_site.get_hosp_site(current_pat_client_id_code: str, target_date_range: tuple[tuple[int, int], tuple[int, int]], pat_batch: pd.DataFrame, config_obj: Any | None=None, cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None=None)`: Retrieves CORE_HospitalSite features for a patient within a date range. [index: observations]
 - `pat2vec.util.elasticsearch_index_config.get_index_config_for_method(method_name: str)`: Get the index configuration for a specific get method.
 - `pat2vec.util.get_method_index_map.get_index_for_method(method_name: str)`: Retrieves the default Elasticsearch index for a given `get` method.
+- `pat2vec.pat2vec_semantic.document_labeller.label_normalizer.get_label_hierarchy(labels: list[str] | None=None)`:
+- `pat2vec.pat2vec_semantic.document_labeller.label_normalizer.get_label_hierarchy(labels: list[str] | None=None)`: Get label hierarchy mapping fine-grained to coarse labels.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.get_llm_classification_summary(df: pd.DataFrame, type_column: str='llm_document_type')`: Generate summary statistics from LLM classification results.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.get_llm_classification_summary(df: pd.DataFrame, type_column: str='llm_document_type')`: Generate summary statistics from LLM classification results.
 - `pat2vec.util.logging.get_logger(name: str='pat2vec')`: Get a logger instance without automatic context filtering.
 - `pat2vec.patvec_get_batch_methods.get_merged_batches.get_merged_pat_batch_appointments(client_idcode_list: list[str], search_term: str, config_obj: Any, cohort_searcher_with_terms_and_search: Any)`: Retrieves a merged batch of appointments for a list of patients.
 - `pat2vec.patvec_get_batch_methods.get_merged_batches.get_merged_pat_batch_bloods(client_idcode_list: list[str], search_term: str, config_obj: Any, cohort_searcher_with_terms_and_search: Any)`: Retrieves a merged batch of blood test observations for a list of patients.
@@ -245,6 +275,9 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.patvec_get_batch_methods.get_merged_batches.get_merged_pat_batch_weight(client_idcode_list: list[str], search_term: str, config_obj: Any, cohort_searcher_with_terms_and_search: Any)`: Retrieves a merged batch of weight-related observations for a list of patients.
 - `pat2vec.util.get_method_param_config.get_method_config(method_name: str)`: Retrieves the configuration for a given search method.
 - `pat2vec.util.database_migrations.get_migration_v0_4_0()`: Get schema migration for v0.4.0 (first production migration).
+- `pat2vec.pat2vec_semantic.document_retrieval.model_loader.get_model_embedding_dim(model_name: str)`: Get the default embedding dimension for a model.
+- `pat2vec.pat2vec_semantic.document_retrieval.training_pipeline.get_model_loader_class()`: Lazy import ModelLoader to avoid circular dependencies.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.models.model_loader.get_model_version()`: Get the current model version identifier.
 - `pat2vec.pat2vec_get_methods.get_method_news.get_news(current_pat_client_id_code: str, target_date_range: tuple[tuple[int, int], tuple[int, int]], pat_batch: pd.DataFrame, config_obj: Any | None=None, cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None=None, fields_override: list[str] | None=None)`: Retrieves NEWS/NEWS2 features for a patient within a date range. [index: observations]
 - `pat2vec.pat2vec_get_methods.get_method_news.get_news_features(current_pat_client_id_code: str, target_date_range: tuple[int, int, int, int, int, int], pat_batch: pd.DataFrame, config_obj: Any | None=None, cohort_searcher_with_terms_and_search: Callable[..., pd.DataFrame] | None=None)`: Retrieves NEWS-related features for a patient within a date range. [index: observations]
 - `pat2vec.pat2vec_semantic.doctype.ngram_patterns.get_ngram_patterns_from_query(query_definition: str, aliases: list[str], ngram_size: int=2)`: Generate n-gram patterns from query definition and aliases.
@@ -307,7 +340,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.joint_distribution_generator.database.helpers.get_table_info(db_path: str, include_annotations: bool=True)`: Get information about each pat2vec table's schema.
 - `pat2vec.pat2vec_semantic.doctype.rules.get_text_column(df: pd.DataFrame)`: Get the appropriate text content column name based on available columns.
 - `pat2vec.util.anonymise_raw_docs.get_text_columns_for_table(table_name: str)`: Get the text column(s) to anonymize for a given raw data table.
-- `pat2vec.pat2vec_semantic.document_type_scoring.get_top_matches(scored_df: pd.DataFrame, query_name: str, n: int=10, method: str | None=None)`: Get top matching documents for a specific query.
+- `pat2vec.pat2vec_semantic.searching.document_type_scoring.get_top_matches(scored_df: pd.DataFrame, query_name: str, n: int=10, method: str | None=None)`: Get top matching documents for a specific query.
 - `pat2vec.util.pre_processing.get_treatment_docs_by_iterative_multi_term_cohort_searcher_no_terms_fuzzy(pat2vec_obj: Any, term_list: list[str], overwrite: bool=False, overwrite_search_term: str | None=None, append: bool=False, verbose: int=0, mct: bool=True, epic_medical_history: bool=True, epic_imaging_reports: bool=True, epic_clinical_notes: bool=True, epic_clinical_notes_appointments: bool=True, textual_obs: bool=True, epr_docs: bool=True, additional_filters: list[str] | None=None, all_fields: bool=False, method: str='fuzzy', fuzzy: int=2, slop: int=1)`: Searches for documents using a list of terms and returns the results.
 - `pat2vec.util.pre_get_drug_treatment_docs.get_treatment_records_by_drug_order_name(pat2vec_obj: Any, term: str, verbose: int=0, all_fields: bool=False, column_fields_to_match: list[str] | None=None)`: Retrieves drug order records from Elasticsearch that match a search term.
 - `pat2vec.util.pre_get_drug_treatment_docs.get_treatment_records_by_drug_order_name_epic(pat2vec_obj: Any, term: str, verbose: int=0, column_fields_to_match: list[str] | None=None)`: Retrieves drug order records from the 'epic_orders' index matching a search term.
@@ -353,6 +386,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.pat2vec_semantic.doctype.evaluate.ablate_by_stage(df: pd.DataFrame, query_names: list[str], label_col: str='label')`: Compute metrics when ablating stages.
 - `pat2vec.pat2vec_get_methods.get_method_all_patients.add_all_patients_methods_to_main(main_class)`: Add search_all_patients methods to the main pat2vec class.
 - `pat2vec.util.methods_get.add_offset_column(dataframe: pd.DataFrame, start_column_name: str, offset_column_name: str, time_offset: timedelta | Any, verbose: int=1)`: Adds a new column with a time offset from a starting datetime column.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.preprocessing.document_chunker.aggregate_chunk_scores(chunk_results: list[dict[str, Any]], aggregation_method: str='max')`: Aggregate classification scores across chunks.
 - `pat2vec.pat2vec_semantic.doctype.pipeline.aggregate_classification_votes(scored_df: pd.DataFrame, query_names: list[str], method: str='weighted_confidence', threshold_method: str='adaptive')`: Aggregate classification votes across multiple queries.
 - `pat2vec.util.post_processing_dataframe.aggregate_dataframe_mean(df: pd.DataFrame, group_by_column: str='client_idcode')`: Aggregates a DataFrame by taking the mean of numeric columns.
 - `pat2vec.pat2vec_patients.patient_aggregation.aggregate_patients_with_hits(documents_df: pd.DataFrame, patients_col: str='client_idcode', score_threshold: float=0.5, min_docs: int=1)`: Aggregate search results to patient level.
@@ -390,6 +424,11 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.filter_methods.apply_data_type_reports_filters(config_obj: Any, batch_target: pd.DataFrame)`: Applies data type filters to a DataFrame of reports.
 - `pat2vec.util.filter_methods.apply_data_type_textual_obs_filters(config_obj: Any, batch_target: pd.DataFrame)`: Applies data type filters to a DataFrame of textual observations.
 - `pat2vec.util.get_dummy_data_medcat_annotation.augment_dummy_annotations_file(target_count: int=500)`: Increases the number of dummy annotations in the pickle file.
+- `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_benchmark.benchmark_from_csv(csv_path, text_column='body_analysed', label_column='document_description', top_k=10, batch_size=1000)`: Run document retrieval benchmark on synthetic data.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.benchmark.benchmark_from_dataframe(df: pd.DataFrame, text_column: str='body_analysed', label_column: str='label')`: Benchmark classifier on DataFrame.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.benchmark.benchmark_long_documents(df: pd.DataFrame, classifier: Any, text_column: str='body_analysed', label_defs: dict[str, str] | None=None)`: Benchmark handling of long documents with chunking.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.benchmark.benchmark_with_pipeline(df: pd.DataFrame, classifier: Any, text_column: str='body_analysed', label_column: str='label', mode: str='single')`: Run full pipeline benchmark.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.benchmark.benchmark_with_threshold_sweep(df: pd.DataFrame, classifier: Any, label_defs: dict[str, str], text_column: str='body_analysed', thresholds: list[float] | None=None)`: Benchmark with multiple threshold values.
 - `pat2vec.pat2vec_search.search_helper_functions.bulk_str_extract(target_colname_regex_pairs: dict[str, str], source_colname: str, df_name: pd.DataFrame, expand: bool)`: Applies multiple regex `extract` operations to a source column.
 - `pat2vec.pat2vec_search.search_helper_functions.bulk_str_extract_round_robin(target_dict: dict[str, str], df_name: pd.DataFrame, source_colname: str, expand: bool)`: Extracts text between a series of regex patterns in a round-robin fashion.
 - `pat2vec.pat2vec_search.search_helper_functions.bulk_str_findall(target_colname_regex_pairs: dict[str, str], source_colname: str, df_name: pd.DataFrame)`: Applies multiple regex `findall` operations to a source column.
@@ -407,10 +446,17 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.pat2vec_semantic.doctype.queries.classify_batch(df: pd.DataFrame, queries: list[DocTypeQuery] | dict[str, str])`: Convenience wrapper for classify_documents that accepts simple string queries.
 - `pat2vec.pat2vec_semantic.doctype.section_classify.classify_by_sections(df: pd.DataFrame, query_name: str, text_col: str='body_analysed', definition: str='', aliases: list[str] | None=None)`: Classify documents by section matching against query-derived terms.
 - `pat2vec.pat2vec_semantic.doctype.section_classify.classify_by_sections_batch(df: pd.DataFrame, query_names: list[str] | None=None, text_col: str='body_analysed')`: Classify documents against multiple section-based queries.
-- `pat2vec.pat2vec_semantic.document_type_discovery.classify_document_families(documents_df: pd.DataFrame, text_column: str='body_analysed', method: str='hdbscan', n_clusters: int | None=None)`: Classify documents into families using unsupervised clustering.
+- `pat2vec.pat2vec_semantic.searching.document_type_discovery.classify_document_families(documents_df: pd.DataFrame, text_column: str='body_analysed', method: str='hdbscan', n_clusters: int | None=None)`: Classify documents into families using unsupervised clustering.
 - `pat2vec.pat2vec_semantic.doctype.pipeline.classify_documents(df: pd.DataFrame, queries: list[Any], text_col: str='body_analysed', desc_col: str='document_description', config: dict | None=None)`: Classify documents against multiple queries using cascade scoring.
-- `pat2vec.pat2vec_semantic.document_classification.classify_documents(documents_df: pd.DataFrame, text_column: str='body_analysed', labels: list[str] | None=None, class_descriptions: dict[str, str] | None=None)`: Convenience function for document classification.
-- `pat2vec.pat2vec_semantic.document_type_scoring.classify_documents_by_type(scored_df: pd.DataFrame, query_names: list[str], threshold: float | dict[str, float]=50.0)`: Assign document type classifications based on likelihood scores.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.service.classify_documents(texts: list[str], labels: list[str], mode: str='single')`: Convenience function for batch classification.
+- `pat2vec.pat2vec_semantic.searching.document_classification.classify_documents(documents_df: pd.DataFrame, text_column: str='body_analysed', labels: list[str] | None=None, class_descriptions: dict[str, str] | None=None)`: Convenience function for document classification.
+- `pat2vec.pat2vec_semantic.searching.document_type_scoring.classify_documents_by_type(scored_df: pd.DataFrame, query_names: list[str], threshold: float | dict[str, float]=50.0)`: Assign document type classifications based on likelihood scores.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.classifiers.multi_label.classify_multi(text: str, candidate_labels: list[str], pipeline: PipelineType, hypothesis_template: str='This document is a {}.', threshold: float=0.5)`: Classify document with multiple possible labels.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.classifiers.multi_label.classify_multi_with_descriptions(text: str, label_definitions: dict[str, str], pipeline: PipelineType, hypothesis_template: str='This document is a {}.', threshold: float=0.5)`: Classify using label name + description combinations.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.classifiers.single_label.classify_single(text: str, candidate_labels: list[str], pipeline: PipelineType, hypothesis_template: str='This document is a {}.')`: Classify document with exactly one predicted label.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.classifiers.single_label.classify_single_with_descriptions(text: str, label_definitions: dict[str, str], pipeline: PipelineType, hypothesis_template: str='This document is a {}.')`: Classify using label name + description combinations.
+- `pat2vec.pat2vec_semantic.document_labeller.preprocessing.clean_document_text(text, max_length: int=8000, min_length: int=50)`: Clean and validate document text.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.preprocessing.text_cleaner.clean_document_text(text: str)`: Clean and normalize document text.
 - `pat2vec.pat2vec_get_methods.get_method_core02.clean_observation_value(value: Any)`: Cleans an observation value to be used as a feature name.
 - `pat2vec.util.anonymise_raw_docs.clear_cached_anonymizers()`: Clear all cached DeIdAnonymizer instances to free memory.
 - `pat2vec.util.get_dummy_data_medcat_annotation.clear_document_store()`: Clears the document store for fresh annotation generation.
@@ -420,12 +466,19 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.cli.cli()`: pat2vec - Clinical EHR Feature Extraction Tool
 - `pat2vec.cli.cli_validate_config(path: str)`: Validate pat2vec configuration without running processing.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.cluster_docs_all(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed', method: str='all', model_name: str | None=None, model_path: str | None=None, ollama_base_url: str='http://localhost:11434', ollama_model: str='gemma2:latest', max_retries: int=3, timeout: int=300, enable_kmeans: bool=True, enable_hdbscan: bool=True, enable_hierarchical: bool=True, enable_semantic_clustering: bool=True, enable_llm_classification: bool=True, use_approximate: bool=False, batch_size: int=1000, show_progress: bool=False, verbose: bool=False)`: Run all clustering and classification methods on documents.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.cluster_docs_all(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed', method: str='all', model_name: str | None=None, model_path: str | None=None, ollama_base_url: str='http://localhost:11434', ollama_model: str='gemma2:latest', max_retries: int=3, timeout: int=300, enable_kmeans: bool=True, enable_hdbscan: bool=True, enable_hierarchical: bool=True, enable_semantic_clustering: bool=True, enable_llm_classification: bool=True, use_approximate: bool=False, batch_size: int=1000, show_progress: bool=False, verbose: bool=False)`: Run all clustering and classification methods on documents.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.cluster_docs_approximate(df: pd.DataFrame, queries: list[str], method: str='hnsw', model_name: str | None=None, model_path: str | None=None)`: Cluster documents using approximate nearest neighbor search.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.cluster_docs_approximate(df: pd.DataFrame, queries: list[str], method: str='hnsw', model_name: str | None=None, model_path: str | None=None)`: Cluster documents using approximate nearest neighbor search.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.cluster_docs_batched(df: pd.DataFrame, queries: list[str], batch_size: int=32, method: str='kmeans', model_name: str | None=None, model_path: str | None=None)`: Cluster documents in batches for memory efficiency.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.cluster_docs_batched(df: pd.DataFrame, queries: list[str], batch_size: int=32, method: str='kmeans', model_name: str | None=None, model_path: str | None=None)`: Cluster documents in batches for memory efficiency.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.cluster_docs_by_queries(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed', method: str='all', model_name: str | None=None, model_path: str | None=None)`: Cluster documents using query-based semantic similarity.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.cluster_docs_by_queries(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed', method: str='all', model_name: str | None=None, model_path: str | None=None)`: Cluster documents using query-based semantic similarity.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.cluster_docs_streaming(df: pd.DataFrame, queries: list[str], model_name: str | None=None, model_path: str | None=None, batch_size: int=1000)`: Cluster documents using streaming approach for very large datasets.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.cluster_docs_streaming(df: pd.DataFrame, queries: list[str], model_name: str | None=None, model_path: str | None=None, batch_size: int=1000)`: Cluster documents using streaming approach for very large datasets.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.cluster_docs_with_llm_classification(df: pd.DataFrame, queries: list[str], model_name: str | None=None, model_path: str | None=None, ollama_base_url: str='http://localhost:11434', ollama_model: str='gemma2:latest', max_retries: int=3, timeout: int=300, show_progress: bool=False, verbose: bool=False)`: Classify documents into query categories using LLM or semantic similarity.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.cluster_docs_with_llm_classification(df: pd.DataFrame, queries: list[str], model_name: str | None=None, model_path: str | None=None, ollama_base_url: str='http://localhost:11434', ollama_model: str='gemma2:latest', max_retries: int=3, timeout: int=300, show_progress: bool=False, verbose: bool=False)`: Classify documents into query categories using LLM or semantic similarity.
 - `pat2vec.pat2vec_clustering.clustering.cluster_documents(df: pd.DataFrame, embedding_col: str='embedding', n_clusters: int | None=None, method: str='kmeans', min_df: int=2)`: Cluster documents using their embeddings.
+- `pat2vec.pat2vec_semantic.clustering.clustering.cluster_documents(df: pd.DataFrame, embedding_col: str='embedding', n_clusters: int | None=None, method: str='kmeans', min_df: int=2)`: Cluster documents using their embeddings.
 - `pat2vec.pat2vec_semantic.doctype.discover.cluster_to_query(df: pd.DataFrame, cluster_id: int | str, query_name: str | None=None, text_col: str='body_analysed', desc_col: str='document_description')`: Convert a cluster to a DocTypeQuery definition.
 - `pat2vec.util.post_processing_medcat.coerce_document_df_to_medcat_trainer_input(df: pd.DataFrame, text_column_value: str='body_analysed', name_value: str='_id')`: Prepares a DataFrame for MedCAT trainer input format.
 - `pat2vec.util.analysis.cohort_profile(df: pd.DataFrame, output_format: str='csv')`: Generate cohort profile report and export to specified format.
@@ -445,7 +498,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.joint_distribution_generator.validation.correlation_comparison.compare_categorical_joint(original_df: pd.DataFrame, cohort: list[dict[str, Any]], col1: str='source_table', col2: str='obscatalogmasteritem_displayname')`: Compare joint distribution of two categorical columns.
 - `pat2vec.joint_distribution_generator.validation.per_patient_comparison.compare_categorical_joint_distribution(original_df: pd.DataFrame, cohort: list[dict[str, Any]], col1: str='source_table', col2: str='obscatalogmasteritem_displayname')`: Compare joint distribution of two categorical columns per patient.
 - `pat2vec.joint_distribution_generator.validation.correlation_comparison.compare_correlations(original_df: pd.DataFrame, cohort: list[dict[str, Any]])`: Compare correlation structure between original and synthetic data.
-- `pat2vec.pat2vec_semantic.document_similarity.compare_document_fingerprints(fp1: str, fp2: str)`: Compare two document fingerprints for exact match.
+- `pat2vec.pat2vec_semantic.searching.document_similarity.compare_document_fingerprints(fp1: str, fp2: str)`: Compare two document fingerprints for exact match.
 - `pat2vec.util.evaluation_methods.compare_ipw_annotation_rows(dataframes: list[pd.DataFrame], columns_to_print: list[str] | None=None)`: Compares and prints differing rows from multiple annotation DataFrames.
 - `pat2vec.joint_distribution_generator.validation.per_patient_comparison.compare_patient_record_counts(original_df: pd.DataFrame, cohort: list[dict[str, Any]])`: Compare record counts per patient between original and synthetic data.
 - `pat2vec.joint_distribution_generator.validation.per_patient_comparison.compare_patient_time_spans(original_df: pd.DataFrame, cohort: list[dict[str, Any]], time_columns: dict[str, str] | None=None)`: Compare time spans between first and last records per patient.
@@ -453,16 +506,20 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.methods_annotation_regex.compile_patterns_cache(patterns: list[str])`: Pre-compiles regex patterns for performance.
 - `pat2vec.pat2vec_semantic.doctype.rules.compute_adaptive_threshold(scores: np.ndarray, query_name: str | None=None, percentile_base: float=75.0)`: Compute adaptive threshold based on score distribution characteristics.
 - `pat2vec.pat2vec_semantic.doctype.evaluate.compute_calibration_curve(scores: np.ndarray, labels: np.ndarray, n_bins: int=10)`: Compute calibration curve (ECE).
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.metrics.compute_classification_metrics(y_true: list[str], y_pred: list[str], labels: list[str] | None=None)`: Compute classification evaluation metrics.
 - `pat2vec.joint_distribution_generator.validation.correlation_comparison.compute_correlation_matrix(df: pd.DataFrame, numeric_columns: list[str] | None=None)`: Compute correlation matrix between numeric columns.
-- `pat2vec.pat2vec_semantic.document_similarity.compute_document_fingerprint(text: str)`: Compute SHA256 fingerprint for document text.
+- `pat2vec.pat2vec_semantic.searching.document_similarity.compute_document_fingerprint(text: str)`: Compute SHA256 fingerprint for document text.
 - `pat2vec.pat2vec_semantic.doctype.embed.compute_embed_scores(df: pd.DataFrame, query_name: str, embedder: DenseEmbedder, desc_col: str='document_description', text_col: str | None=None)`: Compute embedding-based scores for a query.
 - `pat2vec.pat2vec_get_methods.get_method_news.compute_feature_stats(data: pd.DataFrame, column: str, feature_name: str, config_obj: Any)`: Computes summary statistics for a feature column in the NEWS dataset.
-- `pat2vec.pat2vec_semantic.document_type_scoring.compute_likelihood_scores(documents_df: pd.DataFrame, queries: dict[str, str | list[str]], text_column: str='body_analysed', methods: list[str] | None=None, model_name: str='all-MiniLM-L6-v2', force_cpu: bool=True)`: Score documents against multiple queries using specified methods.
+- `pat2vec.pat2vec_semantic.searching.document_type_scoring.compute_likelihood_scores(documents_df: pd.DataFrame, queries: dict[str, str | list[str]], text_column: str='body_analysed', methods: list[str] | None=None, model_name: str='all-MiniLM-L6-v2', force_cpu: bool=True)`: Score documents against multiple queries using specified methods.
 - `pat2vec.pat2vec_semantic.doctype.preprocessing.compute_minhash(text: str, ngram_size: int=3)`: Compute MinHash shingles for a document.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.metrics.compute_multilabel_metrics(y_true: list[list[str]], y_pred: list[list[str]])`: Compute multi-label classification metrics.
 - `pat2vec.pat2vec_semantic.doctype.rules.compute_optimal_threshold(scores: np.ndarray, ground_truth_mask: np.ndarray | None=None, method: str='percentile')`: Compute optimal classification threshold based on score distribution.
 - `pat2vec.pat2vec_semantic.doctype.rules.compute_rule_scores(df: pd.DataFrame, query_name: str, text_col: str='body_analysed', desc_col: str='document_description', config: dict | None=None)`: Compute all rule-based scores for a query.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.metrics.compute_score_statistics(scores: list[float])`: Compute score distribution statistics.
 - `pat2vec.pat2vec_semantic.doctype.preprocessing.compute_text_hash(text: str)`: Compute SHA256 hash of normalized text for exact deduplication.
 - `pat2vec.pat2vec_semantic.doctype.rules.compute_thresholds_per_query(results_df: pd.DataFrame, query_names: list[str], method: str='adaptive')`: Compute optimal thresholds for each query type adaptively.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.evaluation.metrics.compute_top_k_accuracy(ranked_labels: list[list[str]], true_labels: list[str], k: int=3)`: Compute top-k accuracy.
 - `pat2vec.util.patient_identifier_conversion.convert_client_idcode_to_nhs_number(client_idcodes: list[str], pat2vec_obj)`: Convert a list of client_idcodes (hospital numbers) to NHS numbers using epr_documents.
 - `pat2vec.util.methods_get.convert_date(date_string: str)`: Converts a date string in 'YYYY-MM-DD' format to a datetime object.
 - `pat2vec.util.patient_identifier_conversion.convert_durable_key_to_hospital_numbers(durable_key: str, pat2vec_obj)`: Convert a durable key to its corresponding hospital numbers.
@@ -499,13 +556,17 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.batch_factory.create_empty_reports_batch()`: Create an empty reports batch DataFrame with required columns.
 - `pat2vec.util.batch_factory.create_empty_textual_obs_batch()`: Create an empty textual observation batch DataFrame with required columns.
 - `pat2vec.util.error_handling.create_error_with_url(base_error: type[PAT2VECCUSTOMERROR], message: str, error_code_prefix: str | None=None)`: Factory function to create errors with default documentation URLs.
+- `pat2vec.pat2vec_semantic.document_retrieval.integration.create_evaluator_from_merged_output(csv_path: str | Path, text_column: str='body_analysed', label_column: str='document_description')`: Create test queries and ground truth from merged batch output.
 - `pat2vec.util.methods_get.create_folders(all_patient_list: list[str], config_obj: Any=None)`: Creates folders for each patient in the specified paths.
 - `pat2vec.util.methods_get.create_folders_annot_csv_wrapper(config_obj: Any=None)`: Creates folders locally or remotely based on the configuration.
 - `pat2vec.util.methods_get.create_folders_for_pat(patient_id: str, config_obj: Any=None)`: Creates folders for a single patient in the specified paths.
 - `pat2vec.pat2vec_semantic.doctype.pipeline.create_fusion_model()`: Create a default fusion model that combines scored stages.
 - `pat2vec.util.migrate_to_db.create_indexes(engine, schema_name, table_name, index_columns)`: Creates an index on the specified table and columns, if it doesn't already exist.
+- `pat2vec.pat2vec_semantic.benchmarks.modernbert_finetune_benchmark.create_label_definitions(selected_labels: list[str])`: Create label definitions for fine-tuning.
 - `pat2vec.util.methods_get.create_local_folders(config_obj: Any=None)`: Creates local project directories for storing intermediate files.
 - `pat2vec.util.medcat_misc_methods.create_ner_results_dataframe(fps, fns, tps, cui_prec, cui_rec, cui_f1, cui_counts, cat=None)`: Creates a Pandas DataFrame from NER evaluation dictionaries.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.pair_generator.create_nli_sample(text: str, label_def: dict[str, Any], is_entailment: bool=True)`: Create an NLI training sample.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.pair_generator.create_positive_pair(text: str, label_or_desc: str | dict, description: str | None=None)`: Create a positive (text, description) pair.
 - `pat2vec.util.presentation_methods.create_powerpoint_from_images(folder_path: str)`: Create a PowerPoint presentation from images in a specified folder.
 - `pat2vec.util.presentation_methods.create_powerpoint_from_images_group(folder_path: str)`: Creates a PowerPoint presentation by grouping images in a folder.
 - `pat2vec.util.presentation_methods.create_powerpoint_slides(images: list[str], folder_path: str, output_path: str)`: Creates a PowerPoint presentation with one image per slide.
@@ -527,7 +588,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.pat2vec_semantic.doctype.textual_patterns.detect_temporal_markers(text: str, date_patterns: list[str])`: Detect temporal markers in text.
 - `pat2vec.util.dummy_data_generation.epic.clinical_notes.determine_document_date(admission_date: datetime | None, note_type: str, global_start_dt: datetime, global_end_dt: datetime)`: Determines realistic document creation date based on note type and context.
 - `pat2vec.pat2vec_search.data_helper_functions.df_column_uniquify(df: pd.DataFrame)`: Ensures all column names in a DataFrame are unique.
-- `pat2vec.pat2vec_semantic.document_discovery.discover_document_families(documents_df: pd.DataFrame, method: str='hdbscan', text_column: str='body_analysed', **kwargs)`: Convenience function for document clustering.
+- `pat2vec.pat2vec_semantic.searching.document_discovery.discover_document_families(documents_df: pd.DataFrame, method: str='hdbscan', text_column: str='body_analysed', **kwargs)`: Convenience function for document clustering.
 - `pat2vec.pat2vec_semantic.doctype.discover.discover_types(df: pd.DataFrame, embedder: Any, min_cluster_size: int=5, max_clusters: int | None=None)`: Discover document types using clustering on embeddings.
 - `pat2vec.util.methods_annotation_json_to_dataframe.docs_to_dataframe(items: Iterable[tuple[dict[str, Any], pd.Series, str]], **kwargs: Any)`: Batch helper: (json_data, doc, patient_id) triples -> ONE DataFrame.
 - `pat2vec.util.pre_processing.draw_document_samples(df: pd.DataFrame, n: int)`: Draws n random samples for each unique 'search_term' in a DataFrame.
@@ -542,13 +603,17 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.pat2vec_semantic.doctype.rules.estimate_prediction_confidence(score: float, scores_distribution: np.ndarray, query_scores: np.ndarray | None=None, method: str='distribution')`: Estimate confidence for a prediction based on score distribution.
 - `pat2vec.pat2vec_semantic.doctype.evaluate.evaluate(df: pd.DataFrame, query_names: list[str], label_col: str='label', score_cols_prefix: str='doctype_score')`: Evaluate classification results against gold labels.
 - `pat2vec.joint_distribution_generator.validation.correlation_comparison.evaluate_distribution_fidelity(original_df: pd.DataFrame, cohort: list[dict[str, Any]])`: Comprehensive evaluation of how well synthetic data matches original.
+- `pat2vec.pat2vec_semantic.document_retrieval.evaluation.evaluate_held_out_document_types(retriever: SemanticRetriever, all_queries: dict[str, list[int]], held_out_queries: list[str], k_values: list[int]=None)`: Evaluate retrieval performance on held-out document types.
+- `pat2vec.pat2vec_semantic.document_retrieval.evaluation.evaluate_model_comparison(pretrained_retriever: SemanticRetriever, fine_tuned_retriever: SemanticRetriever, query_to_relevant_docs: dict[str, list[int]], test_queries: list[str])`: Compare retrieval performance of pretrained vs fine-tuned models.
 - `pat2vec.joint_distribution_generator.validation.per_patient_comparison.evaluate_per_patient_fidelity(original_df: pd.DataFrame, cohort: list[dict[str, Any]], numeric_columns: list[str] | None=None)`: Comprehensive per-patient fidelity evaluation.
+- `pat2vec.pat2vec_semantic.document_retrieval.integration.evaluate_retrieval_system(csv_path: str | Path, trained_retriever: SemanticRetriever, pretrained_retriever: SemanticRetriever | None=None)`: Evaluate retrieval system using existing document types as queries.
 - `pat2vec.util.shared_search_impl.execute_search(cohort_searcher_with_terms_and_search, client_id_codes, time_field, fields_list, index_name, search_string, output_filename=None, overwrite=False, config_obj=None, id_field_name=None)`:
 - `pat2vec.util.methods_get.exist_check(path: str, config_obj: Any=None)`: Checks if a file or directory exists, either locally or remotely.
 - `pat2vec.pat2vec_clustering.clustering.explain_clusters(clusters_df: pd.DataFrame, n_top_clusters: int=5)`: Generate natural language explanations for top clusters.
+- `pat2vec.pat2vec_semantic.clustering.clustering.explain_clusters(clusters_df: pd.DataFrame, n_top_clusters: int=5)`: Generate natural language explanations for top clusters.
 - `pat2vec.pat2vec_semantic.doctype.calibrate.export_for_labelling(df: pd.DataFrame, scores_dict: dict[str, np.ndarray], n_samples: int=100, strategy: str='uncertainty', query_names: list[str] | None=None, output_path: str | pathlib.Path | None=None)`: Export documents for manual labeling.
 - `pat2vec.orchestration.export_result_json(result: dict[str, Any], output_path: str)`: Export orchestration result to JSON file for external tool consumption.
-- `pat2vec.pat2vec_semantic.document_type_scoring.export_scored_documents(scored_df: pd.DataFrame, output_path: str, include_scores: list[str] | None=None)`: Export scored documents to CSV with optional score filtering.
+- `pat2vec.pat2vec_semantic.searching.document_type_scoring.export_scored_documents(scored_df: pd.DataFrame, output_path: str, include_scores: list[str] | None=None)`: Export scored documents to CSV with optional score filtering.
 - `pat2vec.util.simplified_api.build_methods.extract_all_features_simple(db_path: str, proj_name: str='project')`: Extract all patient features by running the pat2vec pipeline.
 - `pat2vec.joint_distribution_generator.validation.per_patient_comparison.extract_cohort_patient_records(cohort: list[dict[str, Any]])`: Extract records from cohort structure grouped by patient.
 - `pat2vec.util.dummy_data_generation.generator_helpers.extract_date_range(date_string: str)`: Extracts a date range from a string.
@@ -567,6 +632,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.methods_annotation_regex.extract_regex_matches(df: pd.DataFrame, terms: list[str], text_column: str='body_analysed', return_all: bool=False, case_sensitive: bool=False)`: Extracts actual matched strings from a DataFrame's text column.
 - `pat2vec.util.dummy_data_generation.generator_helpers.extract_search_term_obscatalogmasteritem_displayname(search_string: str)`: Extracts a search term from an 'obscatalogmasteritem_displayname' query.
 - `pat2vec.util.get_dummy_data_cohort_searcher.extract_search_term_obscatalogmasteritem_displayname(search_string: str)`: Extracts a search term from an 'obscatalogmasteritem_displayname' query.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.preprocessing.text_cleaner.extract_section_headers(text: str)`: Extract section headers from clinical document text.
 - `pat2vec.pat2vec_semantic.doctype.section_classify.extract_section_headers_dynamic(text: str)`: Extract section headers and their content from clinical text.
 - `pat2vec.pat2vec_semantic.doctype.section_patterns.extract_section_headers_dynamic(text: str, custom_sections: list[str] | None=None)`: Extract section headers and content from clinical text.
 - `pat2vec.util.patient_identifier_conversion.extract_source_id(source_id_str: str)`: Extract Source ID from a formatted string.
@@ -585,8 +651,10 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.capabilities.find(query: str, limit: int=15)`:
 - `pat2vec.pat2vec_search.matcher.find_all_matches(text: str, patterns: dict[str, str])`: Finds all matches for a dictionary of regex patterns within a given text.
 - `pat2vec.pat2vec_clustering.clustering.find_cluster_neighbors(df: pd.DataFrame, cluster_col: str='cluster', embedding_col: str='embedding', top_n: int=3)`: Find documents that bridge clusters (borderline cases).
+- `pat2vec.pat2vec_semantic.clustering.clustering.find_cluster_neighbors(df: pd.DataFrame, cluster_col: str='cluster', embedding_col: str='embedding', top_n: int=3)`: Find documents that bridge clusters (borderline cases).
 - `pat2vec.util.clinical_note_splitter.find_date(txt: str, original_update_time_value: Timestamp | None=None, reg: str='Entered on -', window: int=50, verbosity: int=0)`: Finds and extracts date-stamped text chunks from a larger text body.
-- `pat2vec.pat2vec_semantic.document_type_discovery.find_document_types(documents_df: pd.DataFrame, type_queries: dict[str, str | list[str]], text_column: str='body_analysed')`: Find and score documents matching specified types using semantic search.
+- `pat2vec.pat2vec_semantic.searching.document_type_discovery.find_document_types(documents_df: pd.DataFrame, type_queries: dict[str, str | list[str]], text_column: str='body_analysed')`: Find and score documents matching specified types using semantic search.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_matcher.find_matching_labels(text: str, registry: Any, threshold: float=0.8)`: Find labels whose names match text content.
 - `pat2vec.pat2vec_semantic.doctype.calibrate.fit_calibration_models(scores_dict: dict[str, np.ndarray], labels: np.ndarray)`: Fit calibration models for each query.
 - `pat2vec.pat2vec_semantic.doctype.rules.fuse_rule_scores(scores_dict: dict[str, np.ndarray], weights: dict[str, float] | None=None)`: Fuse multiple rule score arrays into a single score.
 - `pat2vec.util.dummy_data_generation.epic.clinical_notes.generate_age_appropriate_conditions(specialty: str, patient_age: int)`: Generates age-appropriate medical conditions based on specialty and age bracket.
@@ -641,6 +709,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.get_dummy_data_cohort_searcher.generate_epr_documents_personal_data(num_rows: int, entered_list: list[str], global_start_year: int, global_start_month: int, global_start_day: int=1, global_end_year: int=2023, global_end_month: int=12, global_end_day: int=31, fields_list: list[str] | None=None)`: Generates dummy personal data for the 'epr_documents' index (demographics).
 - `pat2vec.util.dummy_data_generation.epic.patients.generate_gender_population_balanced(female_fraction: float=0.51)`: Generates gender with population-balanced distribution.
 - `pat2vec.util.dummy_data_generation.epic.clinical_notes.generate_generic_note(specialty: str, note_type: str)`: Generates a generic clinical note when specific templates are unavailable.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.training.pair_generator.generate_hard_negative(label_def: dict[str, Any], registry: LabelRegistry)`: Generate a hard negative example for contrastive learning.
 - `pat2vec.util.get_dummy_data_cohort_searcher.generate_height_data(num_rows: int, entered_list: list[str], global_start_year: int, global_start_month: int, global_start_day: int=1, global_end_year: int=2023, global_end_month: int=12, global_end_day: int=31, fields_list: list[str]=BMI_FIELDS, base_date: datetime | None=None)`: Generates dummy data for Height observations.
 - `pat2vec.util.dummy_data_generation.observations.hospital_site.generate_hospital_site_data(num_rows: int, entered_list: list[str], global_start_year: int, global_start_month: int, global_end_year: int=2023, global_end_month: int=12, global_start_day: int=1, global_end_day: int=31, fields_list: list[str] | None=None)`: Generates dummy data for hospital site observations with realistic patterns.
 - `pat2vec.util.get_dummy_data_cohort_searcher.generate_hospital_site_data(num_rows: int, entered_list: list[str], global_start_year: int, global_start_month: int, global_start_day: int=1, global_end_year: int=2023, global_end_month: int=12, global_end_day: int=31, fields_list: list[str] | None=None)`: Generates dummy data for hospital site observations.
@@ -670,7 +739,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.generate_elastic_schema.generate_schema_from_cluster(indices: list[str] | None=None, output_file: str='elastic_schemas.json')`: Generates index schemas (mappings and settings) from the connected Elasticsearch cluster.
 - `pat2vec.util.dummy_data_generation.observations.smoking.generate_smoking_data(num_rows: int, entered_list: list[str], global_start_year: int, global_start_month: int, global_end_year: int, global_end_month: int, global_start_day: int=1, global_end_day: int=31, fields_list: list[str]=SMOKING_FIELDS)`: Generates dummy data for smoking status observations with realistic clinical patterns.
 - `pat2vec.util.get_dummy_data_cohort_searcher.generate_smoking_data(num_rows: int, entered_list: list[str], global_start_year: int, global_start_month: int, global_start_day: int=1, global_end_year: int=2023, global_end_month: int=12, global_end_day: int=31, fields_list: list[str]=SMOKING_FIELDS)`: Generates dummy data for smoking status observations.
-- `pat2vec.pat2vec_semantic.document_type_scoring.generate_summary_statistics(scored_df: pd.DataFrame, query_names: list[str])`: Generate summary statistics for document type scoring results.
+- `pat2vec.pat2vec_semantic.searching.document_type_scoring.generate_summary_statistics(scored_df: pd.DataFrame, query_names: list[str])`: Generate summary statistics for document type scoring results.
 - `pat2vec.util.get_dummy_data_cohort_searcher.generate_synthetic_clinical_note(client_idcode: str)`: Generates a synthetic clinical note with varied mentions for annotation testing.
 - `pat2vec.util.dummy_data_generation.generator_helpers.generate_uuid(prefix: str, length: int=7)`: Generates a UUID-like string with a given prefix.
 - `pat2vec.util.get_dummy_data_cohort_searcher.generate_uuid(prefix: str, length: int=7)`: Generates a UUID-like string with a given prefix.
@@ -686,14 +755,15 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.testing_helpers.halt_if_production_credentials(credentials_path: str | None=None, testing_mode: bool | None=None, config_obj: object | None=None, cs_object: object | None=None)`: Check if credentials might point to a REAL/production Elasticsearch cluster.
 - `pat2vec.util.elasticsearch_methods.handle_inconsistent_dtypes(df: pd.DataFrame)`: Handles inconsistent data types in a DataFrame's columns.
 - `pat2vec.util.health_check.health_endpoint(es_client: Any | None=None, db_connection_string: str | None=None)`: Generate comprehensive health check response for API endpoints.
-- `pat2vec.pat2vec_semantic.hybrid_ranking.hybrid_search_fusion(*results_dfs: pd.DataFrame, method: str='rrf', weights: dict[str, float] | None=None)`: Convenience function for merging and ranking multiple search results.
+- `pat2vec.pat2vec_semantic.searching.hybrid_ranking.hybrid_search_fusion(*results_dfs: pd.DataFrame, method: str='rrf', weights: dict[str, float] | None=None)`: Convenience function for merging and ranking multiple search results.
 - `pat2vec.pat2vec_semantic.doctype.calibrate.import_labels(df: pd.DataFrame)`: Import labels from labeling session.
 - `pat2vec.util.post_processing_dataframe.impute_dataframe(df: pd.DataFrame, verbose: bool=True, datetime_column: str='datetime', patient_column: str='client_idcode', forward: bool=True, backward: bool=True, mean_impute: bool=True)`: Imputes missing numeric values in a DataFrame based on patient ID and temporal order.
 - `pat2vec.util.post_processing_dataframe.impute_datetime(df: pd.DataFrame, datetime_column: str='datetime', patient_column: str='client_idcode', forward: bool=True, backward: bool=True, mean_impute: bool=True, verbose: bool=False)`: Imputes missing datetime values based on temporal order within patient groups.
+- `pat2vec.pat2vec_semantic.document_labeller.label_normalizer.infer_coarse_label(desc: str)`: Infer the coarse category from a fine-grained label.
 - `pat2vec.util.elasticsearch_methods.ingest_data_to_elasticsearch(temp_df: pd.DataFrame, index_name: str, index_mapping: dict[str, Any] | None=None, replace_index: bool=False, es_client: Elasticsearch | None=None)`: Ingests data from a DataFrame into Elasticsearch with error handling.
 - `pat2vec.pat2vec_search.cogstack_search_methods.initialize_cogstack_client(config_obj=None)`: Initializes the global CogStack Elasticsearch client instance.
 - `pat2vec.util.processing_state.initialize_existing_patient_state_batch(engine: Engine, patient_ids: list[str], feature_types: list[str])`: Initialize processing state for existing patients in bulk.
-- `pat2vec.pat2vec_semantic.document_type_discovery.integrate_document_types_and_families(documents_df: pd.DataFrame, type_queries: dict[str, str | list[str]], text_column: str='body_analysed')`: Combine supervised classification and unsupervised clustering.
+- `pat2vec.pat2vec_semantic.searching.document_type_discovery.integrate_document_types_and_families(documents_df: pd.DataFrame, type_queries: dict[str, str | list[str]], text_column: str='body_analysed')`: Combine supervised classification and unsupervised clustering.
 - `pat2vec.util.dummy_data_generation.generator_helpers.is_safe_host(h: str)`: True for loopback/private IPs, known local names, and our own test container.
 - `pat2vec.pat2vec_semantic.doctype.calibrate.isotonic_calibration(scores: np.ndarray, labels: np.ndarray)`: Fit isotonic regression for score calibration.
 - `pat2vec.util.pre_get_drug_treatment_docs.iterative_drug_treatment_search(pat2vec_obj: Any, search_terms: list[str], output_file_path: str, verbose: int=0, all_fields: bool=False, column_fields_to_match: list[str] | None=None, drop_duplicates: bool=True, overwrite: bool=False)`: Iteratively searches for drug records and saves them to a CSV file.
@@ -720,11 +790,26 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.capabilities.list_all()`:
 - `pat2vec.pat2vec_search.cogstack_search_methods.list_chunker(entered_list: list[Any])`: Splits a list into smaller chunks of up to 10,000 elements.
 - `pat2vec.util.methods_get.list_dir_wrapper(path: str, config_obj: Any=None)`: Lists the contents of a directory, either locally or remotely via SFTP.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.models.model_loader.load_classifier_model(model_name: str=MODEL_NAME, cache_dir: str | Path | None=None)`: Load ModernBERT zero-shot classification pipeline.
+- `pat2vec.pat2vec_semantic.document_retrieval.config.load_config_from_dict(config_dict: dict[str, Any])`: Create RetrievalConfig from dictionary (e.g., loaded from JSON/YAML).
+- `pat2vec.pat2vec_semantic.document_retrieval.model_loader.load_embedding_model(model_name: str | None=None, force_cpu: bool=True)`: Convenience function to create configured ModelLoader instance.
+- `pat2vec.pat2vec_semantic.document_retrieval.config.load_indexing_config_from_dict(config_dict: dict[str, Any])`: Create IndexingConfig from dictionary.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_loader.load_labels_from_json(filepath: str | Path)`: Load label definitions from JSON file.
+- `pat2vec.pat2vec_semantic.document_retrieval.integration.load_merged_batch_documents(csv_path: str | Path, text_column: str='body_analysed', label_column: str='document_description')`: Load documents from pat2vec merged batch output.
 - `pat2vec.util.post_processing_build_methods.load_merged_epr_mct_annots(config_obj: Any, all_pat_list: list[str], nrows: int | None=None, deduplicate: bool=False)`: Loads merged EPR and MCT annotations.
+- `pat2vec.pat2vec_semantic.document_labeller.config.load_ollama_config()`: Load Ollama configuration from .env file.
 - `pat2vec.orchestration.load_result_json(output_path: str)`: Load previously exported orchestration result from JSON file.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_loader.load_standard_labels()`: Load standard medical document label definitions.
+- `pat2vec.pat2vec_semantic.document_retrieval.config.load_training_config_from_dict(config_dict: dict[str, Any])`: Create TrainingConfig from dictionary.
 - `pat2vec.util.error_handling.log_and_continue(decorated_func: Callable | None=None)`: Decorator to catch errors and continue execution with logging.
 - `pat2vec.capabilities.main()`:
 - `pat2vec.joint_distribution_generator.cli.cli.main()`: Main entry point for CLI.
+- `pat2vec.pat2vec_semantic.benchmarks.cluster_llm_label_benchmark.main()`:
+- `pat2vec.pat2vec_semantic.benchmarks.document_classification_benchmark.main()`:
+- `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_benchmark.main()`:
+- `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_finetune_benchmark.main()`:
+- `pat2vec.pat2vec_semantic.benchmarks.modernbert_benchmark.main()`:
+- `pat2vec.pat2vec_semantic.benchmarks.modernbert_finetune_benchmark.main()`:
 - `pat2vec.pat2vec_main_methods.main_batch.main_batch(current_pat_client_id_code, target_date_range, batches=None, config_obj=None, stripped_list_start=None, t=None, cohort_searcher_with_terms_and_search=None, cat=None)`: Orchestrates the feature extraction process for a single patient within a specific time window.
 - `pat2vec.util.medcat_misc_methods.manually_label_annotation_df(df: pd.DataFrame, file_path: str='human_labels.csv', confirmatory: bool=False, verbose: bool=False, filter_codes_list: list[list[str]] | None=None)`: Interactively labels an annotation DataFrame.
 - `pat2vec.util.processing_state.mark_patient_completed(engine: Engine, patient_id: str)`: Mark all feature types as completed for a patient.
@@ -759,6 +844,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.post_processing_build_methods.merge_hosp_site_csv(all_pat_list: list[str], config_obj: Any, overwrite: bool=False, chunk_size: int=500)`: Merge all hospital site data.
 - `pat2vec.util.post_processing_build_methods.merge_news_csv(all_pat_list: list[str], config_obj: Any, overwrite: bool=False, chunk_size: int=500)`: Merge all NEWS data (files or DB) that match the patient list.
 - `pat2vec.util.post_processing_build_methods.merge_reports_csv(all_pat_list: list[str], config_obj: Any, overwrite: bool=False, chunk_size: int=1)`: Merge all reports data (files or DB) that match the patient list.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_matcher.merge_similar_labels(labels: list[str], registry: Any)`: Remove duplicate or similar labels from list.
 - `pat2vec.util.post_processing_build_methods.merge_smoking_csv(all_pat_list: list[str], config_obj: Any, overwrite: bool=False, chunk_size: int=500)`: Merge all smoking status data.
 - `pat2vec.util.post_processing_build_methods.merge_textual_obs_csv(all_pat_list: list[str], config_obj: Any, overwrite: bool=False, chunk_size: int=1)`: Merge all textual observations data (files or DB) that match the patient list.
 - `pat2vec.util.post_processing_build_methods.merge_vte_status_csv(all_pat_list: list[str], config_obj: Any, overwrite: bool=False, chunk_size: int=500)`: Merge all VTE status data.
@@ -781,8 +867,19 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.methods_annotation.multi_annots_to_df_textual_obs(current_pat_client_id_code: str, pat_batch: pd.DataFrame, multi_annots: list[dict[str, Any]], config_obj: Any, t: Any, text_column: str='textualObs', time_column: str='basicobs_entered', include_text_sample: bool=False, full_doc: bool=False, guid_column: str='basicobs_guid')`: Converts MedCAT annotations for textual observations to a DataFrame and saves it (file or DB).
 - `pat2vec.pat2vec_search.nearest.nearest(date: datetime, lookup_dates_and_values: pd.DataFrame, date_col: str, value_col: str, max_time_before: timedelta=timedelta(weeks=6), max_time_after: timedelta=timedelta(weeks=50))`: Finds the nearest date and its corresponding value within a time range.
 - `pat2vec.util.helper_functions.normalize_datetime_column(series: pd.Series)`: Convert timezone-aware datetimes to UTC-naive strings for SQLite compatibility.
+- `pat2vec.pat2vec_semantic.benchmarks.cluster_llm_label_benchmark.normalize_document_description(desc: str)`: Normalize document descriptions to canonical forms.
+- `pat2vec.pat2vec_semantic.benchmarks.document_classification_benchmark.normalize_document_description(desc: str)`: Normalize document descriptions to canonical forms.
+- `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_benchmark.normalize_document_description(desc)`: Normalize document descriptions to canonical forms.
+- `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_finetune_benchmark.normalize_document_description(desc: str)`: Normalize document descriptions to canonical forms.
+- `pat2vec.pat2vec_semantic.benchmarks.modernbert_benchmark.normalize_document_description(desc: str)`: Normalize document descriptions to canonical forms.
+- `pat2vec.pat2vec_semantic.benchmarks.modernbert_finetune_benchmark.normalize_document_description(desc: str)`: Normalize document descriptions to canonical forms.
+- `pat2vec.pat2vec_semantic.document_labeller.label_normalizer.normalize_document_description(desc: str)`: Normalize document descriptions to canonical coarse-level forms.
+- `pat2vec.pat2vec_semantic.document_labeller.preprocessing.normalize_document_description(desc)`: Normalize document descriptions to canonical forms.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_matcher.normalize_label_name(name: str)`: Normalize label name for comparison.
+- `pat2vec.pat2vec_semantic.document_labeller.label_normalizer.normalize_labels_in_dataframe(df: pd.DataFrame, column: str='document_description')`: Normalize all labels in a DataFrame column.
 - `pat2vec.pat2vec_semantic.doctype.embed.normalize_scores_percentile(scores: np.ndarray, q_low: float=5.0, q_high: float=95.0)`: Normalize scores using percentile-based scaling.
 - `pat2vec.pat2vec_semantic.doctype.preprocessing.normalize_whitespace(text: str)`: Normalize whitespace in text (collapse spaces, trim).
+- `pat2vec.pat2vec_semantic.document_labeller.preprocessing.normalize_whitespace(text: str)`: Normalize whitespace in text.
 - `pat2vec.util.post_processing_build_methods.optimize_dtypes(df: pd.DataFrame)`: Downcasts numeric columns to save memory.
 - `pat2vec.util.medcat_misc_methods.parse_medcat_trainer_project_json(json_path: str)`: Parses a MedCAT trainer project JSON into a structured DataFrame.
 - `pat2vec.util.methods_annotation_json_to_dataframe.parse_meta_anns(meta_anns: dict[str, Any])`: Parse Time / Presence / Subject(/Experiencer) meta-annotations.
@@ -793,6 +890,7 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.pat2vec_get_methods.get_method_drugs.prepare_drug_datetime(drug_data: pd.DataFrame)`: Prepares datetime information for drug orders.
 - `pat2vec.pat2vec_get_methods.get_method_hosp_site.prepare_hospital_site_data(raw_data: pd.DataFrame)`: Filter to valid CORE_HospitalSite records and drop rows with missing values.
 - `pat2vec.pat2vec_get_methods.get_method_smoking.prepare_smoking_data(raw_data: pd.DataFrame)`: Keeps only CORE_SmokingStatus rows that have a status value.
+- `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_finetune_benchmark.prepare_training_pairs(df: pd.DataFrame, text_column: str='body_analysed', label_column: str='document_description', max_pairs_per_class: int=10)`: Prepare positive training pairs from documents by class.
 - `pat2vec.pat2vec_get_methods.get_method_vte_status.prepare_vte_data(raw_data: pd.DataFrame)`: Keeps only the CORE_VTE_STATUS rows.
 - `pat2vec.pat2vec_semantic.doctype.preprocessing.preprocess_description(description: str)`: Normalize document description/title.
 - `pat2vec.joint_distribution_generator.validation.comprehensive.print_comprehensive_validation(results: dict[str, Any])`: Print comprehensive validation results.
@@ -817,26 +915,37 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.testing_helpers.read_test_data(file_path: str)`: Reads data from a CSV file into a pandas DataFrame.
 - `pat2vec.util.medcat_misc_methods.recreate_json(df: pd.DataFrame, output_file: str | None=None)`: Converts an exported MedCAT trainer DataFrame back to a training JSON.
 - `pat2vec.util.methods_annotation_regex.regex_pattern_classification(df: pd.DataFrame, terms: list[str], text_column: str='body_analysed', threshold: int=1)`: Creates binary flags for pattern presence/absence.
-- `pat2vec.pat2vec_semantic.filters.register_pandas_filters()`: Register pandas DataFrame accessor for natural filter syntax.
+- `pat2vec.pat2vec_semantic.searching.filters.register_pandas_filters()`: Register pandas DataFrame accessor for natural filter syntax.
 - `pat2vec.pat2vec_semantic.doctype.queries.register_standard_query(query: DocTypeQuery)`: Register a standard query for reuse.
+- `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_benchmark.remap_basicobs_to_description(df, description_column='document_description')`: Remap basicobs_itemname_analysed columns to document_description if empty.
 - `pat2vec.util.post_processing_annotations.remove_file_from_paths(current_pat_idcode: str, project_name: str='new_project', verbosity: int=0, config_obj: Any | None=None)`: Removes patient-specific data from various predefined project paths or database tables.
 - `pat2vec.util.dummy_data_generation.epic.clinical_notes.replace_condition_in_template(template: str, condition: str)`: Replaces placeholder conditions in a template with realistic medical terms.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_matcher.resolve_label_from_text(text: str, registry: Any)`: Try to match document text to a known label.
+- `pat2vec.pat2vec_semantic.document_retrieval.retriever.retrieve_by_document_type(document_type_description: str, indexer: DocumentIndexer, top_k: int=10)`: Retrieve documents matching a document type description.
 - `pat2vec.util.methods_post_get.retrieve_pat_annotations(current_pat_client_idcode: str, config_obj: Any=None)`: Concatenates EPR and MCT annotation data for a single patient.
 - `pat2vec.util.post_processing_annotations.retrieve_pat_annots_mct_epr(client_idcode: str, config_obj: Any, columns_epr: list[str] | None=None, columns_mct: list[str] | None=None, columns_to: list[str] | None=None, columns_report: list[str] | None=None, columns_epic_imaging_reports: list[str] | None=None, columns_epic_medical_history: list[str] | None=None, columns_epic_orders: list[str] | None=None, columns_epic_clinical_notes: list[str] | None=None, columns_epic_clinical_notes_appointments: list[str] | None=None, columns_epic_lab_results: list[str] | None=None, merge_columns: bool=True)`: Retrieves and merges annotation data for a single patient from multiple sources (files or database).
 - `pat2vec.util.post_processing_build_methods.retrieve_pat_bloods(client_idcode: str, config_obj: Any)`: Retrieve bloods data for the given client_idcode (from file or DB).
 - `pat2vec.util.post_processing_build_methods.retrieve_pat_docs_mct_epr(client_idcode: str, config_obj: Any, columns_epr: list[str] | None=None, columns_mct: list[str] | None=None, columns_to: list[str] | None=None, columns_report: list[str] | None=None, columns_epic_imaging_reports: list[str] | None=None, columns_epic_medical_history: list[str] | None=None, columns_epic_clinical_notes: list[str] | None=None, columns_epic_clinical_notes_appointments: list[str] | None=None, columns_epic_orders: list[str] | None=None, columns_epic_lab_results: list[str] | None=None, merge_columns: bool=True)`: Retrieves and merges document data for a patient from multiple sources (file or DB).
 - `pat2vec.util.post_processing_build_methods.retrieve_pat_epr_docs(client_idcode: str, config_obj: Any)`: Retrieve EPR documents data for the given client_idcode (from file or DB).
 - `pat2vec.util.retrieve_data.retrieve_patient_data(client_idcode: str, data_type: str, config_obj: Any, cohort_searcher_with_terms_and_search: Any | None=None)`: Retrieves patient data based on data type and storage backend configuration.
+- `pat2vec.pat2vec_semantic.document_retrieval.retriever.retrieve_similar_documents(query: str, indexer: DocumentIndexer, top_k: int=10)`: Convenience function for semantic document retrieval.
 - `pat2vec.util.error_handling.retry_with_exponential_backoff(max_retries: int=3, base_delay: float=1.0, max_delay: float=60.0, jitter: bool=True, retryable_exceptions: tuple[type[Exception], ...]=(ExternalServiceError, TimeoutError))`: Decorator for retrying operations with exponential backoff.
 - `pat2vec.pat2vec_semantic.doctype.rerank.route_to_judge(df: pd.DataFrame, fused_scores: list[float] | tuple[float, ...], low_threshold: float=0.25, high_threshold: float=0.75)`: Determine which documents should be routed to the LLM judge.
 - `pat2vec.util.methods_annotation_json_to_dataframe.rows_to_dataframe(rows: Iterable[tuple], time_column: str='updatetime', guid_column: str='document_guid')`: Build the DataFrame once from tuples (empty frame if no rows).
 - `pat2vec.cli.run(config: str, output: str | None, quiet: bool)`: Execute a feature extraction workflow from a configuration file.
 - `pat2vec.orchestration.run_batch(config_obj: Any, patient_batches: list[list[str]])`: Process multiple patient batches sequentially with aggregated results.
+- `pat2vec.pat2vec_semantic.run_battery.run_battery_from_pat2vec(all_patient_list: list[Any], config_obj: Any, queries: list[str], overwrite_merged: bool=False, **kwargs: Any)`: Run semantic battery starting from pat2vec patient list.
+- `pat2vec.pat2vec_semantic.benchmarks.cluster_llm_label_benchmark.run_cluster_llm_label_benchmark(csv_path: str | Path, output_path: str | Path='/tmp/cluster_labeller_results.json', text_column: str='body_analysed', description_column: str='document_description', n_clusters: int | None=None, use_llm: bool=False)`: Run cluster-based LLM document labelling benchmark.
+- `pat2vec.pat2vec_semantic.benchmarks.document_classification_benchmark.run_document_classification_benchmark(csv_path: str | Path, output_path: str | Path='/tmp/document_classification_results.json', text_column: str='body_analysed', description_column: str='document_description', test_size: float=0.2, random_state: int=42, n_selected_labels: int=10)`: Run document classification benchmark on synthetic data.
 - `pat2vec.util.dummy_data_generation.sequence_generators.run_generate_patient_timeline_and_append(n: int=10, output_path: str=os.path.join('test_files', 'dummy_timeline.csv'))`: Generates and appends dummy patient timelines to a CSV file.
 - `pat2vec.util.get_dummy_data_cohort_searcher.run_generate_patient_timeline_and_append(n: int=10, output_path: str=os.path.join('test_files', 'dummy_timeline.csv'))`: Generates and appends dummy patient timelines to a CSV file.
 - `pat2vec.util.database_migrations.run_migrations(engine_url: str)`: Run all pending migrations.
+- `pat2vec.pat2vec_semantic.benchmarks.modernbert_benchmark.run_modernbert_benchmark(csv_path: str | Path, output_path: str | Path=Path(__file__).resolve().parent / 'modernbert_results.json', text_column: str='body_analysed', description_column: str='document_description', test_size: float=0.2, random_state: int=42, n_selected_labels: int=10)`: Run ModernBERT document classification benchmark on synthetic data.
+- `pat2vec.pat2vec_semantic.benchmarks.modernbert_finetune_benchmark.run_modernbert_finetune_benchmark(csv_path: str | Path, output_path: str | Path='/tmp/fine_tuning_results.json', text_column: str='body_analysed', description_column: str='document_description', test_size: float=0.2, random_state: int=42, n_selected_labels: int=10)`: Run ModernBERT fine-tuning benchmark on synthetic data.
 - `pat2vec.orchestration.run_pat2vec(config_obj: Any, patient_subset: list[str] | None=None)`: Run pat2vec feature extraction with structured output for orchestration integration.
 - `pat2vec.util.compile_requirements.run_pip_compile()`: Runs pip-compile on requirements.in.
+- `pat2vec.pat2vec_semantic.benchmarks.document_retrieval_finetune_benchmark.run_retrieval_finetune_benchmark(csv_path: str | Path, output_path: str | Path='/tmp/retrieval_finetune_results.json', text_column: str='body_analysed', description_column: str='document_description', num_epochs: int=2, batch_size: int=4, max_pairs_per_class: int=10)`: Run document retrieval fine-tuning benchmark.
+- `pat2vec.pat2vec_semantic.run_battery.run_semantic_battery(df: pd.DataFrame, queries: list[str], text_column: str='body_analysed', model_name: str='all-MiniLM-L6-v2', enable_kmeans: bool=True, kmeans_clusters: int | None=10, enable_hdbscan: bool=False, enable_llm_classification: bool=False, llm_ollama_url: str='http://localhost:11434', llm_ollama_model: str='gemma2:latest')`: Run semantic methods on merged epr_mct dataframe, attaching results as columns.
 - `pat2vec.util.path_safety.safe_file_read(base: str | Path, *paths: str)`: Get a safe file path for reading.
 - `pat2vec.util.path_safety.safe_file_write(base: str | Path, *paths: str)`: Get a safe file path for writing.
 - `pat2vec.util.path_safety.safe_path_join(base: str | Path, *paths: str)`: Join paths safely to prevent directory traversal attacks.
@@ -844,7 +953,9 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.helper_functions.sanitize_for_path(text: str)`: Sanitizes a string to be safe for use in a file/directory path.
 - `pat2vec.pat2vec_pat_list.get_patient_treatment_list.sanitize_hospital_ids(hospital_ids: list[str], config_obj: Any)`: Sanitizes a list of hospital IDs by converting them to uppercase.
 - `pat2vec.util.helper_functions.save_annotations_to_db(df: pd.DataFrame, patient_id: str, table_name: str, config_obj: Any, id_column: str='client_idcode')`: Saves an annotation batch for a patient to the database.
+- `pat2vec.pat2vec_semantic.document_retrieval.config.save_config_to_dict(config: RetrievalConfig)`: Convert RetrievalConfig to dictionary for serialization.
 - `pat2vec.patvec_get_batch_methods.get_merged_batches.save_group(client_idcode_group: tuple[str, pd.DataFrame], save_folder: str)`: Saves a single patient's data group to a CSV file.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.taxonomy.label_loader.save_labels_to_json(labels: list[dict[str, Any]], filepath: str | Path)`: Save label definitions to JSON file.
 - `pat2vec.util.impute_data_for_pipe.save_missing_percentage(df: pd.DataFrame, output_file: str='percent_missing.pkl')`: Calculates and saves the percentage of missing values for each column.
 - `pat2vec.util.post_processing_dataframe.save_missing_values_pickle(df: pd.DataFrame, out_file_path: str, overwrite: bool=False)`: Calculates missing percentage and saves as a pickle.
 - `pat2vec.util.helper_functions.save_patient_features(features_df: pd.DataFrame, patient_id: str, config_obj: Any, overwrite: bool=True)`: Saves the feature vector(s) for a single patient to the configured backend.
@@ -883,11 +994,15 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 - `pat2vec.util.anonymisation_deid_documents.suppress_gc_collect()`: Neutralizes gc.collect() calls for the duration of the block.
 - `pat2vec.util.anonymisation_deid_documents.suppress_medcat_progress()`: Silences MedCAT's own internal tqdm progress bar.
 - `pat2vec.util.methods_annotation_multi_annots_to_df.temporary_file(suffix: str='.csv', delete: bool=True)`: Context manager for creating and cleaning up temporary files.
+- `pat2vec.pat2vec_semantic.util.clinicalbert_integration.test_clinicalbert()`: Quick test of ClinicalBERT encoding functionality.
 - `pat2vec.util.methods_get.test_datetime_formats()`: Test the function with various datetime formats
 - `pat2vec.performance.profiler.time_batch(context: str='')`: Decorator to measure and log batch operation performance.
 - `pat2vec.performance.profiler.time_function(func: Callable)`: Simple decorator to measure and log function execution time.
 - `pat2vec.pat2vec_semantic.doctype.pipeline.top1_classification(scored_df: pd.DataFrame, query_names: list[str])`: Assign single best document type per document.
 - `pat2vec.pat2vec_semantic.doctype.preprocessing.tqdm_verbose(iterable, desc: str, enabled: bool=True, verbosity: int=1)`: Context manager that yields tqdm or plain iterator based on verbosity.
+- `pat2vec.pat2vec_semantic.document_retrieval.training_pipeline.train_embedding_model(documents_df: pd.DataFrame, model_loader: ModelLoader | None=None, text_column: str='body_analysed', label_column: str | None=None, desc_column: str | None=None)`: Convenience function for training embedding models.
+- `pat2vec.pat2vec_semantic.modernbert_zeroshot.preprocessing.text_cleaner.trim_text_to_token_limit(text: str, tokenizer: Any, max_tokens: int)`: Trim text to fit within token limit.
+- `pat2vec.pat2vec_semantic.document_labeller.preprocessing.truncate_text(text: str, max_length: int=8000)`: Truncate text to maximum length.
 - `pat2vec.util.helper_functions.try_parse_list_string(val: Any)`: Handles stringified list types like \"['procedure']\" or actual Python lists.
 - `pat2vec.util.config_pat2vec.update_global_start_date(self: T_config, start_date: datetime)`: Updates the global start date if the provided start_date is later.
 - `pat2vec.util.methods_get.update_pbar(current_pat_client_id_code: str, start_time: datetime, phase: str | ProgressBarPhase, description: str | None=None, t: tqdm | None=None, config_obj: Any | None=None, skipped_counter: int | Any | None=None, n_docs_to_annotate: int | None=None, **kwargs: Any)`: Updates a tqdm progress bar with clear phase tracking and detailed status info.
@@ -910,14 +1025,19 @@ Auto-generated from code. Use `pat2vec.capabilities.find('query')` to search.
 
 - `pat2vec.util.evaluation_methods_ploting.plot_calibration_curve(y_true, y_prob, model_name, config)`: Plots the calibration curve (reliability diagram).
 - `pat2vec.pat2vec_clustering.cluster_by_queries.plot_cluster_distribution(df: pd.DataFrame, method: str='kmeans', title: str | None=None)`: Plot distribution of documents across clusters.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.plot_cluster_distribution(df: pd.DataFrame, method: str='kmeans', title: str | None=None)`: Plot distribution of documents across clusters.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.plot_cluster_vs_document_type(df: pd.DataFrame, method: str='kmeans', title: str | None=None)`: Plot cluster distribution broken down by document type/description.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.plot_cluster_vs_document_type(df: pd.DataFrame, method: str='kmeans', title: str | None=None)`: Plot cluster distribution broken down by document type/description.
 - `pat2vec.util.evaluation_methods_ploting.plot_confusion_matrix(y_true, y_pred, model_name, config)`: Plots a confusion matrix heatmap.
 - `pat2vec.util.evaluation_methods_ploting.plot_feature_importance(importances, model_name, config)`: Plots feature importances as a horizontal bar chart.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.plot_method_comparison(df: pd.DataFrame, cluster_cols: list[str] | None=None, title: str | None=None)`: Compare clustering results across different methods.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.plot_method_comparison(df: pd.DataFrame, cluster_cols: list[str] | None=None, title: str | None=None)`: Compare clustering results across different methods.
 - `pat2vec.util.evaluation_methods_ploting.plot_missing_data_patterns(df, model_name, config)`: Plots a heatmap of missing data patterns.
 - `pat2vec.util.post_processing_plotting.plot_missing_pattern_bloods(dfb: pd.DataFrame)`: Plots missing client_idcodes for the top 50 most frequent items.
 - `pat2vec.util.medcat_misc_methods.plot_ner_results(results_df: pd.DataFrame)`: Generates plots to visualize NER (Named Entity Recognition) evaluation results.
 - `pat2vec.util.evaluation_methods_ploting.plot_precision_recall_curve(y_true, y_score, model_name, config)`: Plots the Precision-Recall curve.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.plot_query_similarity_distribution(df: pd.DataFrame, n_queries: int=3, title: str | None=None)`: Plot query similarity distribution as heatmap.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.plot_query_similarity_distribution(df: pd.DataFrame, n_queries: int=3, title: str | None=None)`: Plot query similarity distribution as heatmap.
 - `pat2vec.util.evaluation_methods_ploting.plot_roc_curve(y_true, y_score, model_name, config)`: Plots the Receiver Operating Characteristic (ROC) curve.
 - `pat2vec.pat2vec_clustering.cluster_by_queries.plot_semantic_query_breakdown(df: pd.DataFrame, queries: list[str], title: str | None=None)`: Plot how documents are distributed across semantic query matches.
+- `pat2vec.pat2vec_semantic.clustering.cluster_by_queries.plot_semantic_query_breakdown(df: pd.DataFrame, queries: list[str], title: str | None=None)`: Plot how documents are distributed across semantic query matches.

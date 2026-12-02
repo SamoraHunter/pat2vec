@@ -18,7 +18,7 @@ class TestDocumentClassifierHelperFunctions(unittest.TestCase):
     def setUp(self):
         """Set up test fixtures."""
         self.classifier = __import__(
-            "pat2vec.pat2vec_semantic.document_classification",
+            "pat2vec.pat2vec_semantic.searching.document_classification",
             fromlist=["DocumentClassifier"],
         ).DocumentClassifier
 
@@ -201,7 +201,9 @@ class TestDocumentClassifierWithMockEmbeddings(unittest.TestCase):
 
     def setUp(self):
         """Set up test with mocked embedding function."""
-        from pat2vec.pat2vec_semantic.document_classification import DocumentClassifier
+        from pat2vec.pat2vec_semantic.searching.document_classification import (
+            DocumentClassifier,
+        )
 
         self.classifier = DocumentClassifier(model_name="mock-model")
 
@@ -258,7 +260,9 @@ class TestDocumentClassifierEdgeCases(unittest.TestCase):
 
     def setUp(self):
         """Set up test fixtures."""
-        from pat2vec.pat2vec_semantic.document_classification import DocumentClassifier
+        from pat2vec.pat2vec_semantic.searching.document_classification import (
+            DocumentClassifier,
+        )
 
         self.classifier = DocumentClassifier()
 
@@ -278,7 +282,9 @@ class TestDocumentClassifierEdgeCases(unittest.TestCase):
 
     def test_zero_shot_without_init_raises_error(self):
         """Test zero-shot prediction without initialization raises error."""
-        from pat2vec.pat2vec_semantic.document_classification import DocumentClassifier
+        from pat2vec.pat2vec_semantic.searching.document_classification import (
+            DocumentClassifier,
+        )
 
         clf = DocumentClassifier()
 
@@ -289,7 +295,9 @@ class TestDocumentClassifierEdgeCases(unittest.TestCase):
 
     def test_classify_empty_text(self):
         """Test classification of empty text string."""
-        from pat2vec.pat2vec_semantic.document_classification import DocumentClassifier
+        from pat2vec.pat2vec_semantic.searching.document_classification import (
+            DocumentClassifier,
+        )
 
         clf = DocumentClassifier()
         clf.fit_zero_shot({"class_a": "description"})
@@ -304,7 +312,9 @@ class TestClassifyDocumentsFunction(unittest.TestCase):
 
     def setUp(self):
         """Set up with mocked model for embeddings."""
-        from pat2vec.pat2vec_semantic.document_classification import DocumentClassifier
+        from pat2vec.pat2vec_semantic.searching.document_classification import (
+            DocumentClassifier,
+        )
 
         self.classifier = DocumentClassifier(model_name="mock-model")
 
@@ -325,7 +335,9 @@ class TestClassifyDocumentsFunction(unittest.TestCase):
     @mock.patch("sentence_transformers.SentenceTransformer")
     def test_supervised_convenience_function(self, mock_st):
         """Test supervised classification via convenience function."""
-        from pat2vec.pat2vec_semantic.document_classification import classify_documents
+        from pat2vec.pat2vec_semantic.searching.document_classification import (
+            classify_documents,
+        )
 
         # Setup mock to return fake embeddings
         mock_model_instance = mock.MagicMock()
@@ -358,7 +370,9 @@ class TestClassifyDocumentsFunction(unittest.TestCase):
     @mock.patch("sentence_transformers.SentenceTransformer")
     def test_zero_shot_convenience_function(self, mock_st):
         """Test zero-shot classification via convenience function."""
-        from pat2vec.pat2vec_semantic.document_classification import classify_documents
+        from pat2vec.pat2vec_semantic.searching.document_classification import (
+            classify_documents,
+        )
 
         # Setup mock to return fake embeddings
         mock_model_instance = mock.MagicMock()
@@ -384,7 +398,9 @@ class TestClassifyDocumentsFunction(unittest.TestCase):
 
     def test_convenience_function_missing_args(self):
         """Test that convenience function raises error with missing args."""
-        from pat2vec.pat2vec_semantic.document_classification import classify_documents
+        from pat2vec.pat2vec_semantic.searching.document_classification import (
+            classify_documents,
+        )
 
         df = pd.DataFrame({"body_analysed": ["test"]})
 

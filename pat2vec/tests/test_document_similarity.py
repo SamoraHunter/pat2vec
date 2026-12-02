@@ -13,7 +13,7 @@ class TestDocumentSimilarityHelperFunctions(unittest.TestCase):
 
     def test_compute_document_fingerprint_deterministic(self):
         """Test that document fingerprint is deterministic."""
-        from pat2vec.pat2vec_semantic.document_similarity import (
+        from pat2vec.pat2vec_semantic.searching.document_similarity import (
             compute_document_fingerprint,
         )
 
@@ -25,7 +25,7 @@ class TestDocumentSimilarityHelperFunctions(unittest.TestCase):
 
     def test_compute_document_fingerprint_unique(self):
         """Test that different texts have different fingerprints."""
-        from pat2vec.pat2vec_semantic.document_similarity import (
+        from pat2vec.pat2vec_semantic.searching.document_similarity import (
             compute_document_fingerprint,
         )
 
@@ -39,7 +39,7 @@ class TestDocumentSimilarityHelperFunctions(unittest.TestCase):
 
     def test_compute_document_fingerprint_length(self):
         """Test that fingerprint is always 64 hex characters."""
-        from pat2vec.pat2vec_semantic.document_similarity import (
+        from pat2vec.pat2vec_semantic.searching.document_similarity import (
             compute_document_fingerprint,
         )
 
@@ -52,7 +52,7 @@ class TestDocumentSimilarityHelperFunctions(unittest.TestCase):
 
     def test_compare_document_fingerprints_equal_strings(self):
         """Test fingerprint comparison with identical fingerprints."""
-        from pat2vec.pat2vec_semantic.document_similarity import (
+        from pat2vec.pat2vec_semantic.searching.document_similarity import (
             compare_document_fingerprints,
             compute_document_fingerprint,
         )
@@ -64,7 +64,7 @@ class TestDocumentSimilarityHelperFunctions(unittest.TestCase):
 
     def test_compare_document_fingerprints_different(self):
         """Test fingerprint comparison with different fingerprints."""
-        from pat2vec.pat2vec_semantic.document_similarity import (
+        from pat2vec.pat2vec_semantic.searching.document_similarity import (
             compare_document_fingerprints,
             compute_document_fingerprint,
         )
@@ -99,7 +99,9 @@ class TestDocumentSimilarityWithFakeModel(unittest.TestCase):
 
     def test_cosine_similarity_matrix_computation(self):
         """Test that cosine similarity matrix is computed correctly with fake data."""
-        from pat2vec.pat2vec_semantic.document_similarity import DocumentSimilarity
+        from pat2vec.pat2vec_semantic.searching.document_similarity import (
+            DocumentSimilarity,
+        )
 
         sim = DocumentSimilarity()
         sim_matrix = sim._cosine_similarity_matrix(self.embeddings)
@@ -108,7 +110,9 @@ class TestDocumentSimilarityWithFakeModel(unittest.TestCase):
 
     def test_cosine_similarity_single_query(self):
         """Test that single query cosine similarity works."""
-        from pat2vec.pat2vec_semantic.document_similarity import DocumentSimilarity
+        from pat2vec.pat2vec_semantic.searching.document_similarity import (
+            DocumentSimilarity,
+        )
 
         sim = DocumentSimilarity()
 

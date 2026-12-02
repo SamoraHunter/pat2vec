@@ -6,6 +6,7 @@ from unittest import mock
 
 import numpy as np
 import pandas as pd
+import pytest
 
 try:
     import hdbscan
@@ -21,9 +22,11 @@ class TestDocumentClustererHelperFunctions(unittest.TestCase):
 
     def test_cosine_similarity_computation(self):
         """Test that cosine similarity is computed correctly."""
-        from pat2vec.pat2vec_semantic.document_discovery import DocumentClusterer
+        from pat2vec.pat2vec_semantic.searching.document_discovery import (
+            DocumentClusterer,
+        )
 
-        clusterer = DocumentClusterer()
+        DocumentClusterer()
 
         embeddings = np.array(
             [
@@ -39,12 +42,14 @@ class TestDocumentClustererHelperFunctions(unittest.TestCase):
 
         similarity_matrix = np.dot(normalized, normalized.T)
 
-        self.assertEqual(similarity_matrix.shape, (3, 3))
+        assert similarity_matrix.shape == (3, 3)
         self.assertAlmostEqual(similarity_matrix[0, 2], 1.0 / np.sqrt(2), places=5)
 
     def test_cluster_summary_empty_clusters(self):
         """Test cluster summary with empty clusters."""
-        from pat2vec.pat2vec_semantic.document_discovery import DocumentClusterer
+        from pat2vec.pat2vec_semantic.searching.document_discovery import (
+            DocumentClusterer,
+        )
 
         clusterer = DocumentClusterer()
 
@@ -57,8 +62,8 @@ class TestDocumentClustererHelperFunctions(unittest.TestCase):
 
         summary = clusterer.get_cluster_summary(df, cluster_labels=[-1, -1])
 
-        self.assertIn("-1", summary)
-        self.assertEqual(summary["-1"]["count"], 2)
+        assert "-1" in summary
+        assert summary["-1"]["count"] == 2
 
 
 class TestDocumentClustererWithMockEmbeddings(unittest.TestCase):
@@ -66,7 +71,9 @@ class TestDocumentClustererWithMockEmbeddings(unittest.TestCase):
 
     def setUp(self):
         """Set up test with mocked embedding function."""
-        from pat2vec.pat2vec_semantic.document_discovery import DocumentClusterer
+        from pat2vec.pat2vec_semantic.searching.document_discovery import (
+            DocumentClusterer,
+        )
 
         embeddings_dict = {}
 
@@ -103,8 +110,8 @@ class TestDocumentClustererWithMockEmbeddings(unittest.TestCase):
 
         result = self.clusterer.kmeans(df, n_clusters=2)
 
-        self.assertIn("cluster_labels", result)
-        self.assertEqual(result["n_clusters"], 2)
+        assert "cluster_labels" in result
+        assert result["n_clusters"] == 2
 
     def test_hierarchical_clustering(self):
         """Test hierarchical clustering with mocked embeddings."""
@@ -112,8 +119,8 @@ class TestDocumentClustererWithMockEmbeddings(unittest.TestCase):
 
         result = self.clusterer.hierarchical(df, n_clusters=2)
 
-        self.assertIn("cluster_labels", result)
-        self.assertEqual(result["n_clusters"], 2)
+        assert "cluster_labels" in result
+        assert result["n_clusters"] == 2
 
     @unittest.skipIf(
         HAS_HDBSCAN,
@@ -123,10 +130,10 @@ class TestDocumentClustererWithMockEmbeddings(unittest.TestCase):
         """Test that HDBSCAN raises ImportError without library."""
         df = pd.DataFrame({"body_analysed": ["doc1", "doc2"]})
 
-        with self.assertRaises(ImportError) as ctx:
+        with pytest.raises(ImportError) as ctx:
             self.clusterer.hdbscan(df, min_cluster_size=2)
 
-        self.assertIn("hdbscan", str(ctx.exception).lower())
+        assert "hdbscan" in str(ctx.value).lower()
 
     def test_get_cluster_summary(self):
         """Test cluster summary generation."""
@@ -139,9 +146,9 @@ class TestDocumentClustererWithMockEmbeddings(unittest.TestCase):
         labels = [0, 0, 1]
         summary = self.clusterer.get_cluster_summary(df, cluster_labels=labels)
 
-        self.assertIn("0", summary)
-        self.assertIn("1", summary)
-        self.assertEqual(summary["0"]["count"], 2)
+        assert "0" in summary
+        assert "1" in summary
+        assert summary["0"]["count"] == 2
 
 
 class TestDocumentClustererEdgeCases(unittest.TestCase):
@@ -149,7 +156,9 @@ class TestDocumentClustererEdgeCases(unittest.TestCase):
 
     def setUp(self):
         """Set up test fixtures."""
-        from pat2vec.pat2vec_semantic.document_discovery import DocumentClusterer
+        from pat2vec.pat2vec_semantic.searching.document_discovery import (
+            DocumentClusterer,
+        )
 
         self.clusterer = DocumentClusterer()
 
@@ -157,23 +166,23 @@ class TestDocumentClustererEdgeCases(unittest.TestCase):
         """Test that get_cluster_summary raises error without prior clustering."""
         df = pd.DataFrame({"body_analysed": ["test"]})
 
-        with self.assertRaises(ValueError):
+        with pytest.raises(ValueError):
             self.clusterer.get_cluster_summary(df)
 
     def test_discover_document_families_unknown_method(self):
         """Test discover function with unknown method."""
-        from pat2vec.pat2vec_semantic.document_discovery import (
+        from pat2vec.pat2vec_semantic.searching.document_discovery import (
             discover_document_families,
         )
 
         df = pd.DataFrame({"body_analysed": ["test"]})
 
-        with self.assertRaises(ValueError):
+        with pytest.raises(ValueError):
             discover_document_families(df, method="unknown_method")
 
     def test_discover_document_families_valid_methods(self):
         """Test discover function with valid methods."""
-        from pat2vec.pat2vec_semantic.document_discovery import (
+        from pat2vec.pat2vec_semantic.searching.document_discovery import (
             discover_document_families,
         )
 
@@ -191,7 +200,7 @@ class TestDocumentClustererEdgeCases(unittest.TestCase):
 
         for method in methods:
             result = discover_document_families(df, method=method, n_clusters=2)
-            self.assertIn("n_clusters", result)
+            assert "n_clusters" in result
 
 
 class TestMockHDBSCAN(unittest.TestCase):
@@ -199,7 +208,9 @@ class TestMockHDBSCAN(unittest.TestCase):
 
     def setUp(self):
         """Set up test with mock hdbscan and mocked embeddings."""
-        from pat2vec.pat2vec_semantic.document_discovery import DocumentClusterer
+        from pat2vec.pat2vec_semantic.searching.document_discovery import (
+            DocumentClusterer,
+        )
 
         class MockModel:
             def encode(self, texts, **kwargs):
@@ -244,8 +255,8 @@ class TestMockHDBSCAN(unittest.TestCase):
 
         result = self.clusterer.hdbscan(df, min_cluster_size=2)
 
-        self.assertIn("cluster_labels", result)
-        self.assertEqual(result["n_clusters"], 2)
+        assert "cluster_labels" in result
+        assert result["n_clusters"] == 2
 
 
 class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
@@ -254,7 +265,7 @@ class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
     @mock.patch("sentence_transformers.SentenceTransformer")
     def test_default_hdbscan_method(self, mock_st):
         """Test default method selection with mock hdbscan to avoid ImportError."""
-        from pat2vec.pat2vec_semantic.document_discovery import (
+        from pat2vec.pat2vec_semantic.searching.document_discovery import (
             discover_document_families,
         )
 
@@ -300,12 +311,12 @@ class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
             if "hdbscan" in sys.modules:
                 del sys.modules["hdbscan"]
 
-        self.assertEqual(result.get("n_clusters"), 1)
+        assert result.get("n_clusters") == 1
 
     @mock.patch("sentence_transformers.SentenceTransformer")
     def test_method_selection(self, mock_st):
         """Test method parameter selection."""
-        from pat2vec.pat2vec_semantic.document_discovery import (
+        from pat2vec.pat2vec_semantic.searching.document_discovery import (
             discover_document_families,
         )
 
@@ -338,7 +349,7 @@ class TestDiscoverDocumentFamiliesFunction(unittest.TestCase):
 
         result = discover_document_families(df, method="kmeans", n_clusters=2)
 
-        self.assertIn("n_clusters", result)
+        assert "n_clusters" in result
 
 
 if __name__ == "__main__":
