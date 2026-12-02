@@ -79,7 +79,7 @@ class QueryMatcher:
 
                 print(
                     f"Warmup returned status {response.status_code}: "
-                    f"{response.text[:200]}"
+                    f"{response.text[:200]}",
                 )
             except Exception as e:
                 print(f"Warmup attempt {attempt+1} failed: {e}")
@@ -97,6 +97,7 @@ class QueryMatcher:
                 Must have 'generated_label' key
 
         This normalizes cluster IDs from str/int to int for consistency.
+
         """
         normalized: dict[int, dict] = {}
         for cid, info in cluster_to_label.items():
