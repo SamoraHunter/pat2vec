@@ -533,48 +533,60 @@ from .pat2vec_semantic.doctype.textual_patterns import (
 from .pat2vec_semantic.document_classification import (
     DocumentClassifier,
 )
-from .pat2vec_semantic.document_discovery import (
+from .pat2vec_semantic.searching.document_discovery import (
     discover_document_families,
     DocumentClusterer,
 )
-from .pat2vec_semantic.document_searcher import (
+from .pat2vec_semantic.searching.document_searcher import (
     DocumentSearcher,
     QueryTemplateBuilder,
 )
-from .pat2vec_semantic.document_similarity import (
+from .pat2vec_semantic.searching.document_similarity import (
     compare_document_fingerprints,
     compute_document_fingerprint,
     DocumentSimilarity,
 )
-from .pat2vec_semantic.document_type_discovery import (
+from .pat2vec_semantic.searching.document_type_discovery import (
     classify_document_families,
     find_document_types,
     integrate_document_types_and_families,
 )
-from .pat2vec_semantic.document_type_scoring import (
+from .pat2vec_semantic.searching.document_type_scoring import (
     classify_documents_by_type,
     compute_likelihood_scores,
     export_scored_documents,
     generate_summary_statistics,
     get_top_matches,
 )
-from .pat2vec_semantic.filters import (
+from .pat2vec_semantic.searching.filters import (
     PandasFilterAccessor,
     register_pandas_filters,
 )
-from .pat2vec_semantic.hybrid_ranking import (
+from .pat2vec_semantic.searching.hybrid_ranking import (
     hybrid_search_fusion,
     HybridRanking,
     ReciprocalRankFusion,
 )
-from .pat2vec_semantic.hybrid_search import (
+from .pat2vec_semantic.searching.hybrid_search import (
     HybridSearch,
 )
-from .pat2vec_semantic.keyword_search import (
+from .pat2vec_semantic.searching.keyword_search import (
     LocalKeywordSearch,
 )
-from .pat2vec_semantic.semantic_search import (
+from .pat2vec_semantic.searching.semantic_search import (
     SemanticSearch,
+)
+from .pat2vec_semantic.document_retrieval import (
+    DocumentIndexer,
+    ModelLoader,
+    RetrievalConfig,
+    SemanticRetriever,
+    TrainingConfig,
+    load_embedding_model,
+)
+from .pat2vec_semantic.run_battery import (
+    run_battery_from_pat2vec,
+    run_semantic_battery,
 )
 from .patvec_get_batch_methods.get_merged_batches import (
     get_merged_pat_batch_appointments,
@@ -2344,7 +2356,9 @@ __all__ = [
     "run_generate_patient_timeline_and_append",
     "run_migrations",
     "run_pat2vec",
+    "run_battery_from_pat2vec",
     "run_pip_compile",
+    "run_semantic_battery",
     "safe_file_read",
     "safe_file_write",
     "safe_path_join",
