@@ -1,3 +1,36 @@
+"""Main configuration class for pat2vec pipeline.
+
+This module defines the core config_class that holds all pipeline parameters,
+feature extraction options, time window settings, and storage backend
+configuration. It serves as the central configuration hub for the entire
+pat2vec system.
+
+Usage:
+    from datetime import datetime
+    from pat2vec.util.config_pat2vec import config_class
+
+    config = config_class(
+        proj_name="my_project",
+        start_date=datetime(2020, 1, 1),
+        years=2,
+        months=6,
+        main_options={"demo": True, "bloods": False},
+        storage_backend="database"
+    )
+
+Main Classes:
+    config_class: Configuration class holding all pat2vec pipeline parameters
+
+Module Functions:
+    update_global_start_date: Update global start date
+    validate_and_fix_global_dates: Validate and normalize date ranges
+
+External Dependencies:
+    - pat2vec.util.calculate_interval: Time interval calculations
+    - pat2vec.util.config_enums: Enumerations for deployment modes and storage backends
+    - pat2vec.util.error_handling: Configuration validation error handling
+"""
+
 import logging
 import os
 import uuid

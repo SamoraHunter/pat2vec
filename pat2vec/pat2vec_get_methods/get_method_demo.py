@@ -1,3 +1,24 @@
+"""
+Patient demographics extraction methods.
+
+This module provides methods to extract patient demographic information including
+age, gender, ethnicity, and other baseline characteristics from electronic health
+record systems.
+
+Key Functions:
+    - search_demographics(): Search for demographic data within a date range
+    - get_demo_data(): Retrieve and process demographics data for multiple patients
+    - process_demographics_data(): Reduce demographics to most recent record per patient
+    - get_current_pat_demographics(): Get latest demographic record with temporal filtering
+    - get_demographics3(): Batch retrieve demographics for multiple patients
+
+Notes:
+    - Uses index: epr_documents (Epic demographics)
+    - Demographic data is typically static but may be updated across encounters
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

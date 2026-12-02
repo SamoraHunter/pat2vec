@@ -1,3 +1,20 @@
+"""
+EPR document annotation extraction methods.
+
+This module provides methods to extract and process EPR (Electronic Patient Record) document
+annotations, generating count features from annotation pretty_name values within a date window.
+
+Key Functions:
+    - get_current_pat_annotations(): Retrieve count features from patient's EPR annotations
+    - get_current_pat_annotations_features(): Wrapper for get_current_pat_annotations
+
+Notes:
+    - Processes pre-loaded batch annotation data (not direct Elasticsearch search)
+    - Uses updatetime as default time field with fallback to other timestamp fields
+    - Supports optional filtering via config's filter_arguments parameter
+
+"""
+
 import logging
 from collections.abc import Callable
 from typing import Any

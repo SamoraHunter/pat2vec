@@ -1,3 +1,63 @@
+"""Structured error handling and exception hierarchy for pat2vec.
+
+This module defines a comprehensive exception hierarchy for structured error
+handling throughout the pat2vec package. It includes custom exceptions with
+error codes, context information, documentation URLs, and retry mechanisms.
+
+Usage:
+    from pat2vec.util.error_handling import (
+        PAT2VECCUSTOMERROR,
+        ConfigValidationError,
+        ElasticsearchError,
+        retry_with_exponential_backoff,
+    )
+
+Exception Hierarchy:
+    Exception
+    ├── PAT2VECCUSTOMERROR (base)
+    │   ├── ConfigValidationError
+    │   ├── DataNotAvailableError
+    │   ├── ElasticsearchError
+    │   ├── DatabaseError
+    │   ├── ExternalServiceError
+    │   └── Pat2VecTimeoutError
+
+Key Features:
+    - Structured error codes for programmatic handling
+    - Context information for debugging
+    - Documentation URL generation for help resources
+    - Retry with exponential backoff decorator
+    - Circuit breaker pattern implementation
+
+Example:
+    @retry_with_exponential_backoff(max_retries=3)
+    def es_query(client, query):
+        try:
+            return client.search(index="patients", body=query)
+        except elasticsearch.exceptions.ElasticsearchException as e:
+            raise ElasticsearchError("Query failed", context={"query": query})
+
+Main Classes:
+    ErrorCategory: Enum of error types for structured categorization
+    PAT2VECCUSTOMERROR: Base exception class with structured fields
+    ConfigValidationError: Configuration validation failures
+    DataNotAvailableError: Required data not found in storage
+    ElasticsearchError: Elasticsearch-specific errors
+    DatabaseError: Database operation failures
+    ExternalServiceError: Third-party service errors
+    Pat2VecTimeoutError: Timeout-related failures
+
+Main Functions:
+    retry_with_exponential_backoff: Retry decorator with exponential backoff
+    CircuitBreaker: Circuit breaker pattern implementation
+    create_error_with_url: Helper to add documentation URLs to errors
+    log_and_continue: Graceful error handling for batch processing
+
+External Dependencies:
+    - logging: Module-logger integration
+
+"""
+
 import logging
 import os
 import time

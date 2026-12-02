@@ -1,3 +1,21 @@
+"""
+Height measurement observation extraction methods.
+
+This module provides methods to extract and process height-related observations from patient
+records, including statistical features such as mean, median, standard deviation, and trends.
+
+Key Functions:
+    - search_height_observations(): Search for height observations within a date range
+    - get_current_pat_height(): Retrieve height features for a patient
+    - calculate_height_features(): Engineer statistical features from extracted height data
+
+Notes:
+    - Uses index: observations (BMI_FIELDS configuration)
+    - Searches specifically for OBS Height observation type
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from typing import Any

@@ -22,8 +22,8 @@ class QueryMatcher:
         self,
         ollama_url: str = "http://localhost:11434",
         ollama_model: str = "gemma2:latest",
-        max_retries: int = 3,
-        timeout: int = 180,
+        max_retries: int = 2,
+        timeout: int = 60,
         domain: str = "document",
     ):
         """Initialize QueryMatcher.
@@ -69,7 +69,7 @@ class QueryMatcher:
                         "stream": False,
                         "keep_alive": "30m",
                     },
-                    timeout=max(self.timeout, 180),
+                    timeout=self.timeout,
                 )
 
                 if response.status_code == 200:

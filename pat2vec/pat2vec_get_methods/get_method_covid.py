@@ -1,3 +1,20 @@
+"""
+SARS-CoV-2 (COVID-19) PCR test extraction methods.
+
+This module provides methods to extract and process COVID-19 RNA test results from patient records,
+generating binary positive/negative status flags for each patient.
+
+Key Functions:
+    - search_covid(): Search for COVID-19 RNA test observations within a date range
+    - get_covid(): Retrieve COVID-19 test feature (positive/negative flag)
+
+Notes:
+    - Uses index: basic_observations (COVID_FIELDS configuration)
+    - Searches specifically for SARS CoV-2 (COVID-19) RNA observation type
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

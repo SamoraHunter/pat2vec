@@ -1,3 +1,20 @@
+"""
+CORE SpO2 (oxygen saturation) observation extraction methods.
+
+This module provides methods to extract and process CORE_SpO2 observations from patient records,
+creating binary flag features for each unique oxygen saturation value observed.
+
+Key Functions:
+    - search_core_o2_observations(): Search for CORE_SpO2 observations within a date range
+    - get_core_02(): Retrieve SpO2 features as binary flags for each observed value
+
+Notes:
+    - Uses index: observations (CORE_O2_FIELDS configuration)
+    - Searches specifically for CORE_SpO2 observation type
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

@@ -1,3 +1,22 @@
+"""
+Medication/drug order extraction methods.
+
+This module provides methods to extract and process medication drug orders from patient
+records, including time-based features for tracking treatment history and patterns.
+
+Key Functions:
+    - search_drug_orders(): Search for medication orders within a date range
+    - get_current_pat_drugs(): Retrieve and engineer drug order features for a patient
+    - calculate_drug_features(): Engineered time-based features from extracted drug data
+    - prepare_drug_datetime(): Prepare datetime information for drug orders
+
+Notes:
+    - Uses index: order (Epic orders system)
+    - Supports Epic orders integration if enabled in configuration
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

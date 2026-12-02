@@ -1,3 +1,21 @@
+"""
+Body Mass Index (BMI) extraction methods.
+
+This module provides methods to extract and process BMI, height, and weight observations from
+patient records, including clinical threshold flags for healthy/overweight/obese categories.
+
+Key Functions:
+    - search_bmi_observations(): Search for BMI/height/weight observations within date range
+    - get_bmi_features(): Retrieve BMI features with clinical threshold flags
+    - calculate_bmi_features(): Calculate statistical and clinical features from measurements
+
+Notes:
+    - Uses index: observations (BMI_FIELDS configuration)
+    - Searches for OBS BMI Calculation, OBS Height, and OBS Weight observation types
+    - Clinical thresholds: normal 18.5-24.9, overweight >24.9, obese >30
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

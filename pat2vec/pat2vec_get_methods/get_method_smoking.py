@@ -1,3 +1,21 @@
+"""
+Smoking status observation extraction methods.
+
+This module provides methods to extract and process CORE_SmokingStatus observations from
+patient records, generating binary flags for current smoker versus non-smoker (never/ex).
+
+Key Functions:
+    - search_smoking(): Search for smoking status observations within a date range
+    - get_current_pat_smoking(): Retrieve smoking status features for a patient
+    - calculate_smoking_features(): Generate binary smoking status flags from observations
+
+Notes:
+    - Uses index: observations
+    - Searches specifically for CORE_SmokingStatus observation type
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

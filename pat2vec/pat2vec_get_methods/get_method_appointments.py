@@ -1,3 +1,20 @@
+"""
+Appointment scheduling data extraction methods.
+
+This module provides methods to extract and process pims_apps appointment data from patient records,
+generating one-hot encoded features for consultant, clinic, and appointment type.
+
+Key Functions:
+    - search_appointments(): Search for appointment records within a date range
+    - get_appointments(): Retrieve appointment features with one-hot encoding
+
+Notes:
+    - Uses index: pims_apps* (PIMS appointments system)
+    - Filters to attended appointments when Attended field is available
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from typing import Any

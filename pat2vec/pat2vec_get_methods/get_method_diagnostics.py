@@ -1,3 +1,21 @@
+"""
+Diagnostic order extraction methods.
+
+This module provides methods to extract and process diagnostic orders from patient records,
+including imaging, procedures, and other diagnostic investigations. Supports both local
+and Epic order system integration.
+
+Key Functions:
+    - search_diagnostic_orders(): Search for diagnostic orders within a date range
+    - get_current_pat_diagnostics(): Retrieve diagnostic order features for a patient
+
+Notes:
+    - Uses index: order (Epic orders system) with epic_orders support when enabled
+    - Default time window starts from 1995, ends at current date if not specified
+    - Epic orders use document_UpdatedWhen which may appear more recent than creation
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

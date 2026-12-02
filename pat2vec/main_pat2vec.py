@@ -1,3 +1,25 @@
+"""Pat2vec main pipeline orchestrator.
+
+This module provides the core entry point for patient data processing pipelines.
+It coordinates feature extraction from Elasticsearch-backed electronic health
+record datalakes and aggregates results into time-sliced patient vectors.
+
+Usage:
+    from pat2vec.main_pat2vec import main
+    from pat2vec.util.config_pat2vec import config_class
+
+    config = config_class(proj_name="my_project", start_date=datetime(2020, 1, 1))
+    pipeline = main(config)
+    pipeline.run()
+
+Module Constants:
+    _logger: Logger instance for the module.
+
+Main Classes:
+    main: Primary orchestrator class that processes patient cohorts through
+        feature extraction, batch processing, and output generation.
+"""
+
 import logging
 import random
 import time

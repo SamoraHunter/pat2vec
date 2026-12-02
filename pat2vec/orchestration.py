@@ -1,3 +1,31 @@
+"""Pat2vec orchestration utilities for batch processing and result export.
+
+This module provides orchestration wrappers around the main pat2vec pipeline,
+enabling structured results suitable for external task runners (Airflow, Prefect)
+while maintaining compatibility with CLI and notebook workflows.
+
+Main Functions:
+    run_pat2vec: Run feature extraction with structured output
+    run_batch: Process multiple patient batches with aggregated results
+    export_result_json: Export orchestration result to JSON file
+    load_result_json: Load previously exported orchestration result from JSON
+
+Example:
+    >>> from pat2vec.util.config_pat2vec import config_class
+    >>> from pat2vec.orchestration import run_pat2vec, export_result_json
+    >>>
+    >>> config = config_class(proj_name="test", start_date=datetime(2020, 1, 1))
+    >>> result = run_pat2vec(config, patient_subset=["pat1", "pat2"])
+    >>> export_result_json(result, "/tmp/pat2vec_result.json")
+
+Module Variables:
+    None
+
+External Dependencies:
+    - pat2vec.main_pat2vec: main_orchestrator class for pipeline execution
+
+"""
+
 import json
 from pathlib import Path
 from typing import Any

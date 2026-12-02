@@ -1,3 +1,20 @@
+"""
+Hospital site observation extraction methods.
+
+This module provides methods to extract and process CORE_HospitalSite observations from patient
+records, generating binary indicators for specific hospital sites (DH and PRUH).
+
+Key Functions:
+    - search_hospital_site(): Search for hospital site observations within a date range
+    - get_hosp_site(): Retrieve hospital site features as binary DH/PRUH indicators
+
+Notes:
+    - Uses index: observations (HOSP_SITE_FIELDS configuration)
+    - Searches specifically for CORE_HospitalSite observation type
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

@@ -1,3 +1,21 @@
+"""
+Weight measurement observation extraction methods.
+
+This module provides methods to extract and process weight-related observations from patient
+records, including statistical features such as mean, median, standard deviation, and trends.
+
+Key Functions:
+    - search_weight_observations(): Search for weight observations within a date range
+    - get_current_pat_weight(): Retrieve weight features for a patient
+    - calculate_weight_features(): Engineer statistical features from extracted weight data
+
+Notes:
+    - Uses index: observations (BMI_FIELDS configuration)
+    - Searches specifically for OBS Weight observation type
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

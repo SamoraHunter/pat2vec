@@ -1,3 +1,22 @@
+"""
+Laboratory blood test extraction methods.
+
+This module provides methods to extract and process laboratory blood test results
+from patient records, including full blood count (FBC), biochemistry panels,
+coagulation studies, and other diagnostic blood investigations.
+
+Key Functions:
+    - search_bloods_data(): Search for blood test data within a date range
+    - get_current_pat_bloods(): Retrieve blood test data for a single patient
+    - calculate_blood_features(): Engineer statistical features from extracted blood data
+
+Notes:
+    - Uses index: basic_observations
+    - Supports time window filtering with start/end dates
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

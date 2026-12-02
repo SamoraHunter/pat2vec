@@ -1,3 +1,21 @@
+"""
+General observation data extraction methods.
+
+This module provides flexible methods to extract and process any type of observation from patient
+records, supporting custom search terms and generating comprehensive statistical features.
+
+Key Functions:
+    - search_obs_data(): Search for observations with optional custom search term
+    - get_current_pat_obs(): Extract features for a specific observation type
+    - get_obs_features(): Wrapper function for get_current_pat_obs
+
+Notes:
+    - Uses index: observations (OBS_FIELDS configuration)
+    - Supports filtering by any obscatalogmasteritem_displayname via search_term parameter
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

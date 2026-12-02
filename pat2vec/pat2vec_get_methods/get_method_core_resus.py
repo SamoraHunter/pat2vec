@@ -1,3 +1,20 @@
+"""
+CORE resuscitation status observation extraction methods.
+
+This module provides methods to extract and process CORE_RESUS_STATUS observations from patient
+records, counting "For" and "Not for" cardiopulmonary resuscitation designations.
+
+Key Functions:
+    - search_core_resus_observations(): Search for CORE_RESUS_STATUS within a date range
+    - get_core_resus(): Retrieve resuscitation status features as count flags
+
+Notes:
+    - Uses index: observations (CORE_RESUS_FIELDS configuration)
+    - Searches specifically for CORE_RESUS_STATUS observation type
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable

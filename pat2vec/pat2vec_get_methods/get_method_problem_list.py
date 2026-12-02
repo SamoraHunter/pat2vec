@@ -1,3 +1,19 @@
+"""
+Patient problem list extraction methods.
+
+This module provides methods to extract and process patient problem list data from batch records,
+generating count features for different problem statuses and temporal statistics.
+
+Key Functions:
+    - get_current_pat_problem_list(): Extract problem list features for a patient
+
+Notes:
+    - Processes pre-loaded batch data (not direct Elasticsearch search)
+    - Uses updatetime as default time field for filtering
+    - Returns problem status counts and days-since-last-record features
+
+"""
+
 import logging
 from typing import Any
 

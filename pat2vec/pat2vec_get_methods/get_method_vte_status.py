@@ -1,3 +1,21 @@
+"""
+Venous thromboembolism (VTE) status observation extraction methods.
+
+This module provides methods to extract and process CORE_VTE_STATUS observations from patient
+records, mapping high/low bleeding risk categories to numeric values for analysis.
+
+Key Functions:
+    - search_vte(): Search for VTE status observations within a date range
+    - get_vte_status(): Retrieve VTE status features for a patient
+    - calculate_vte_features(): Generate numeric summary statistics from VTE observations
+
+Notes:
+    - Uses index: observations
+    - Searches specifically for CORE_VTE_STATUS observation type
+    - Default time window starts from 1995, ends at current date if not specified
+
+"""
+
 import logging
 import os
 from collections.abc import Callable
