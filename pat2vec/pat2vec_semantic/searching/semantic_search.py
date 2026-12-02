@@ -45,11 +45,17 @@ class SemanticSearch:
         self.embedding_col = embedding_col
 
         if cache_dir is None:
-            # Use relative path from the module location (works from any CWD)
-            from pathlib import Path
+            # Use /tmp during tests to avoid polluting the repo
+            import os
 
-            base_dir = Path(__file__).resolve().parent.parent
-            cache_dir = str(base_dir / "notebooks" / "tmp" / "pat2vec_embeddings")
+            if os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
+                cache_dir = "/tmp/pat2vec_embeddings"
+            else:
+                # Use relative path from the module location (works from any CWD)
+                from pathlib import Path
+
+                base_dir = Path(__file__).resolve().parent.parent
+                cache_dir = str(base_dir / "notebooks" / "tmp" / "pat2vec_embeddings")
 
         os.makedirs(cache_dir, exist_ok=True)
         self.cache_dir = str(cache_dir)

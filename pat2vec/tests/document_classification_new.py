@@ -39,11 +39,16 @@ class DocumentClassifier:
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
         self.model_name = model_name
-        from pathlib import Path
+        import os
 
-        # Navigate up from pat2vec/tests/ to project root (3 levels up due to duplicated pat2vec/)
-        base_dir = Path(__file__).resolve().parent.parent.parent
-        default_cache = str(base_dir / "notebooks" / "tmp" / "pat2vec_classifier")
+        if os.environ.get("PAT2VEC_SKIP_MODEL_CHECK"):
+            default_cache = "/tmp/pat2vec_classifier"
+        else:
+            from pathlib import Path
+
+            # Navigate up from pat2vec/tests/ to project root (3 levels up due to duplicated pat2vec/)
+            base_dir = Path(__file__).resolve().parent.parent.parent
+            default_cache = str(base_dir / "notebooks" / "tmp" / "pat2vec_classifier")
         self.cache_dir = cache_dir or default_cache
         self._model: Any | None = None
         self._classifier: Any | None = None

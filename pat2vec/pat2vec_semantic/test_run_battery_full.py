@@ -25,7 +25,7 @@ logging.basicConfig(
     stream=sys.stdout,
 )
 
-project_root = Path(__file__).resolve().parents[1]
+project_root = Path(__file__).resolve().parents[2]
 env_path = project_root / ".env"
 
 print("=" * 80)
@@ -49,7 +49,13 @@ print("\n" + "=" * 80)
 print("STEP 2: Loading synthetic clinical data")
 print("=" * 80)
 
-csv_path = project_root / "pat2vec_semantic" / "util" / "synthetic_clinical_data.csv"
+csv_path = (
+    project_root
+    / "pat2vec"
+    / "pat2vec_semantic"
+    / "util"
+    / "synthetic_clinical_data.csv"
+)
 print(f"[INFO] Looking for CSV at relative path: {csv_path}")
 print(f"[INFO] Absolute path: {csv_path.resolve()}")
 
