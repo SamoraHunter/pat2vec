@@ -7,10 +7,10 @@ from .concept_index import ConceptIndex
 from .doctype.embed import DenseEmbedder
 from .doctype.rerank import LLMJudge, route_to_judge
 from .doctype.rules import fuse_rule_scores
-from .document_classification import DocumentClassifier, classify_documents
 
 # Run battery functions
 from .run_battery import run_battery_from_pat2vec, run_semantic_battery
+from .searching.document_classification import DocumentClassifier, classify_documents
 from .searching.document_searcher import DocumentSearcher, QueryTemplateBuilder
 from .searching.document_similarity import DocumentSimilarity
 from .searching.document_type_scoring import (

@@ -530,7 +530,7 @@ from .pat2vec_semantic.doctype.textual_patterns import (
     score_by_section_consistency,
     score_by_temporal_density,
 )
-from .pat2vec_semantic.document_classification import (
+from .pat2vec_semantic.searching.document_classification import (
     DocumentClassifier,
 )
 from .pat2vec_semantic.searching.document_discovery import (

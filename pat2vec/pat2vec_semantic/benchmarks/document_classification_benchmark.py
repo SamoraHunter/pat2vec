@@ -218,7 +218,9 @@ def run_document_classification_benchmark(
     # Initialize DocumentClassifier
     print("\nInitializing DocumentClassifier...")
 
-    from searching.document_classification import DocumentClassifier
+    from pat2vec.pat2vec_semantic.searching.document_classification import (
+        DocumentClassifier,
+    )
 
     clf = DocumentClassifier(model_name="all-MiniLM-L6-v2", force_cpu=True)
     clf.fit_zero_shot(class_descriptions)

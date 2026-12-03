@@ -3,7 +3,7 @@
 __version__ = "0.1.0"
 
 from pat2vec.pat2vec_semantic.concept_index import ConceptIndex
-from pat2vec.pat2vec_semantic.document_classification import (
+from pat2vec.pat2vec_semantic.searching.document_classification import (
     DocumentClassifier,
     classify_documents,
 )
