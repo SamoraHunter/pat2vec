@@ -18,30 +18,22 @@ classifiers = [
 ]
 
 dependencies = [
-    "medcat==1.16.0", # Main NLP library
-    "paramiko", # For SSH
-    "colorama", # For colored terminal text
+    "medcat>=1.16.0,<2.0.0", # Main NLP library - pinned to major version
+    "paramiko>=3.5.0", # For SSH
+    "colorama>=0.4.6", # For colored terminal text
     "elasticsearch", # Database interaction - requires Python 3.9+ (compatible with 3.14), pinned to <9.0 to avoid compatible-with=9 header incompatibility
-    "eland", # Elasticsearch pandas integration - latest available supporting older Python
-    "faker", # For generating fake data
-    "fuzzywuzzy", # For fuzzy string matching
-    "seaborn", # For data visualization
-    "rapidfuzz", # Fast fuzzy string matching
-    "python-pptx", # For PowerPoint files
-    "ipykernel", # For Jupyter integration
-    "transformers==4.48.1", # Hugging Face transformers
-    "accelerate==1.3.0", # Hugging Face accelerate
-    "peft==0.8.2", # Parameter-Efficient Fine-Tuning
-    "huggingface-hub==0.27.1", # Hugging Face Hub client
+    "eland>=8.17.0", # Elasticsearch pandas integration
+    "faker>=2.0.0", # For generating fake data
+    "fuzzywuzzy>=0.18.0", # For fuzzy string matching
+    "seaborn>=0.13.0", # For data visualization
+    "rapidfuzz>=3.0.0", # Fast fuzzy string matching
+    "python-pptx>=1.0.0", # For PowerPoint files
+    "transformers>=4.48.0,<5.0.0", # Hugging Face transformers
     "sentence-transformers>=2.2.0", # Semantic embeddings for document classification
-    "rank-bm25", # BM25 baseline calculation for semantic search
-    "polars", # High-performance DataFrame library
     "pandas>=1.5.3", # Data manipulation and analysis
     "numpy>=1.25.2", # Fundamental package for scientific computing
-    "scikit-learn>=1.6.1", # For cohort analysis and clustering
-    "sqlalchemy", # For database backend abstraction
-    "torch==2.8.0", # Deep learning framework for transformers
-    "psycopg2-binary"
+    "sqlalchemy>=2.0.0", # For database backend abstraction
+    "torch>=2.8.0,<3.0.0" # Deep learning framework for transformers
 ]
 
 [project.urls]
