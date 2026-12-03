@@ -422,6 +422,28 @@ from .pat2vec_search.search_multiprocess import (
     cohort_searcher_with_terms_and_search_multi,
     pull_and_write,
 )
+from .pat2vec_semantic.benchmarks.cluster_llm_label_benchmark import (
+    normalize_document_description,
+    run_cluster_llm_label_benchmark,
+)
+from .pat2vec_semantic.benchmarks.document_classification_benchmark import (
+    run_document_classification_benchmark,
+)
+from .pat2vec_semantic.benchmarks.document_retrieval_benchmark import (
+    benchmark_from_csv,
+    remap_basicobs_to_description,
+)
+from .pat2vec_semantic.benchmarks.document_retrieval_finetune_benchmark import (
+    prepare_training_pairs,
+    run_retrieval_finetune_benchmark,
+)
+from .pat2vec_semantic.benchmarks.modernbert_benchmark import (
+    run_modernbert_benchmark,
+)
+from .pat2vec_semantic.benchmarks.modernbert_finetune_benchmark import (
+    create_label_definitions,
+    run_modernbert_finetune_benchmark,
+)
 from .pat2vec_semantic.concept_index import (
     ConceptIndex,
 )
@@ -530,6 +552,148 @@ from .pat2vec_semantic.doctype.textual_patterns import (
     score_by_section_consistency,
     score_by_temporal_density,
 )
+from .pat2vec_semantic.document_labeller.benchmarking import (
+    BenchmarkMetrics,
+)
+from .pat2vec_semantic.document_labeller.clustering import (
+    Clusterer,
+)
+from .pat2vec_semantic.document_labeller.config import (
+    Config,
+    load_ollama_config,
+)
+from .pat2vec_semantic.document_labeller.label_normalizer import (
+    get_label_hierarchy,
+    infer_coarse_label,
+    normalize_labels_in_dataframe,
+)
+from .pat2vec_semantic.document_labeller.llm_labeler import (
+    LLMLabeler,
+)
+from .pat2vec_semantic.document_labeller.pipeline import (
+    DocLabeler,
+)
+from .pat2vec_semantic.document_labeller.preprocessing import (
+    clean_document_text,
+    truncate_text,
+)
+from .pat2vec_semantic.document_labeller.query_matcher import (
+    QueryMatcher,
+)
+from .pat2vec_semantic.document_retrieval.config import (
+    IndexingConfig,
+    load_config_from_dict,
+    load_indexing_config_from_dict,
+    load_training_config_from_dict,
+    RetrievalConfig,
+    save_config_to_dict,
+    TrainingConfig,
+)
+from .pat2vec_semantic.document_retrieval.evaluation import (
+    evaluate_held_out_document_types,
+    evaluate_model_comparison,
+    RetrievalEvaluator,
+)
+from .pat2vec_semantic.document_retrieval.indexer import (
+    DocumentIndexer,
+)
+from .pat2vec_semantic.document_retrieval.integration import (
+    build_pat2vec_retrieval_pipeline,
+    create_evaluator_from_merged_output,
+    evaluate_retrieval_system,
+    load_merged_batch_documents,
+)
+from .pat2vec_semantic.document_retrieval.model_loader import (
+    CLINICALBERT_EMBED_DIM,
+    get_default_model_name,
+    get_model_embedding_dim,
+    load_embedding_model,
+    MEDBED_SMALL_V1_DIM,
+    MINILM_EMBED_DIM,
+    ModelLoader,
+)
+from .pat2vec_semantic.document_retrieval.retriever import (
+    retrieve_by_document_type,
+    retrieve_similar_documents,
+    SemanticRetriever,
+)
+from .pat2vec_semantic.document_retrieval.training_pipeline import (
+    DocumentRetrievalTrainer,
+    get_model_loader_class,
+    train_embedding_model,
+)
+from .pat2vec_semantic.modernbert_zeroshot.classifiers.multi_label import (
+    classify_multi,
+    classify_multi_with_descriptions,
+)
+from .pat2vec_semantic.modernbert_zeroshot.classifiers.single_label import (
+    classify_single,
+    classify_single_with_descriptions,
+)
+from .pat2vec_semantic.modernbert_zeroshot.classifiers.zero_shot import (
+    ModernBertClassifier,
+)
+from .pat2vec_semantic.modernbert_zeroshot.evaluation.benchmark import (
+    benchmark_from_dataframe,
+    benchmark_long_documents,
+    benchmark_with_pipeline,
+    benchmark_with_threshold_sweep,
+)
+from .pat2vec_semantic.modernbert_zeroshot.evaluation.metrics import (
+    compute_classification_metrics,
+    compute_multilabel_metrics,
+    compute_score_statistics,
+    compute_top_k_accuracy,
+)
+from .pat2vec_semantic.modernbert_zeroshot.models.model_loader import (
+    get_device,
+    get_model_version,
+    load_classifier_model,
+    MODEL_NAME,
+)
+from .pat2vec_semantic.modernbert_zeroshot.preprocessing.document_chunker import (
+    aggregate_chunk_scores,
+    DocumentChunker,
+)
+from .pat2vec_semantic.modernbert_zeroshot.preprocessing.text_cleaner import (
+    extract_section_headers,
+    trim_text_to_token_limit,
+)
+from .pat2vec_semantic.modernbert_zeroshot.service import (
+    ModernBertService,
+)
+from .pat2vec_semantic.modernbert_zeroshot.taxonomy.label_loader import (
+    load_labels_from_json,
+    load_standard_labels,
+    save_labels_to_json,
+)
+from .pat2vec_semantic.modernbert_zeroshot.taxonomy.label_matcher import (
+    find_matching_labels,
+    merge_similar_labels,
+    normalize_label_name,
+    resolve_label_from_text,
+)
+from .pat2vec_semantic.modernbert_zeroshot.taxonomy.label_registry import (
+    LabelRegistry,
+)
+from .pat2vec_semantic.modernbert_zeroshot.training.dataset_loader import (
+    NVIDatasetLoader,
+)
+from .pat2vec_semantic.modernbert_zeroshot.training.negative_sampler import (
+    HardNegativeSampler,
+)
+from .pat2vec_semantic.modernbert_zeroshot.training.pair_generator import (
+    create_nli_sample,
+    create_positive_pair,
+    generate_hard_negative,
+)
+from .pat2vec_semantic.modernbert_zeroshot.training.trainer import (
+    NLIFineTuner,
+)
+from .pat2vec_semantic.run_battery import (
+    run_battery_from_pat2vec,
+    run_semantic_battery,
+)
 from .pat2vec_semantic.searching.document_classification import (
     DocumentClassifier,
 )
@@ -576,17 +740,9 @@ from .pat2vec_semantic.searching.keyword_search import (
 from .pat2vec_semantic.searching.semantic_search import (
     SemanticSearch,
 )
-from .pat2vec_semantic.document_retrieval import (
-    DocumentIndexer,
-    ModelLoader,
-    RetrievalConfig,
-    SemanticRetriever,
-    TrainingConfig,
-    load_embedding_model,
-)
-from .pat2vec_semantic.run_battery import (
-    run_battery_from_pat2vec,
-    run_semantic_battery,
+from .pat2vec_semantic.util.clinicalbert_integration import (
+    ClinicalBERTModelLoader,
+    test_clinicalbert,
 )
 from .patvec_get_batch_methods.get_merged_batches import (
     get_merged_pat_batch_appointments,
@@ -1497,6 +1653,8 @@ __all__ = [
     "BatchConfig",
     "BatchProfileResult",
     "BatchProgressManager",
+    "BenchmarkMetrics",
+    "CLINICALBERT_EMBED_DIM",
     "CLINICAL_INDICATIONS",
     "CLINICAL_INDICATIONS_BY_AGE",
     "CLINICAL_ORDER_NAMES",
@@ -1515,12 +1673,15 @@ __all__ = [
     "COVID_FIELDS",
     "ChunkRetriever",
     "CircuitBreaker",
+    "ClinicalBERTModelLoader",
     "ClinicalNotesConfig",
+    "Clusterer",
     "CogStack",
     "CohortProfile",
     "ColumnAnonymizer",
     "CompactJsonFormatter",
     "ConceptIndex",
+    "Config",
     "ConfigSchema",
     "ConfigValidationError",
     "ContextFilter",
@@ -1555,9 +1716,13 @@ __all__ = [
     "DistributionFitter",
     "DistributionSampler",
     "DistributionValidator",
+    "DocLabeler",
     "DocTypeQuery",
+    "DocumentChunker",
     "DocumentClassifier",
     "DocumentClusterer",
+    "DocumentIndexer",
+    "DocumentRetrievalTrainer",
     "DocumentSearcher",
     "DocumentSimilarity",
     "DummyDeIdAnonymizer",
@@ -1599,6 +1764,7 @@ __all__ = [
     "HOSPITAL_PROBABILITIES",
     "HOSPITAL_TYPES",
     "HOSP_SITE_FIELDS",
+    "HardNegativeSampler",
     "HealthCheckManager",
     "HealthCheckResult",
     "HealthStatus",
@@ -1606,27 +1772,38 @@ __all__ = [
     "HybridRanking",
     "HybridSearch",
     "IndexConfig",
+    "IndexingConfig",
     "JointDistributionGenerator",
     "JointSampler",
     "LAB_CATEGORY_TEST_WEIGHTS",
     "LAB_TEST_CATEGORIES",
     "LLMJudge",
+    "LLMLabeler",
+    "LabelRegistry",
     "LegacyDataLoader",
     "LocalKeywordSearch",
     "LogRotationConfig",
     "MAJOR_CATEGORY_WEIGHTS",
     "MAPPINGS",
     "MAX_NEWS_COMPONENTS",
+    "MEDBED_SMALL_V1_DIM",
     "MEDICAL_CONDITIONS",
+    "MINILM_EMBED_DIM",
+    "MODEL_NAME",
     "MarginalDistributionAnalyzer",
     "MedCATConfig",
     "MigrationManager",
+    "ModelLoader",
+    "ModernBertClassifier",
+    "ModernBertService",
     "NAN",
     "NEWS_FIELDS",
     "NEWS_HDU_THRESHOLD",
     "NEWS_ITU_THRESHOLD",
+    "NLIFineTuner",
     "NOTE_PREFIXES",
     "NOTE_TYPE_DISTRIBUTION",
+    "NVIDatasetLoader",
     "NegationConfig",
     "OBS_COVID_FIELDS",
     "OBS_FIELDS",
@@ -1654,6 +1831,7 @@ __all__ = [
     "ProcessingConfig",
     "ProfileResult",
     "ProgressBarPhase",
+    "QueryMatcher",
     "QueryTemplateBuilder",
     "REALISTIC_ADMISSION_TYPES",
     "REALISTIC_MODALITY_DIST",
@@ -1662,6 +1840,8 @@ __all__ = [
     "RICH_AVAILABLE",
     "ReciprocalRankFusion",
     "RegexPatternCache",
+    "RetrievalConfig",
+    "RetrievalEvaluator",
     "RetryConfig",
     "SDVSynthesizer",
     "SEARCH_METHOD_CONFIGS",
@@ -1682,6 +1862,7 @@ __all__ = [
     "SearchMethodConfig",
     "SearchMethodMixin",
     "SectionMatchResult",
+    "SemanticRetriever",
     "SemanticSearch",
     "StorageBackend",
     "StructuredLogger",
@@ -1706,6 +1887,7 @@ __all__ = [
     "TimeSeriesFeatures",
     "TimeWindowConfig",
     "TimeoutConfig",
+    "TrainingConfig",
     "VTE_FIELDS",
     "VTE_STATUS_MAP",
     "VTE_TIME_FIELD",
@@ -1717,6 +1899,7 @@ __all__ = [
     "ablate_by_stage",
     "add_all_patients_methods_to_main",
     "add_offset_column",
+    "aggregate_chunk_scores",
     "aggregate_classification_votes",
     "aggregate_dataframe_mean",
     "aggregate_patients_with_hits",
@@ -1754,6 +1937,11 @@ __all__ = [
     "apply_data_type_reports_filters",
     "apply_data_type_textual_obs_filters",
     "augment_dummy_annotations_file",
+    "benchmark_from_csv",
+    "benchmark_from_dataframe",
+    "benchmark_long_documents",
+    "benchmark_with_pipeline",
+    "benchmark_with_threshold_sweep",
     "build_classification_view",
     "build_ipw_dataframe",
     "build_merged_annots_simple",
@@ -1762,6 +1950,7 @@ __all__ = [
     "build_merged_docs_simple",
     "build_merged_epr_mct_annot_df",
     "build_merged_epr_mct_doc_df",
+    "build_pat2vec_retrieval_pipeline",
     "build_patient_dict",
     "build_search_string",
     "bulk_str_extract",
@@ -1799,6 +1988,11 @@ __all__ = [
     "classify_document_families",
     "classify_documents",
     "classify_documents_by_type",
+    "classify_multi",
+    "classify_multi_with_descriptions",
+    "classify_single",
+    "classify_single_with_descriptions",
+    "clean_document_text",
     "clean_observation_value",
     "clear_cached_anonymizers",
     "clear_document_store",
@@ -1840,16 +2034,20 @@ __all__ = [
     "compile_patterns_cache",
     "compute_adaptive_threshold",
     "compute_calibration_curve",
+    "compute_classification_metrics",
     "compute_correlation_matrix",
     "compute_document_fingerprint",
     "compute_embed_scores",
     "compute_feature_stats",
     "compute_likelihood_scores",
     "compute_minhash",
+    "compute_multilabel_metrics",
     "compute_optimal_threshold",
     "compute_rule_scores",
+    "compute_score_statistics",
     "compute_text_hash",
     "compute_thresholds_per_query",
+    "compute_top_k_accuracy",
     "config_class",
     "convert_client_idcode_to_nhs_number",
     "convert_date",
@@ -1887,13 +2085,17 @@ __all__ = [
     "create_empty_reports_batch",
     "create_empty_textual_obs_batch",
     "create_error_with_url",
+    "create_evaluator_from_merged_output",
     "create_folders",
     "create_folders_annot_csv_wrapper",
     "create_folders_for_pat",
     "create_fusion_model",
     "create_indexes",
+    "create_label_definitions",
     "create_local_folders",
     "create_ner_results_dataframe",
+    "create_nli_sample",
+    "create_positive_pair",
     "create_powerpoint_from_images",
     "create_powerpoint_from_images_group",
     "create_powerpoint_slides",
@@ -1931,7 +2133,10 @@ __all__ = [
     "estimate_prediction_confidence",
     "evaluate",
     "evaluate_distribution_fidelity",
+    "evaluate_held_out_document_types",
+    "evaluate_model_comparison",
     "evaluate_per_patient_fidelity",
+    "evaluate_retrieval_system",
     "execute_search",
     "exist_check",
     "explain_clusters",
@@ -1954,6 +2159,7 @@ __all__ = [
     "extract_patient_records",
     "extract_regex_matches",
     "extract_search_term_obscatalogmasteritem_displayname",
+    "extract_section_headers",
     "extract_section_headers_dynamic",
     "extract_source_id",
     "extract_temporal_patterns",
@@ -1973,6 +2179,7 @@ __all__ = [
     "find_cluster_neighbors",
     "find_date",
     "find_document_types",
+    "find_matching_labels",
     "fit_calibration_models",
     "fuse_rule_scores",
     "generate_age_appropriate_conditions",
@@ -2006,6 +2213,7 @@ __all__ = [
     "generate_epr_documents_personal_data",
     "generate_gender_population_balanced",
     "generate_generic_note",
+    "generate_hard_negative",
     "generate_height_data",
     "generate_hospital_site_data",
     "generate_lab_panel",
@@ -2081,11 +2289,13 @@ __all__ = [
     "get_current_pat_textual_obs_annotations",
     "get_current_pat_weight",
     "get_default_fields_for_method",
+    "get_default_model_name",
     "get_demo",
     "get_demographics3",
     "get_demographics3_batch",
     "get_demographics_data",
     "get_description_column",
+    "get_device",
     "get_df_from_db",
     "get_df_from_db_with_temporal_filter",
     "get_docs_for_annotations",
@@ -2106,6 +2316,7 @@ __all__ = [
     "get_hosp_site",
     "get_index_config_for_method",
     "get_index_for_method",
+    "get_label_hierarchy",
     "get_llm_classification_summary",
     "get_logger",
     "get_merged_pat_batch_appointments",
@@ -2124,6 +2335,9 @@ __all__ = [
     "get_merged_pat_batch_weight",
     "get_method_config",
     "get_migration_v0_4_0",
+    "get_model_embedding_dim",
+    "get_model_loader_class",
+    "get_model_version",
     "get_news",
     "get_news_features",
     "get_ngram_patterns_from_query",
@@ -2201,6 +2415,7 @@ __all__ = [
     "import_labels",
     "impute_dataframe",
     "impute_datetime",
+    "infer_coarse_label",
     "ingest_data_to_elasticsearch",
     "initialize_cogstack_client",
     "initialize_existing_patient_state_batch",
@@ -2231,8 +2446,17 @@ __all__ = [
     "list_all",
     "list_chunker",
     "list_dir_wrapper",
+    "load_classifier_model",
+    "load_config_from_dict",
+    "load_embedding_model",
+    "load_indexing_config_from_dict",
+    "load_labels_from_json",
+    "load_merged_batch_documents",
     "load_merged_epr_mct_annots",
+    "load_ollama_config",
     "load_result_json",
+    "load_standard_labels",
+    "load_training_config_from_dict",
     "log_and_continue",
     "main",
     "main_batch",
@@ -2268,6 +2492,7 @@ __all__ = [
     "merge_hosp_site_csv",
     "merge_news_csv",
     "merge_reports_csv",
+    "merge_similar_labels",
     "merge_smoking_csv",
     "merge_textual_obs_csv",
     "merge_vte_status_csv",
@@ -2290,6 +2515,9 @@ __all__ = [
     "multi_annots_to_df_textual_obs",
     "nearest",
     "normalize_datetime_column",
+    "normalize_document_description",
+    "normalize_label_name",
+    "normalize_labels_in_dataframe",
     "normalize_scores_percentile",
     "normalize_whitespace",
     "optimize_dtypes",
@@ -2314,6 +2542,7 @@ __all__ = [
     "prepare_drug_datetime",
     "prepare_hospital_site_data",
     "prepare_smoking_data",
+    "prepare_training_pairs",
     "prepare_vte_data",
     "preprocess_description",
     "print_comprehensive_validation",
@@ -2340,24 +2569,33 @@ __all__ = [
     "regex_pattern_classification",
     "register_pandas_filters",
     "register_standard_query",
+    "remap_basicobs_to_description",
     "remove_file_from_paths",
     "replace_condition_in_template",
+    "resolve_label_from_text",
+    "retrieve_by_document_type",
     "retrieve_pat_annotations",
     "retrieve_pat_annots_mct_epr",
     "retrieve_pat_bloods",
     "retrieve_pat_docs_mct_epr",
     "retrieve_pat_epr_docs",
     "retrieve_patient_data",
+    "retrieve_similar_documents",
     "retry_with_exponential_backoff",
     "route_to_judge",
     "rows_to_dataframe",
     "run",
     "run_batch",
+    "run_battery_from_pat2vec",
+    "run_cluster_llm_label_benchmark",
+    "run_document_classification_benchmark",
     "run_generate_patient_timeline_and_append",
     "run_migrations",
+    "run_modernbert_benchmark",
+    "run_modernbert_finetune_benchmark",
     "run_pat2vec",
-    "run_battery_from_pat2vec",
     "run_pip_compile",
+    "run_retrieval_finetune_benchmark",
     "run_semantic_battery",
     "safe_file_read",
     "safe_file_write",
@@ -2366,7 +2604,9 @@ __all__ = [
     "sanitize_for_path",
     "sanitize_hospital_ids",
     "save_annotations_to_db",
+    "save_config_to_dict",
     "save_group",
+    "save_labels_to_json",
     "save_missing_percentage",
     "save_missing_values_pickle",
     "save_patient_features",
@@ -2434,11 +2674,15 @@ __all__ = [
     "suppress_gc_collect",
     "suppress_medcat_progress",
     "temporary_file",
+    "test_clinicalbert",
     "test_datetime_formats",
     "time_batch",
     "time_function",
     "top1_classification",
     "tqdm_verbose",
+    "train_embedding_model",
+    "trim_text_to_token_limit",
+    "truncate_text",
     "try_parse_list_string",
     "update_global_start_date",
     "update_pbar",
