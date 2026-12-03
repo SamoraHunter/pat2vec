@@ -32,7 +32,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-script_dir = Path(__file__).resolve().parent.parent / "modernbert_zeroshot"
+script_dir = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(script_dir))
 
 try:
