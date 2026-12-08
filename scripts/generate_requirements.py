@@ -11,7 +11,8 @@ def parse_deps_block(block):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
-        m = re.match(r'["\']([^"\'=<>!~\[\],]+)[^"\']*["\']', stripped)
+        # Extract full package spec including version constraints
+        m = re.match(r'["\']([^"\']+?)["\']', stripped)
         if m:
             pkg = m.group(1).strip()
             if pkg and pkg != "...":

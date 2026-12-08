@@ -3,30 +3,22 @@
 # To update: python scripts/generate_requirements.py
 
 # Core dependencies (production required)
-accelerate
-colorama
-eland
-elasticsearch
-faker
-fuzzywuzzy
-huggingface-hub
-ipykernel
-medcat
-numpy
-pandas
-paramiko
-peft
-polars
-psycopg2-binary
-python-pptx
-rank-bm25
-rapidfuzz
-scikit-learn
-seaborn
-sentence-transformers
-sqlalchemy
-torch
-transformers
+colorama>=0.4.6
+eland>=8.17.0
+elasticsearch==8.17.0
+faker>=2.0.0
+fuzzywuzzy>=0.18.0
+medcat>=1.16.0,<2.0.0
+numpy>=1.25.2
+pandas>=1.5.3
+paramiko>=3.5.0
+python-pptx>=1.0.0
+rapidfuzz>=3.0.0
+seaborn>=0.13.0
+sentence-transformers>=2.2.0
+sqlalchemy>=2.0.0
+torch>=2.8.0,<3.0.0
+transformers>=4.48.0,<5.0.0
 
 # Optional features ('all' group)
 bokeh
@@ -36,19 +28,19 @@ jupyterlab
 lifelines
 matplotlib-venn
 nltk
-numba
+numba>=0.56.0
 openpyxl
 pydot
 pyodbc
 python-tds
-sdv
-statsmodels
+sdv>=1.9.0
+statsmodels>=0.14.0
 umls-api
 wordcloud
 
 # Development and testing (not for production)
 black
-myst-parser
+myst-parser==4.0.1
 nbconvert
 nbformat
 nbmake
@@ -57,7 +49,7 @@ pre-commit
 pytest
 pytest-cov
 python-dotenv
-sphinx
-sphinx-autodoc-typehints
-sphinx-rtd-theme
+sphinx-autodoc-typehints==3.0.1
+sphinx-rtd-theme==3.0.2
+sphinx==8.1.3
 sphinxcontrib-mermaid

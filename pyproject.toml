@@ -21,7 +21,7 @@ dependencies = [
     "medcat>=1.16.0,<2.0.0", # Main NLP library - pinned to major version
     "paramiko>=3.5.0", # For SSH
     "colorama>=0.4.6", # For colored terminal text
-    "elasticsearch", # Database interaction - requires Python 3.9+ (compatible with 3.14), pinned to <9.0 to avoid compatible-with=9 header incompatibility
+    "elasticsearch==8.17.0", # Database interaction - pinned to <9.0 to avoid compatible-with=9 header incompatibility
     "eland>=8.17.0", # Elasticsearch pandas integration
     "faker>=2.0.0", # For generating fake data
     "fuzzywuzzy>=0.18.0", # For fuzzy string matching

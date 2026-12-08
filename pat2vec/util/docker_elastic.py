@@ -516,11 +516,33 @@ class ElasticContainer:
                     if response.status_code == 200:
                         status = response.json().get("status")
                         if status in ["green", "yellow"]:
+                            # Normalize the successful host to ensure external accessibility
+                            normalized_host = test_host
+                            if not self.network:
+                                # When using port mapping, always use 127.0.0.1 for external access
+                                normalized_host = "127.0.0.1"
+                            elif (
+                                self.container_name and test_host == self.container_name
+                            ):
+                                # Keep container name when in network mode (accessible via Docker DNS)
+                                pass
+                            else:
+                                # Check if it's an internal IP that might not be accessible externally
+                                try:
+                                    import ipaddress
+
+                                    ip = ipaddress.ip_address(test_host)
+                                    if ip.is_private and not ip.is_loopback:
+                                        # Internal container IP - switch to 127.0.0.1 with mapped port
+                                        normalized_host = "127.0.0.1"
+                                        test_port = self.port
+                                except ValueError:
+                                    pass
                             logger.info(
-                                f"✅ Elasticsearch is ready at {test_url} (status: {status}).",
+                                f"✅ Elasticsearch is ready at http://{normalized_host}:{test_port}/_cluster/health (status: {status}).",
                             )
-                            # Update instance state to the successful connection info
-                            self.host = test_host
+                            # Update instance state to the normalized connection info
+                            self.host = normalized_host
                             self.port = test_port
                             return
                 except (
