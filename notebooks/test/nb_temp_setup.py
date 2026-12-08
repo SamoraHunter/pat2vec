@@ -11,6 +11,7 @@ Returns tuple of (temp_directory_path, repository_root_path)
 """
 
 import shutil
+import tempfile
 from pathlib import Path
 
 
