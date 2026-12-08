@@ -81,7 +81,6 @@ These flags control how the pipeline runs, its verbosity, and its behavior for t
 - **`random_seed_val` (int):** A seed for random operations to ensure reproducibility.
 - **`calculate_vectors` (bool):** If `True` (default), the pipeline generates the final feature vector CSVs. If `False`, it only pre-fetches and saves the raw data batches, which can be useful for debugging the data extraction step.
 - **`prefetch_pat_batches` (bool):** If `True`, all raw data for the entire cohort is fetched and stored in memory before processing begins. This can speed up processing but requires significant RAM. It is not compatible with `individual_patient_window`.
-- **`merged_batch_processing` (bool):** When enabled, optimizes large cohort runs by merging batches to reduce overhead and improve throughput. Recommended for production environments with very large patient lists.
 
 ### Temporal Window Configuration
 
@@ -545,7 +544,6 @@ config = config_class(
     },
     # Batch processing optimization for large cohorts
     prefetch_pat_batches=True,  # Fetch all data upfront for speed
-    merged_batch_processing=True,  # Merge batches to reduce overhead
     # Set hard boundaries on data range
     global_start_year=2018,
     global_end_year=2024,

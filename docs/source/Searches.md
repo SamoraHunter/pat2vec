@@ -114,6 +114,6 @@ found_ids = check_patients_existence(
 ## Troubleshooting & Best Practices
 
 - **Date Range Optimization**: Use appropriate date ranges to avoid retrieving unnecessary data.
-- **Batch Processing**: For large cohorts, enable `merged_batch_processing` in the `config_class`.
+- **Batch Processing**: For large cohorts, use `prefetch_pat_batches=True` for faster processing (requires ample RAM).
 - **Semantic Model Path**: If using a custom embedding model, specify it via the config or environment variables.
 - **Memory Management**: When computing large similarity matrices, consider sampling your cohort first.

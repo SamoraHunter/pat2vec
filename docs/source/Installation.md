@@ -186,8 +186,10 @@ config = config_class(
     start_date=datetime(2020, 1, 1),
     years=5,
     lookback=True,
-    demo=True,
-    bmi=True,
+    main_options={
+        "demo": True,
+        "bmi": True,
+    },
     testing=True,  # ← Uses synthetic dummy data
 )
 

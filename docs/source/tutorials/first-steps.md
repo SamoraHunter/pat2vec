@@ -261,7 +261,6 @@ config = config_class(
     strip_list=True,  # Skip already-processed patients
     # Memory management options
     prefetch_pat_batches=False,  # Set True only if you have ample RAM
-    merged_batch_processing=True,  # Merge batches for performance
     # Sampling for development/testing
     sample_treatment_docs=0,  # 0 = process all, N = random sample
 )

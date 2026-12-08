@@ -71,10 +71,12 @@ patient_002,2020-02-20,diabetes_control
 
 ```python
 config = config_class(
-    demo=True,
-    bmi=True,
-    bloods=True,
-    drugs=False,  # Disabled
+    main_options={
+        "demo": True,
+        "bmi": True,
+        "bloods": True,
+        "drugs": False,  # Disabled
+    },
 )
 ```
 

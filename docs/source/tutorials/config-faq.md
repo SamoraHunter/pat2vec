@@ -17,7 +17,9 @@ config = config_class(
     treatment_doc_filename="patients.csv",
     start_date=datetime(2020, 1, 1),
     years=1,
-    demo=True,
+    main_options={
+        "demo": True,
+    },
 )
 ```
 
@@ -85,12 +87,16 @@ config = config_class(
 ```python
 # Blood tests without data type filter = all tests
 config = config_class(
-    bloods=True,
+    main_options={
+        "bloods": True,
+    },
 )
 
 # Blood tests with specific panel = filtered extraction
 config = config_class(
-    bloods=True,
+    main_options={
+        "bloods": True,
+    },
     data_type_filter_dict={
         "bloods": ["glucose", "hba1c", "creatinine", "lipid"]  # Only these
     },
@@ -149,7 +155,9 @@ config = config_class(
 ```python
 # Basic MedCAT setup
 config = config_class(
-    annotations=True,
+    main_options={
+        "annotations": True,
+    },
     medcat=True,
     annot_filter_options={
         "acc": 0.8,  # Minimum confidence
@@ -325,6 +333,9 @@ default_types = [
 
 ```python
 config = config_class(
+    main_options={
+        # Enable any data sources needed here
+    },
     annot_filter_options={
         "acc": 0.9,  # Only top 10% confidence
         "types": ["disorder"],  # Only clinical diagnoses
@@ -342,6 +353,9 @@ config = config_class(
 
 ```python
 config = config_class(
+    main_options={
+        # Enable any data sources needed here
+    },
     annot_filter_options={
         "acc": 0.85,  # Good trade-off
         "types": ["disorder", "substance"],  # Diagnoses + medications
@@ -359,6 +373,9 @@ config = config_class(
 
 ```python
 config = config_class(
+    main_options={
+        # Enable any data sources needed here
+    },
     annot_filter_options={
         "acc": 0.7,  # Lower threshold for sensitivity
         "types": [],  # All semantic types
@@ -767,8 +784,10 @@ config = config_class(
 config = config_class(
     proj_name="quick_test",
     treatment_doc_filename="test.csv",
-    demo=True,
-    bloods=True,
+    main_options={
+        "demo": True,
+        "bloods": True,
+    },
     start_date=datetime(2020, 1, 1),
     years=1,
     testing=True,  # Dummy data, no ES needed
@@ -798,34 +817,28 @@ config = config_class(
 
 ## Migration Guide
 
-### From Old `config_class` to New Schema
+### config_class Configuration Pattern
+
+The `demo`, `bloods`, and other feature flags must be passed inside a `main_options` dictionary:
 
 ```python
-# Old style (still works)
+# ❌ Wrong - direct kwargs don't work
 from pat2vec import config_class
 
 old_config = config_class(
-    demo=True,
+    demo=True,  # This creates an error
     bloods=True,
-    start_date=datetime(2020, 1, 1),
 )
 
-# New validated schema
-from pat2vec.util.config_schema import ConfigSchema, validate_config
+# ✅ Correct - use main_options dict
+from pat2vec import config_class
 
-new_config_dict = {
-    "proj_name": old_config.proj_name,
-    "main_options": {
-        "demo": old_config.demo,
-        "bloods": old_config.bloods,
+config = config_class(
+    main_options={
+        "demo": True,
+        "bloods": True,
     },
-    "time_windows": {
-        "start_date": old_config.start_date,
-        "years": old_config.years,
-    },
-}
-
-validated_config = validate_config(new_config_dict)
+)
 ```
 
 ---

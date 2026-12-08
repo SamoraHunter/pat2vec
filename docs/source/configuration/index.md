@@ -27,7 +27,9 @@ config = config_class(
     treatment_doc_filename="cohort.csv",
     proj_name="quick_test",
     testing=True,
-    demo=True,
+    main_options={
+        "demo": True,
+    },
 )
 ```
 
@@ -44,13 +46,14 @@ config = config_class(
     start_date=datetime(2020, 1, 1),
     years=5,
     lookback=True,
-    # Enable multiple features
-    demo=True,
-    bmi=True,
-    bloods=True,
-    drugs=True,
-    # Disable MedCAT if not available
-    annotations=False,
+    main_options={
+        "demo": True,
+        "bmi": True,
+        "bloods": True,
+        "drugs": True,
+        # Disable MedCAT if not available
+        "annotations": False,
+    },
 )
 ```
 
@@ -66,14 +69,15 @@ config = config_class(
     start_date=datetime(2018, 1, 1),
     years=7,
     lookback=True,
-    # Enable all features
-    demo=True,
-    bmi=True,
-    bloods=True,
-    drugs=True,
-    diagnostics=True,
-    smoking=True,
-    appointments=True,
+    main_options={
+        "demo": True,
+        "bmi": True,
+        "bloods": True,
+        "drugs": True,
+        "diagnostics": True,
+        "smoking": True,
+        "appointments": True,
+    },
     # Data range filters
     global_start_year=2015,
     global_end_year=2025,
@@ -166,12 +170,13 @@ config = config_class(
     start_date=datetime(2015, 6, 1),
     years=10,
     lookback=True,
-    # Diabetes-relevant features
-    demo=True,
-    bloods=True,  # HbA1c, glucose, lipids
-    drugs=True,  # Diabetes medications
-    bmi=True,  # BMI as comorbidity factor
-    smoking=True,  # Smoking status
+    main_options={
+        "demo": True,
+        "bloods": True,  # HbA1c, glucose, lipids
+        "drugs": True,  # Diabetes medications
+        "bmi": True,  # BMI as comorbidity factor
+        "smoking": True,  # Smoking status
+    },
     testing=False,  # Real data for production study
 )
 ```
@@ -188,12 +193,12 @@ config = config_class(
     start_date=datetime(2018, 1, 1),
     years=7,
     lookback=True,
-    # Comprehensive cardiac features
-    demo=True,
-    bloods=True,  # Cardiac biomarkers
-    drugs=True,  # Cardiac medications
-    diagnostics=True,  # Diagnoses and procedures
-    # Case-control design
+    main_options={
+        "demo": True,
+        "bloods": True,  # Cardiac biomarkers
+        "drugs": True,  # Cardiac medications
+        "diagnostics": True,  # Diagnoses and procedures
+    },
     use_controls=True,
     treatment_control_ratio_n=1,  # 1:1 ratio
     testing=False,
@@ -213,9 +218,11 @@ config = config_class(
     years=2,  # Shorter window for pediatric
     months=6,
     lookback=True,
-    demo=True,
-    bmi=True,  # Growth metrics important in children
-    bloods=True,
+    main_options={
+        "demo": True,
+        "bmi": True,  # Growth metrics important in children
+        "bloods": True,
+    },
     testing=False,
 )
 ```
