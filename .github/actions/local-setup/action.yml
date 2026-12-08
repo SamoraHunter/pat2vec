@@ -36,6 +36,9 @@ outputs:
   python-path:
     description: "bin directory of the pre-installed Python (empty if none was installed)"
     value: ${{ steps.python.outputs.python-path }}
+  docker-available:
+    description: "True if Docker daemon is reachable, false otherwise"
+    value: ${{ steps.docker.outputs.docker-available }}
 
 runs:
   using: "composite"
@@ -362,3 +365,27 @@ runs:
 
         touch "${INSTALL_DIR}.complete"
         finish
+
+    - name: Detect Docker availability
+      id: docker
+      shell: bash
+      run: |
+        AVAILABLE=false
+        if command -v docker >/dev/null 2>&1; then
+          if timeout 10 docker info >/dev/null 2>&1; then
+            AVAILABLE=true
+          else
+            for s in /var/run/docker.sock /run/docker.sock "/run/user/$(id -u)/docker.sock"; do
+              if [[ -S "$s" ]] && DOCKER_HOST="unix://$s" timeout 10 docker info >/dev/null 2>&1; then
+                echo "DOCKER_HOST=unix://$s" >> "$GITHUB_ENV"
+                AVAILABLE=true
+                break
+              fi
+            done
+          fi
+        fi
+        if [[ "$AVAILABLE" != "true" ]]; then
+          echo "::warning::Docker CLI is installed but daemon is not reachable. Check socket permissions."
+        fi
+        echo "docker-available=${AVAILABLE}" >> "$GITHUB_OUTPUT"
+        echo "DOCKER_AVAILABLE=${AVAILABLE}" >> "$GITHUB_ENV"

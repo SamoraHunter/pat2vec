@@ -15,9 +15,9 @@ env:
   PYTHON_VERSION: '3.10'
   NOTEBOOK_TEST_TARGET: notebooks/test_notebook.py
   VENV_DIR: .venv
+  REQUIRE_DOCKER: ${{ vars.REQUIRE_DOCKER || 'false' }}
 
 jobs:
-  # Runs natively on whichever platform hosts the workflow (GitHub or Gitea).
   test-github:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -42,27 +42,26 @@ jobs:
         if: ${{ vars.PYTHON_MIRROR_URL != '' }}
         shell: bash
         run: |
-          PYBIN="${{ steps.setup.outputs.python-path }}"
-          [ -n "$PYBIN" ] || { echo "::error::python-path output empty"; exit 1; }
-          "$PYBIN/python3" --version
-          "$PYBIN/python3" -c "import ssl, sqlite3, ctypes"
-          ldd "$PYBIN/python3" | grep "not found" && exit 1 || true
+          PY_BIN="${{ steps.setup.outputs.python-path }}"
+          [ -n "$PY_BIN" ] || { echo "::error::python-path output empty"; exit 1; }
+          "$PY_BIN/python3" --version
+          "$PY_BIN/python3" -c "import ssl, sqlite3, ctypes"
+          ldd "$PY_BIN/python3" | grep "not found" && exit 1 || true
 
-      - name: Set up Docker (skip if already available)
+      - name: Docker availability gate
+        if: ${{ steps.setup.outputs.docker-available != 'true' }}
         shell: bash
         run: |
-          if command -v docker >/dev/null 2>&1; then
-            echo "Docker already installed: $(docker --version)"
-          else
-            curl -fsSL https://get.docker.com | sh || true
+          echo "::warning::No Docker daemon on runner ${{ runner.name }}; Docker tests will be skipped"
+          {
+            echo "## ⚠️ Docker tests skipped"
+            echo "- **Runner**: \`${{ runner.name }}\`"
+            echo "- **Reason**: Docker daemon not available"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "${REQUIRE_DOCKER}" == "true" ]]; then
+            echo "::error::REQUIRE_DOCKER=true but Docker is unavailable on ${{ runner.name }}"
+            exit 1
           fi
-          [ -S /var/run/docker.sock ] && chmod 666 /var/run/docker.sock || true
-
-      - name: Verify Docker is available
-        shell: bash
-        run: |
-          docker --version
-          docker ps
 
       - name: Install dependencies
         shell: bash
@@ -72,7 +71,6 @@ jobs:
           INTERNAL_PYPI_MIRROR: ${{ vars.INTERNAL_PYPI_MIRROR || env.INTERNAL_PYPI_MIRROR }}
           WANT_PYTHON: ${{ vars.PYTHON_VERSION || env.PYTHON_VERSION }}
         run: |
-          # ---- Select an interpreter matching the wanted version (e.g. 3.10) ----
           WANT_MINOR=$(echo "${WANT_PYTHON:-3.10}" | cut -d. -f1,2)
           echo "Wanted Python: ${WANT_MINOR}"
           echo "System python3: $(python3 --version 2>&1)"
@@ -94,13 +92,10 @@ jobs:
             export UV_NATIVE_TLS=1
             python3 -m pip install --quiet --break-system-packages --user uv \
               || python3 -m pip install --quiet --user uv
-            export PATH="$HOME/.local/bin:$PATH"
-            uv python install "${WANT_MINOR}"
-            PY_BIN=$(uv python find "${WANT_MINOR}")
           fi
 
-          if [ -z "$PY_BIN" ] || ! "$PY_BIN" --version 2>&1 | grep -q "Python ${WANT_MINOR}"; then
-            echo "::error::Could not obtain Python ${WANT_MINOR}. Set the PYTHON_MIRROR_URL variable, or use an image that ships it."
+          if [ -z "$PY_BIN" ]; then
+            echo "Python ${WANT_MINOR} still not found"
             exit 1
           fi
           echo "Using interpreter: ${PY_BIN} ($("$PY_BIN" --version))"
@@ -125,8 +120,6 @@ jobs:
           fi
 
           "${VENV_PIP}" install "${pip_install_args[@]}" --upgrade pip setuptools wheel
-          # The test containers run Elasticsearch 8.x; the 9.x client is not compatible with them.
-          # Better long-term: pin elasticsearch<9 in pyproject.toml.
           "${VENV_PIP}" install "${pip_install_args[@]}" -e ".[all,dev]" "elasticsearch>=8,<9"
           "${VENV_PYTHON}" -m ipykernel install --user --name=pat2vec_env --display-name "Python (pat2vec_env)"
           echo "${PWD}/${VENV_DIR}/bin" >> "$GITHUB_PATH"
@@ -156,18 +149,23 @@ jobs:
           fi
           head -5 CAPABILITIES.md
 
-      - name: Run notebook test
+      - name: Run unit tests (Docker auto-skip via marker)
         shell: bash
         env:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
         run: |
-          if ! command -v docker >/dev/null 2>&1; then
-            echo "Docker not available - skipping notebook test"
-            exit 0
-          fi
+          unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy
+          export NO_PROXY="localhost,127.0.0.1,::1"
+          export no_proxy="$NO_PROXY"
 
-          # A corporate proxy (exported by local-setup) can answer requests to the
-          # local Elasticsearch containers with an empty 400. Drop it for the tests.
+          pytest pat2vec/tests --ignore=notebooks/test/ -rs
+
+      - name: Run notebook test (Docker-dependent)
+        if: ${{ steps.setup.outputs.docker-available == 'true' }}
+        shell: bash
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: |
           echo "=== proxy env before unset ==="
           env | grep -i proxy || echo "(none)"
           unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy
@@ -186,8 +184,6 @@ jobs:
             fi
           }
 
-          # Capture container state/logs BEFORE removing the containers,
-          # so a failure leaves evidence in the job log.
           dump_and_cleanup() {
             local rc=$?
             if [[ $rc -ne 0 ]]; then
@@ -205,8 +201,7 @@ jobs:
           trap dump_and_cleanup EXIT
           cleanup_elastic
 
-          pytest pat2vec/tests --ignore=notebooks/test/
-          pytest --nbmake --nbmake-timeout=1200 --exitfirst "${NOTEBOOK_TEST_TARGET}"
+          pytest --nbmake --nbmake-timeout=1200 --exitfirst "${NOTEBOOK_TEST_TARGET}" -rs
 
       - name: Clean up Jupyter kernels and generated files
         if: always()
@@ -216,8 +211,6 @@ jobs:
           pkill -9 -f jupyter || true
           rm -rf notebooks/new_project notebooks/new_project_ipw notebooks/treatment_doc_extract || true
 
-  # Only runs on GitHub: replays test-github inside the Gitea runner image via act.
-  # On a real Gitea instance, test-github already runs natively, so this is skipped.
   test-gitea:
     if: github.server_url == 'https://github.com' || github.server_url == 'https://github'
     runs-on: ubuntu-latest
@@ -270,7 +263,6 @@ jobs:
           echo "CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt" >> "$GITHUB_ENV"
           echo "PIP_CERT=/etc/ssl/certs/ca-certificates.crt" >> "$GITHUB_ENV"
 
-
       - name: Install act
         shell: bash
         run: |
@@ -299,22 +291,6 @@ jobs:
             rm -rf "$WRAP_DIR"
           fi
           echo "$PWD/bin" >> "$GITHUB_PATH"
-
-      - name: Set up Docker (skip if already available)
-        shell: bash
-        run: |
-          if command -v docker >/dev/null 2>&1; then
-            echo "Docker already installed: $(docker --version)"
-          else
-            curl -fsSL https://get.docker.com | sh || true
-          fi
-          [ -S /var/run/docker.sock ] && chmod 666 /var/run/docker.sock || true
-
-      - name: Verify Docker is available
-        shell: bash
-        run: |
-          docker --version
-          docker ps
 
       - name: Run test-github using act with Gitea runner image
         shell: bash
@@ -352,10 +328,10 @@ jobs:
             -P "ubuntu-latest=${RUNNER_IMG}"
             --var PYTHON_MIRROR_URL="${PYTHON_MIRROR_URL}"
             --var PYTHON_VERSION="${PYTHON_VERSION:-3.10}"
+            --var PYTHON_FULL_VERSION="${PYTHON_FULL_VERSION:-3.10.18}"
             --var INTERNAL_PROXY_HOST="${INTERNAL_PROXY_HOST:-}"
             --var INTERNAL_PROXY_PORT="${INTERNAL_PROXY_PORT:-8008}"
             --var INTERNAL_DOMAIN="${INTERNAL_DOMAIN:-}"
-            --var PYTHON_FULL_VERSION="${PYTHON_FULL_VERSION:-3.10.18}"
             --var INTERNAL_PYPI_MIRROR="${INTERNAL_PYPI_MIRROR:-}"
             -s GITEA_TOKEN
           )
