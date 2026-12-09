@@ -95,10 +95,6 @@ runs:
         CA_DIR="/usr/local/share/ca-certificates"
         BUNDLE="/etc/ssl/certs/ca-certificates.crt"
 
-        echo "DEBUG: Checking CA_DIR: $CA_DIR"
-        echo "DEBUG: Contents of $CA_DIR:"
-        ls -la "$CA_DIR" 2>&1 || echo "Directory does not exist or is empty"
-
         SUDO=""
         HAVE_ROOT=true
         if [ "$(id -u)" -ne 0 ]; then
