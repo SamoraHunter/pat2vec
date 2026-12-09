@@ -485,6 +485,10 @@ class ElasticContainer:
         # Target list: (host, port)
         targets = []
 
+        # When using port mapping, don't probe the container internal IP at all.
+        # That endpoint (172.x.x.x:9200) is not reachable from the host; only the
+        # mapped port (e.g., 127.0.0.1:19200) works. Probing it first can cause
+        # a race where we record the container's internal port instead of the mapped one.
         if self.network:
             targets.extend(
                 [
@@ -495,6 +499,7 @@ class ElasticContainer:
             if container_ip:
                 targets.append((container_ip, 9200))
         else:
+            # Only probe external-accessible endpoints for port-mapped containers
             targets.extend(
                 [
                     ("127.0.0.1", self.port),
@@ -502,8 +507,6 @@ class ElasticContainer:
                     ("host.docker.internal", self.port),
                 ],
             )
-            if container_ip:
-                targets.append((container_ip, 9200))
 
         logger.info(f"Waiting for Elasticsearch health on targets: {targets}")
 
@@ -521,6 +524,9 @@ class ElasticContainer:
                             if not self.network:
                                 # When using port mapping, always use 127.0.0.1 for external access
                                 normalized_host = "127.0.0.1"
+                                test_port = (
+                                    self.port
+                                )  # <-- reset to mapped port, was hardcoded 9200 above
                             elif (
                                 self.container_name and test_host == self.container_name
                             ):
