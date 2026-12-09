@@ -90,12 +90,15 @@ jobs:
           if [ -z "$PY_BIN" ]; then
             echo "Python ${WANT_MINOR} not found locally; installing it with uv..."
             export UV_NATIVE_TLS=1
-            python3 -m pip install --quiet --break-system-packages --user uv \
-              || python3 -m pip install --quiet --user uv
+            python3 -m pip install --quiet --user uv \
+              || python3 -m pip install --quiet --break-system-packages --user uv
+            export PATH="$HOME/.local/bin:$PATH"
+            uv python install "${WANT_MINOR}"
+            PY_BIN=$(uv python find "${WANT_MINOR}")
           fi
 
-          if [ -z "$PY_BIN" ]; then
-            echo "Python ${WANT_MINOR} still not found"
+          if [ -z "$PY_BIN" ] || ! "$PY_BIN" --version 2>&1 | grep -q "Python ${WANT_MINOR}"; then
+            echo "::error::Could not obtain Python ${WANT_MINOR}. Set PYTHON_MIRROR_URL or use an image that ships it."
             exit 1
           fi
           echo "Using interpreter: ${PY_BIN} ($("$PY_BIN" --version))"
