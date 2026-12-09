@@ -520,30 +520,16 @@ class ElasticContainer:
                         status = response.json().get("status")
                         if status in ["green", "yellow"]:
                             # Normalize the successful host to ensure external accessibility
-                            normalized_host = test_host
                             if not self.network:
-                                # When using port mapping, always use 127.0.0.1 for external access
+                                # Port-mapped mode: use 127.0.0.1 with mapped port
                                 normalized_host = "127.0.0.1"
                                 test_port = (
                                     self.port
-                                )  # <-- reset to mapped port, was hardcoded 9200 above
-                            elif (
-                                self.container_name and test_host == self.container_name
-                            ):
-                                # Keep container name when in network mode (accessible via Docker DNS)
-                                pass
+                                )  # the host-published port; the container-internal 9200 is not reachable here
                             else:
-                                # Check if it's an internal IP that might not be accessible externally
-                                try:
-                                    import ipaddress
-
-                                    ip = ipaddress.ip_address(test_host)
-                                    if ip.is_private and not ip.is_loopback:
-                                        # Internal container IP - switch to 127.0.0.1 with mapped port
-                                        normalized_host = "127.0.0.1"
-                                        test_port = self.port
-                                except ValueError:
-                                    pass
+                                # Network mode: keep whatever target actually worked (container name, 127.0.0.1, or container IP)
+                                normalized_host = test_host
+                                test_port = 9200  # container port; nothing is published in this mode
                             logger.info(
                                 f"✅ Elasticsearch is ready at http://{normalized_host}:{test_port}/_cluster/health (status: {status}).",
                             )
