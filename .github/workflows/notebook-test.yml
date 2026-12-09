@@ -215,7 +215,10 @@ jobs:
           rm -rf notebooks/new_project notebooks/new_project_ipw notebooks/treatment_doc_extract || true
 
   test-gitea:
-    if: github.server_url == 'https://github.com' || github.server_url == 'https://github'
+    if: >-
+      (github.server_url == 'https://github.com' || github.server_url == 'https://github')
+      && vars.RUNNER_IMAGE != ''
+      && vars.PYTHON_MIRROR_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
