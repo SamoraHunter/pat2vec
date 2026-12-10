@@ -10,6 +10,7 @@ from pat2vec.pat2vec_get_methods.get_method_bmi import BMI_FIELDS
 from pat2vec.pat2vec_get_methods.get_method_core02 import CORE_O2_FIELDS
 from pat2vec.pat2vec_get_methods.get_method_core_resus import CORE_RESUS_FIELDS
 from pat2vec.pat2vec_get_methods.get_method_demo import DEMOGRAPHICS_FIELDS
+from pat2vec.pat2vec_get_methods.get_method_deprivation_index import DEPRIVATION_FIELDS
 from pat2vec.pat2vec_get_methods.get_method_diagnostics import DIAGNOSTICS_FIELDS
 from pat2vec.pat2vec_get_methods.get_method_drugs import DRUG_FIELDS
 
@@ -52,6 +53,7 @@ GET_METHOD_DEFAULT_FIELDS_MAP: dict[str, list[str]] = {
     "get_demo": DEMOGRAPHICS_FIELDS,
     "get_current_pat_diagnostics": DIAGNOSTICS_FIELDS,
     "get_current_pat_drugs": DRUG_FIELDS,
+    "get_deprivation_index": DEPRIVATION_FIELDS,
     "get_hosp_site": HOSP_SITE_FIELDS,
     "get_smoking": SMOKING_FIELDS,
     "get_epic_encounters": EPIC_ENCOUNTER_FIELDS,

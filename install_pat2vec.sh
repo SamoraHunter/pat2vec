@@ -494,6 +494,9 @@ if [ ! -f "$VENV_DIR/bin/activate" ]; then
 fi
 source "$VENV_DIR/bin/activate" || { echo "ERROR: Failed to activate virtual environment"; return 1; }
 
+# Prevent user-level pip installs inside the virtual environment
+unset PIP_USER
+
 echo "Upgrading pip..."
 pip_upgrade_args=("--upgrade" "pip")
 if [ -n "${PIP_INDEX_ARGS:-}" ]; then

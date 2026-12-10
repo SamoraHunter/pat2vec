@@ -116,16 +116,16 @@ class DocLabeler:
             true_label_column="normalized_true_label",
         )
 
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print("BENCHMARK RESULTS (with normalized labels)")
         print("=" * 60)
-        print(f"Accuracy: {metrics['accuracy']*100:.2f}%")
-        print(f"Precision (weighted): {metrics['precision_weighted']*100:.2f}%")
-        print(f"Recall (weighted): {metrics['recall_weighted']*100:.2f}%")
-        print(f"F1-Score (weighted): {metrics['f1_weighted']*100:.2f}%")
+        print(f"Accuracy: {metrics['accuracy'] * 100:.2f}%")
+        print(f"Precision (weighted): {metrics['precision_weighted'] * 100:.2f}%")
+        print(f"Recall (weighted): {metrics['recall_weighted'] * 100:.2f}%")
+        print(f"F1-Score (weighted): {metrics['f1_weighted'] * 100:.2f}%")
         print("\nFuzzy Matching:")
-        print(f"  Mean similarity: {metrics['accuracy_fuzzy_mean']*100:.2f}%")
-        print(f"  >= 75% match: {metrics['accuracy_fuzzy_at_75']*100:.2f}%")
+        print(f"  Mean similarity: {metrics['accuracy_fuzzy_mean'] * 100:.2f}%")
+        print(f"  >= 75% match: {metrics['accuracy_fuzzy_at_75'] * 100:.2f}%")
 
         return {
             "metrics": metrics,

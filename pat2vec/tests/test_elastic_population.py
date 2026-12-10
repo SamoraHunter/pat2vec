@@ -56,7 +56,7 @@ class TestElasticPopulation(unittest.TestCase):
         mock_node.host = "localhost"
         mock_cs.elastic.transport.node_pool.all.return_value = [mock_node]
         mock_cs.elastic.info.return_value = {
-            "cluster_name": "docker-cluster",
+            "cluster_name": "pat2vec-test-elastic-abcd1234",
             "version": {"number": "8.0.0"},
         }
         # Mock cat.indices to return empty list so it looks like a clean cluster

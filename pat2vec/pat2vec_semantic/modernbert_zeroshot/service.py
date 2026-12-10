@@ -268,7 +268,7 @@ class ModernBertService:
         ):
             if logger.isEnabledFor(logging.DEBUG):
                 logger.debug(
-                    f"Processing document {i+1}/{len(texts)} (length: {len(text)})",
+                    f"Processing document {i + 1}/{len(texts)} (length: {len(text)})",
                 )
             results.append(self.classify(text, labels, mode, threshold))
 

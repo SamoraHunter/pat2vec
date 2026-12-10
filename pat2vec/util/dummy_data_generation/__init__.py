@@ -15,6 +15,9 @@ from .basic_observations import (
 )
 from .covid import generate_covid_observations_data
 
+# Import deprivation (used via __all__)
+from .deprivation import generate_deprivation_index_data
+
 # Import elasticsearch population (used via __all__)
 from .elasticsearch_population import populate_elastic_with_dummy_data  # noqa: F401
 
@@ -36,6 +39,7 @@ from .epr_documents import (
     generate_epr_documents_personal_data,
 )
 from .generator_helpers import (
+    TEST_CLUSTER_PREFIX,
     create_random_date_from_globals,
     extract_date_range,
     extract_search_term_obscatalogmasteritem_displayname,
@@ -83,6 +87,7 @@ from .sequence_generators import (
 )
 
 __all__ = [
+    "TEST_CLUSTER_PREFIX",
     # Generator helpers
     "create_random_date_from_globals",
     "extract_date_range",
@@ -95,6 +100,8 @@ __all__ = [
     "generate_bmi_data",
     "generate_core_o2_data",
     "generate_core_resus_data",
+    # Deprivation index
+    "generate_deprivation_index_data",
     # Orders
     "generate_diagnostic_orders_data",
     "generate_drug_orders_data",

@@ -9,6 +9,7 @@ feature extraction function.
 # was originally sourced.
 GET_METHOD_INDEX_MAP: dict[str, str] = {
     "get_appointments": "pims_apps*",
+    "get_deprivation_index": "",
     "get_bed": "observations",
     "get_current_pat_bloods": "basic_observations",
     "get_bmi_features": "observations",

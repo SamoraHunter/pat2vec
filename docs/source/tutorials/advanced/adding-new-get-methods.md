@@ -54,16 +54,22 @@ By the end of this guide, you will be able to:
 
 ### Step 1: Identify the Data Source
 
-Determine which Elasticsearch index contains your data:
+Determine where your data comes from:
 
+**Option A - Elasticsearch Index (Most Common):**
 ```python
 # Check existing indices
-indices = ["epr_documents", "epic_clinical_notes", "pat_obs", ...]
+indices = ["epr_documents", "epic_clinical_notes", "pims_apps*", ...]
 
 # Your new data might be in:
 # - A new index (create Elasticsearch mapping first)
 # - An existing index (add to query fields list)
 ```
+
+**Option B - File-based Data (e.g., CSV):**
+- Some features read from local files (e.g., deprivation indices)
+- Users provide file paths via config (e.g., `config_obj.deprivation_path`)
+- No Elasticsearch setup required
 
 ### Step 2: Define Required Fields
 
@@ -103,20 +109,42 @@ Create the file in `pat2vec/pat2vec_get_methods/`:
 ```bash
 pat2vec/
 └── pat2vec_get_methods/
-    └── get_method_<new_type>.py      # Your new method
+    └── get_method_deprivation_index.py      # Example for deprivation index
 ```
 
 ### Complete Template
 
-See full template at: `/workspaces/pat2vec/docs/source/tutorials/advanced/get-method-template.py`
+See `get_method_deprivation_index.py` for a complete example of a file-based method,
+or any existing get_method_*.py for Elasticsearch-based methods.
 
-Then extract the key sections and write to `/workspaces/pat2vec/docs/source/tutorials/advanced/get-method-template.py` as a reference file.
+Use the following pattern as a starting point:
+
+```python
+import logging
+from typing import Any
+import pandas as pd
+
+logger = logging.getLogger(__name__)
+
+def search_<type>(config_obj=None) -> pd.DataFrame:
+    """Load data from source (CSV, file path, or Elasticsearch query)."""
+    pass
+
+def get_current_pat_<type>(current_pat_client_id_code, target_date_range, pat_batch, config_obj) -> pd.DataFrame:
+    """Main entry point - extract features for a single patient."""
+    pass
+
+# Export wrapper
+from .get_method_deprivation_index import get_deprivation_index as get_deprivation_index
+```
 
 ---
 
-## Part 3: Configure Elasticsearch Fields
+## Part 3: Configure Elasticsearch Fields (If Applicable)
 
 ### Update elasticsearch_index_config.py
+
+**Only needed if using Elasticsearch index data.**
 
 Add your field configuration to `pat2vec/util/elasticsearch_index_config.py`.
 
@@ -127,6 +155,30 @@ See full pattern at existing fields like `BLOODS_FIELDS`, `BMI_FIELDS`.
 1. **Always include `client_idcode`** - Used for patient matching
 2. **Include time field** - For timestamp-based filtering
 3. **Add type-specific fields** - Based on your data structure
+
+---
+
+## Part 3b: File Path Configuration (If Using CSV/Files)
+
+### Configure User-Provided Paths
+
+Some methods read from local files rather than Elasticsearch:
+
+1. Add a configuration attribute in `config_pat2vec.py`:
+   ```python
+   deprivation_path: str | None = None  # Path to deprivation index CSV files
+   ```
+
+2. Access via config_obj in your get method:
+   ```python
+   if not hasattr(config_obj, "deprivation_path"):
+       logger.warning("deprivation_path not configured")
+   
+   path = getattr(config_obj, "deprivation_path")
+   df = pd.read_csv(os.path.join(path, "data.csv"))
+   ```
+
+3. Document in your module docstring that users must provide the file path.
 
 ---
 
@@ -202,24 +254,25 @@ pytest pat2vec/tests/test_get_methods/test_new_type_get.py -v
 ## Part 8: Checklist for New Method Development
 
 **Planning Phase:**
-- [ ] Identified Elasticsearch index/source
+- [ ] Identified data source (Elasticsearch index OR local file/CSV)
 - [ ] Defined required fields (must include `client_idcode`)
 - [ ] Decided feature calculations needed
 - [ ] Chose batch vs non-batch approach
+- [ ]
 
 **Implementation Phase:**
 - [ ] Created `pat2vec_get_methods/get_method_<type>.py`
-- [ ] Implemented `search_<type>()` function
-- [ ] Implemented `calculate_<type>_features()` function
-- [ ] Implemented `get_<type>_features()` entry point
+- [ ] Implemented `search_<type>()` function (for CSV/files) or Elasticsearch query
+- [ ] Implemented `get_current_pat_<type>()` or `get_<type>_features()` entry point
 - [ ] Added proper logging with `_logger`
 - [ ] Handled empty DataFrames
+- [ ] For file-based methods: added config attribute for user-provided path
 
 **Integration Phase:**
-- [ ] Updated `elasticsearch_index_config.py` with field config
+- [ ] Updated `elasticsearch_index_config.py` with field config (Elasticsearch only)
 - [ ] Exported functions in `pat2vec_get_methods/__init__.py`
 - [ ] Created batch method (optional)
-- [ ] Added to `get_prefetch_batches.py`
+- [ ] Added to `get_prefetch_batches.py` (if applicable)
 - [ ] Integrated into `main_batch.py`
 
 **Testing Phase:**

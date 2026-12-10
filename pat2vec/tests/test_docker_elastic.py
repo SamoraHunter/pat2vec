@@ -158,7 +158,10 @@ class TestElasticContainer(unittest.TestCase):
     def test_wait_for_ready_success_first_try(self, mock_session):
         mock_resp = MagicMock()
         mock_resp.status_code = 200
-        mock_resp.json.return_value = {"status": "green"}
+        mock_resp.json.return_value = {
+            "status": "green",
+            "cluster_name": self.container.container_name,
+        }
         mock_session.return_value.get.return_value = mock_resp
 
         with (
@@ -182,7 +185,10 @@ class TestElasticContainer(unittest.TestCase):
 
         fail_resp = requests.exceptions.RequestException()
         success_resp = MagicMock(status_code=200)
-        success_resp.json.return_value = {"status": "yellow"}
+        success_resp.json.return_value = {
+            "status": "yellow",
+            "cluster_name": self.container.container_name,
+        }
 
         # Targets: 127.0.0.1, gateway, host.docker.internal, container_ip
         # Fail the first loop iteration (4 targets), succeed on the 5th call

@@ -177,6 +177,14 @@ def prefetch_batches(pat2vec_obj: Any) -> list[BatchConfig]:
             search_term="",  # Search term is not used by the function
         ),
         BatchConfig(
+            name="deprivation",
+            enabled_option="deprivation",
+            get_function=get_merged_pat_batch_appointments,
+            save_path_attr="pre_appointments_batch_path",
+            id_column="HospitalID",
+            search_term="",  # Search term is not used by the function
+        ),
+        BatchConfig(
             name="demo",
             enabled_option="demo",
             get_function=get_merged_pat_batch_demo,

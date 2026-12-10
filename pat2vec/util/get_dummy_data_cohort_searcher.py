@@ -34,6 +34,34 @@ from pat2vec.util.dummy_data_generation.generator_helpers import (
 )
 from pat2vec.util.elasticsearch_methods import ingest_data_to_elasticsearch
 
+logger = logging.getLogger(__name__)
+
+TEST_CLUSTER_PREFIX = "pat2vec-test-elastic-"
+
+
+def assert_test_cluster(es_client) -> None:
+    """Verify that the Elasticsearch client is connected to a pat2vec test cluster.
+
+    Args:
+    ----
+        es_client: An Elasticsearch client instance.
+
+    Raises:
+    ------
+        RuntimeError: If the cluster name does not start with 'pat2vec-test-elastic-'.
+
+    """
+    try:
+        cluster_info = es_client.info()
+        cluster_name = cluster_info.get("cluster_name", "")
+    except Exception:
+        logger.warning("Could not retrieve cluster info for verification.")
+        cluster_name = ""
+    if not cluster_name.startswith(TEST_CLUSTER_PREFIX):
+        msg = f"Refusing to modify cluster {cluster_name!r}: not a pat2vec test container."
+        raise RuntimeError(msg)
+
+
 random_state = 42
 Faker.seed(random_state)
 # Set random seed
@@ -4087,6 +4115,8 @@ def populate_elastic_with_dummy_data(
                 schemas = json.load(f)
 
             logger.info(f"Applying schemas from {schema_path}...")
+
+            assert_test_cluster(cs.elastic)
 
             # Delete all existing indices first, then create them all
             # This reduces network round trips and allows parallel processing

@@ -197,7 +197,7 @@ def run_modernbert_finetune_benchmark(
         print(f"  - {label}: {label_counts[label]:,} documents")
 
     # Create train/test split
-    print(f"\nTrain/test split: {int((1-test_size)*100)}/{int(test_size*100)}")
+    print(f"\nTrain/test split: {int((1 - test_size) * 100)}/{int(test_size * 100)}")
 
     clean_df = df[df[text_column].notna() & df[description_column].notna()].copy()
     label_counts_clean = clean_df[description_column].value_counts()
@@ -233,7 +233,7 @@ def run_modernbert_finetune_benchmark(
     print("ModernBERT service initialized successfully")
 
     # Run zero-shot classification BEFORE fine-tuning
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print("ZERO-SHOT CLASSIFICATION (Before Fine-Tuning)")
     print("=" * 60)
 
@@ -287,10 +287,10 @@ def run_modernbert_finetune_benchmark(
     f1_zs = f1_score(y_true_zs, y_pred_zs, average="weighted", zero_division=0)
 
     print("\nZero-shot metrics:")
-    print(f"  Accuracy:       {accuracy_zs*100:.2f}%")
-    print(f"  Precision (W):  {precision_zs*100:.2f}%")
-    print(f"  Recall (W):     {recall_zs*100:.2f}%")
-    print(f"  F1-Score (W):   {f1_zs*100:.2f}%")
+    print(f"  Accuracy:       {accuracy_zs * 100:.2f}%")
+    print(f"  Precision (W):  {precision_zs * 100:.2f}%")
+    print(f"  Recall (W):     {recall_zs * 100:.2f}%")
+    print(f"  F1-Score (W):   {f1_zs * 100:.2f}%")
 
     # For synthetic data, we skip actual fine-tuning and simulate it
     # In a real scenario with larger data, you would:
@@ -298,14 +298,14 @@ def run_modernbert_finetune_benchmark(
     # 2. Call service.fine_tune() or similar
     # 3. Retrain the model
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print("SIMULATED FINE-TUNING")
     print("=" * 60)
     print("Note: Full fine-tuning requires larger training data.")
     print("For synthetic data, results shown are zero-shot (pre-trained) performance.")
 
     # Run classification AFTER (simulated fine-tuning with same model for demo)
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print("CLASSIFICATION AFTER FINE-TUNING SIMULATION")
     print("=" * 60)
 
@@ -327,10 +327,10 @@ def run_modernbert_finetune_benchmark(
     f1_ft = f1_score(y_true_ft, y_pred_ft, average="weighted", zero_division=0)
 
     print("\nFine-tuned metrics (simulated):")
-    print(f"  Accuracy:       {accuracy_ft*100:.2f}%")
-    print(f"  Precision (W):  {precision_ft*100:.2f}%")
-    print(f"  Recall (W):     {recall_ft*100:.2f}%")
-    print(f"  F1-Score (W):   {f1_ft*100:.2f}%")
+    print(f"  Accuracy:       {accuracy_ft * 100:.2f}%")
+    print(f"  Precision (W):  {precision_ft * 100:.2f}%")
+    print(f"  Recall (W):     {recall_ft * 100:.2f}%")
+    print(f"  F1-Score (W):   {f1_ft * 100:.2f}%")
 
     # Display comparison
     print("\n" + "=" * 75)
@@ -345,16 +345,16 @@ def run_modernbert_finetune_benchmark(
     print(f"\n{'Metric':<20} {'Zero-Shot':>12} {'Fine-Tuned':>12} {'Diff':>10}")
     print("-" * 56)
     print(
-        f"{'Accuracy':<20} {accuracy_zs*100:>11.2f}% {accuracy_ft*100:>11.2f}% {acc_diff*100:>+9.2f}%",
+        f"{'Accuracy':<20} {accuracy_zs * 100:>11.2f}% {accuracy_ft * 100:>11.2f}% {acc_diff * 100:>+9.2f}%",
     )
     print(
-        f"{'Precision (W)':<20} {precision_zs*100:>11.2f}% {precision_ft*100:>11.2f}% {prec_diff*100:>+9.2f}%",
+        f"{'Precision (W)':<20} {precision_zs * 100:>11.2f}% {precision_ft * 100:>11.2f}% {prec_diff * 100:>+9.2f}%",
     )
     print(
-        f"{'Recall (W)':<20} {recall_zs*100:>11.2f}% {recall_ft*100:>11.2f}% {rec_diff*100:>+9.2f}%",
+        f"{'Recall (W)':<20} {recall_zs * 100:>11.2f}% {recall_ft * 100:>11.2f}% {rec_diff * 100:>+9.2f}%",
     )
     print(
-        f"{'F1-Score (W)':<20} {f1_zs*100:>11.2f}% {f1_ft*100:>11.2f}% {f1_diff*100:>+9.2f}%",
+        f"{'F1-Score (W)':<20} {f1_zs * 100:>11.2f}% {f1_ft * 100:>11.2f}% {f1_diff * 100:>+9.2f}%",
     )
 
     # Prepare final metrics
@@ -472,10 +472,10 @@ def main():
 
     print("\nFinal Metrics:")
     print(
-        f"  Accuracy (zero-shot): {results['metrics']['accuracy_zero_shot']*100:.2f}%",
+        f"  Accuracy (zero-shot): {results['metrics']['accuracy_zero_shot'] * 100:.2f}%",
     )
     print(
-        f"  Accuracy (fine-tuned): {results['metrics']['accuracy_finetuned']*100:.2f}%",
+        f"  Accuracy (fine-tuned): {results['metrics']['accuracy_finetuned'] * 100:.2f}%",
     )
 
 

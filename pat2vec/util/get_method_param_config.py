@@ -26,6 +26,13 @@ SEARCH_METHOD_CONFIGS: dict[str, SearchMethodConfig] = {
         "client_idcode_term_name": None,
         "searchable_term": None,
     },
+    "deprivation_index": {
+        "time_field_name": "appointmentdatetime",
+        "time_field_default": "AppointmentDateTime",
+        "index_name": None,
+        "client_idcode_term_name": None,
+        "searchable_term": None,
+    },
     "ascribe_translog": {
         "time_field_name": "logdatetime",
         "time_field_default": "logdatetime",

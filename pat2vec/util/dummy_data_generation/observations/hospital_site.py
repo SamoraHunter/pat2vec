@@ -6,6 +6,7 @@ import pandas as pd
 
 from pat2vec.util.dummy_data_generation.generator_helpers import (
     create_random_date_from_globals,
+    get_uk_faker,
     maybe_nan,
     random_state,
 )
@@ -168,15 +169,13 @@ def generate_hospital_site_data(
             "clientvisit_visitidcode",
         ]
     df_holder_list = []
-    from faker import Faker
 
-    Faker.seed(random_state)
     random.seed(random_state)
 
     hospital_sites = list(HOSPITAL_PROBABILITIES.keys())
 
     for client_id_code in entered_list:
-        faker_inst = Faker()
+        faker_inst = get_uk_faker()
 
         admissions = []
         for _ in range(num_rows):

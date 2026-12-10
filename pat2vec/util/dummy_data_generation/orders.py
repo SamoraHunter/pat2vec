@@ -7,9 +7,8 @@ import random
 from datetime import datetime, timedelta
 
 import pandas as pd
-from faker import Faker
 
-from .generator_helpers import create_random_date_from_globals, maybe_nan
+from .generator_helpers import create_random_date_from_globals, get_uk_faker, maybe_nan
 
 # Diagnostic order category distributions (realistic medical patterns)
 # Blood tests: ~40%, Imaging: ~25%, Cardiac: ~10%, Special tests: ~25%
@@ -255,7 +254,7 @@ DIAGNOSTIC_TEST_NAMES = [
 
 # Global instances
 random_state = 42
-faker = Faker()
+faker = get_uk_faker()
 faker.seed_instance(random_state)
 random.seed(random_state)
 
@@ -589,8 +588,8 @@ def generate_diagnostic_orders_data(
     # Initialize per-client random instance for reproducibility
     client_random = random.Random(random_state)
 
-    # Create local faker instance
-    local_faker = Faker()
+    # Create local faker instance with UK locale
+    local_faker = get_uk_faker()
     local_faker.seed_instance(client_random.randint(0, 999999))
 
     for i in range(len(entered_list)):
@@ -744,7 +743,7 @@ def generate_drug_orders_data(
         ]
     df_holder_list = []
 
-    local_faker = Faker()
+    local_faker = get_uk_faker()
 
     for i in range(len(entered_list)):
         current_pat_client_id_code = entered_list[i]

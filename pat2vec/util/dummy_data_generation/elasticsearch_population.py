@@ -30,6 +30,7 @@ from .epr_documents import (
     generate_epr_documents_personal_data,
 )
 from .generator_helpers import (
+    TEST_CLUSTER_PREFIX,
     create_random_date_from_globals,
     generate_uuid,
     is_safe_host,
@@ -204,6 +205,13 @@ def populate_elastic_with_dummy_data(
             with open(schema_path) as f:
                 schemas = json.load(f)
             logger.info(f"Applying schemas from {schema_path}...")
+
+            cluster_info = cs.elastic.info()
+            cluster_name = cluster_info.get("cluster_name", "")
+            if not cluster_name.startswith(TEST_CLUSTER_PREFIX):
+                msg = f"Refusing to modify cluster {cluster_name!r}: not a pat2vec test container."
+                raise RuntimeError(msg)
+
             for index_name, schema_data in schemas.items():
                 # Delete index if it exists to ensure clean state with correct mapping
                 if cs.elastic.indices.exists(index=index_name):

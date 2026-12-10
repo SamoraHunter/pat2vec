@@ -8,6 +8,7 @@ _logger = logging.getLogger(__name__)
 import pandas as pd
 from sqlalchemy import inspect, text
 
+from pat2vec.util.elasticsearch_index_config import APPOINTMENT_FIELDS
 from pat2vec.util.helper_functions import get_df_from_db
 from pat2vec.util.methods_get import exist_check
 
@@ -106,6 +107,7 @@ def get_pat_batch_appointments(
                     "HospitalID",
                     "PatNHSNo",
                     "Specialty",
+                    "LSOA_code",
                     "AppointmentDateTime",
                     "Attended",
                     "CancDesc",
@@ -148,9 +150,13 @@ def get_pat_batch_appointments(
                     elif getattr(config_obj, "testing", False):
                         should_save = True
 
-                        batch_target = pd.DataFrame(
-                            {"client_idcode": [current_pat_client_id_code]},
-                        )
+                        dummy_data = {
+                            "client_idcode": [current_pat_client_id_code],
+                        }
+                        for field in APPOINTMENT_FIELDS:
+                            if field != "client_idcode":
+                                dummy_data[field] = [None]
+                        batch_target = pd.DataFrame(dummy_data)
 
                 if should_save:
                     # Drop Elasticsearch metadata columns before saving to database

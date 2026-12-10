@@ -99,7 +99,7 @@ def benchmark_from_csv(
 
     """
     start_time = time.time()
-    print(f"\n{'='*60}\nLOADING DOCUMENTS\n{'='*60}")
+    print(f"\n{'=' * 60}\nLOADING DOCUMENTS\n{'=' * 60}")
 
     # Add pat2vec directory to path for imports
     script_dir = Path(__file__).resolve().parent.parent
@@ -152,11 +152,11 @@ def benchmark_from_csv(
     n_classes = len(unique_labels)
     print(f"Unique document types after normalization: {n_classes}")
 
-    print(f"\n{'='*60}\nMODEL LOADING\n{'='*60}")
+    print(f"\n{'=' * 60}\nMODEL LOADING\n{'=' * 60}")
     model_loader = ModelLoader(model_name="all-MiniLM-L6-v2", force_cpu=True)
     print(f"Model: {model_loader.model_name}, Device: {model_loader.device}")
 
-    print(f"\n{'='*60}\nINDEXING DOCUMENTS\n{'='*60}")
+    print(f"\n{'=' * 60}\nINDEXING DOCUMENTS\n{'=' * 60}")
     indexer = DocumentIndexer(model_loader, batch_size=batch_size)
     embeddings, _metadata = indexer.fit_transform(
         df_with_labels,
@@ -176,7 +176,7 @@ def benchmark_from_csv(
         "patient treatment plan",
     ]
 
-    print(f"\n{'='*60}\nRETRIEVAL BENCHMARK\n{'='*60}")
+    print(f"\n{'=' * 60}\nRETRIEVAL BENCHMARK\n{'=' * 60}")
     query_times = []
     for query in test_queries:
         search_start = time.time()
@@ -190,7 +190,7 @@ def benchmark_from_csv(
 
     total_time = time.time() - start_time
     avg_query_time = sum(query_times) / len(query_times)
-    print(f"\n{'='*60}\nSUMMARY\n{'='*60}")
+    print(f"\n{'=' * 60}\nSUMMARY\n{'=' * 60}")
     print(f"Documents: {len(df_with_labels):,}, Types: {n_classes}")
     print(f"Avg query time: {avg_query_time:.3f}s, Total: {total_time:.2f}s")
 

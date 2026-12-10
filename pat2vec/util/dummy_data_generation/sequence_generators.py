@@ -11,15 +11,17 @@ import string
 from datetime import datetime, timedelta
 from typing import cast
 
+import numpy as np
 import pandas as pd
-from faker import Faker
 from transformers import pipeline
 
-random_state = 42
-Faker.seed(random_state)
-logger = logging.getLogger(__name__)
+from .generator_helpers import get_uk_faker
 
-logger = logging.getLogger(__name__)
+random_state = 42
+faker = get_uk_faker()
+faker.seed_instance(random_state)
+np.random.seed(random_state)
+random.seed(random_state)
 
 
 def generate_patient_timeline(client_idcode: str) -> str:
@@ -235,10 +237,8 @@ def run_generate_patient_timeline_and_append(
 
 # Global instances
 random_state = 42
-
-random.seed(random_state)
-faker = Faker()
-faker.seed_instance(random_state)
+faker = get_uk_faker()
+faker = get_uk_faker()
 
 
 def generate_uuid_list(n: int, prefix: str = "", length: int = 7) -> list[str]:

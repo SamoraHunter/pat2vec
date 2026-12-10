@@ -867,6 +867,9 @@ class config_class:
         #: The time field to use for appointments.
         self.appointments_time_field = "AppointmentDateTime"
 
+        #: Path to the UK Indices of Deprivation 2025 CSV files directory.
+        self.deprivation_path = None
+
         #: The time field to use for bloods.
         self.bloods_time_field = "basicobs_entered"
 
@@ -922,6 +925,7 @@ class config_class:
             "annotations_mrc": False,
             "negated_presence_annotations": False,
             "appointments": False,
+            "deprivation_index": False,
             "annotations_reports": False,
             "covid": False,
             "textual_obs": False,
@@ -1956,6 +1960,7 @@ class config_class:
             "annotations_mrc": True,
             "negated_presence_annotations": False,
             "appointments": True,
+            "deprivation_index": True,
             "annotations_reports": True,
             "covid": True,
             "textual_obs": True,

@@ -17,8 +17,14 @@ random_state = 42
 
 import ipaddress
 
+from faker import Faker
+
+# UK-localized Faker instance for realistic UK data (postcodes, names, etc.)
+UK_FAKER = Faker(["en_GB"])
+
 # Must match the names generated in ElasticContainer.__init__ (uuid4().hex[:8])
 TEST_CONTAINER_RE = re.compile(r"^pat2vec-test-elastic-[0-9a-f]{8}$")
+TEST_CLUSTER_PREFIX = "pat2vec-test-elastic-"
 
 _LOCAL_HOSTS = frozenset(
     {
@@ -173,6 +179,17 @@ def extract_date_range(
         global_end_month,
         31,  # placeholder end day (ignored)
     )
+
+
+def get_uk_faker() -> Faker:
+    """Returns a UK-localized Faker instance for realistic UK postcodes and data.
+
+    Returns
+    -------
+        Faker instance configured with 'en_GB' locale for UK-specific data.
+
+    """
+    return UK_FAKER
 
 
 def extract_search_term_obscatalogmasteritem_displayname(

@@ -202,20 +202,26 @@ class BenchmarkMetrics:
 
     def print_detailed_metrics(self, metrics: dict):
         """Print detailed metrics."""
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print("DETAILED BENCHMARK METRICS")
-        print(f"{'='*60}")
+        print(f"{'=' * 60}")
 
         print("\nStrict Matching (exact normalized labels):")
-        print(f"  Accuracy:     {metrics['accuracy']*100:.2f}%")
-        print(f"  Precision:    {metrics['precision_weighted']*100:.2f}%")
-        print(f"  Recall:       {metrics['recall_weighted']*100:.2f}%")
-        print(f"  F1-Score:     {metrics['f1_weighted']*100:.2f}%")
+        print(f"  Accuracy:     {metrics['accuracy'] * 100:.2f}%")
+        print(f"  Precision:    {metrics['precision_weighted'] * 100:.2f}%")
+        print(f"  Recall:       {metrics['recall_weighted'] * 100:.2f}%")
+        print(f"  F1-Score:     {metrics['f1_weighted'] * 100:.2f}%")
 
         print("\nFuzzy Matching (allows partial matches - more realistic):")
-        print(f"  Mean similarity score:    {metrics['accuracy_fuzzy_mean']*100:.2f}%")
-        print(f"  >= 75% similarity:        {metrics['accuracy_fuzzy_at_75']*100:.2f}%")
-        print(f"  >= 50% similarity:        {metrics['accuracy_fuzzy_at_50']*100:.2f}%")
+        print(
+            f"  Mean similarity score:    {metrics['accuracy_fuzzy_mean'] * 100:.2f}%",
+        )
+        print(
+            f"  >= 75% similarity:        {metrics['accuracy_fuzzy_at_75'] * 100:.2f}%",
+        )
+        print(
+            f"  >= 50% similarity:        {metrics['accuracy_fuzzy_at_50'] * 100:.2f}%",
+        )
 
         print(f"\nN Documents:    {metrics['n_documents']:,}")
         print(f"N Clusters:     {metrics['n_clusters']}")

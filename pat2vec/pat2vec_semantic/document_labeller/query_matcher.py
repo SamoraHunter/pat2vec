@@ -82,7 +82,7 @@ class QueryMatcher:
                     f"{response.text[:200]}",
                 )
             except Exception as e:
-                print(f"Warmup attempt {attempt+1} failed: {e}")
+                print(f"Warmup attempt {attempt + 1} failed: {e}")
                 if attempt < self.max_retries - 1:
                     time.sleep(3)
 
@@ -206,7 +206,7 @@ Return ONLY the cluster number (e.g., "Cluster 3") or "Uncategorized" if none ma
                     print(f"LLM API returned status {response.status_code}")
 
             except Exception as e:
-                print(f"Attempt {attempt+1} failed: {e}")
+                print(f"Attempt {attempt + 1} failed: {e}")
 
             if attempt < self.max_retries - 1:
                 time.sleep(3)
@@ -279,7 +279,7 @@ Return ONLY the cluster number (e.g., "Cluster 3") or "Uncategorized" if none ma
             )
 
             if progress_bar and (i + 1) % 10 == 0:
-                print(f"Matched {i+1}/{len(queries)} queries...")
+                print(f"Matched {i + 1}/{len(queries)} queries...")
 
         return pd.DataFrame(results)
 

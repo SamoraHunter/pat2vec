@@ -6,17 +6,15 @@ import pandas as pd
 from pat2vec.pat2vec_get_methods.get_method_smoking import SMOKING_FIELDS
 from pat2vec.util.dummy_data_generation.generator_helpers import (
     create_random_date_from_globals,
+    get_uk_faker,
     maybe_nan,
 )
 
-try:
-    from faker import Faker
-except ImportError:
-    Faker = None
+faker = get_uk_faker()
 
 random_state = 42
+
 random.seed(random_state)
-faker = None
 
 
 def _calculate_patient_age(base_year: int, observation_month: int) -> int:
@@ -195,7 +193,6 @@ def generate_smoking_data(
     """
     df_holder_list = []
 
-    Faker.seed(random_state)
     random.seed(random_state)
     faker_inst = faker if faker is not None else Faker()
 

@@ -33,7 +33,8 @@ dependencies = [
     "pandas>=1.5.3", # Data manipulation and analysis
     "numpy>=1.25.2", # Fundamental package for scientific computing
     "sqlalchemy>=2.0.0", # For database backend abstraction
-    "torch>=2.8.0,<3.0.0" # Deep learning framework for transformers
+    "torch>=2.8.0,<3.0.0", # Deep learning framework for transformers
+    "ipykernel>=6.0.0" # Needed to register/run the venv as a Jupyter kernel
 ]
 
 [project.urls]

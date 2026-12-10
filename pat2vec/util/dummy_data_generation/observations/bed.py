@@ -10,8 +10,29 @@ from pat2vec.util.dummy_data_generation.generator_helpers import (
 )
 
 random_state = 42
-random.seed(random_state)
-faker = None
+
+
+def generate_uuid_string(seed_val):
+    """Generate a deterministic UUID-like string using seeded RNG."""
+    np.random.seed(seed_val)
+
+    hex_chars = "0123456789abcdef"
+    sections = [
+        "".join(np.random.choice(list(hex_chars), 8)),
+        "".join(np.random.choice(list(hex_chars), 4)),
+        "".join(np.random.choice(list(hex_chars), 4)),
+        "".join(np.random.choice(list(hex_chars), 4)),
+        "".join(np.random.choice(list(hex_chars), 12)),
+    ]
+
+    return "-".join(sections)
+
+
+def generate_visit_id(seed_val):
+    """Generate a deterministic visit ID using seeded RNG."""
+    np.random.seed(seed_val)
+    digits = [str(i) for i in range(10)]
+    return "".join(np.random.choice(digits, size=8))
 
 
 WARD_TYPE_WEIGHTS = {
@@ -124,15 +145,11 @@ def generate_bed_data(
         None
 
     """
-    from faker import Faker
-
     df_holder_list = []
 
-    Faker.seed(random_state)
     random.seed(random_state)
 
     for client_id_code in entered_list:
-        faker_inst = Faker()
         np.random.seed(random_state + abs(hash(client_id_code)) % 10000)
         random.seed(random_state + abs(hash(client_id_code)) % 10000)
 
@@ -184,16 +201,25 @@ def generate_bed_data(
 
             value = maybe_nan(bed_assignment, probability=0.04)
 
+            uuid_seed = (
+                random_state
+                + abs(hash(client_id_code + "_row" + str(i) + "_uuid")) % 10000
+            )
+            visitid_seed = (
+                random_state
+                + abs(hash(client_id_code + "_row" + str(i) + "_visitid")) % 10000
+            )
+
             admissions.append(
                 {
-                    "observation_guid": faker_inst.uuid4(),
+                    "observation_guid": generate_uuid_string(uuid_seed),
                     "client_idcode": client_id_code,
                     "obscatalogmasteritem_displayname": "CORE_BedNumber3",
                     "observation_valuetext_analysed": value,
                     "observationdocument_recordeddtm": admission_date.strftime(
                         "%Y-%m-%dT%H:%M:%S",
                     ),
-                    "clientvisit_visitidcode": f"visit_{faker_inst.random_number(digits=8, fix_len=True)}",
+                    "clientvisit_visitidcode": f"visit_{generate_visit_id(visitid_seed)}",
                 },
             )
 

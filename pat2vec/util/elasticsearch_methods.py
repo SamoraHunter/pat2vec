@@ -19,7 +19,10 @@ from elasticsearch import Elasticsearch, helpers
 from elasticsearch.helpers import BulkIndexError
 from tqdm import tqdm
 
-from .dummy_data_generation.generator_helpers import is_safe_host
+from .dummy_data_generation.generator_helpers import (
+    TEST_CLUSTER_PREFIX,
+    is_safe_host,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +159,11 @@ def ingest_data_to_elasticsearch(
 
     # Replace index if requested
     if es.indices.exists(index=index_name) and replace_index:
+        cluster_info = es.info()
+        cluster_name = cluster_info.get("cluster_name", "")
+        if not cluster_name.startswith(TEST_CLUSTER_PREFIX):
+            msg = f"Refusing to delete index {index_name!r} on cluster {cluster_name!r}: not a pat2vec test container."
+            raise RuntimeError(msg)
         response = es.indices.delete(index=index_name)
         logger.info(f"Index {index_name} deleted successfully.")
         logger.info(response)

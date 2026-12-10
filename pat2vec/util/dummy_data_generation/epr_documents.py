@@ -9,11 +9,11 @@ import random
 import uuid
 
 import pandas as pd
-from faker import Faker
 
 from pat2vec.util.dummy_data_files import dummy_lists
 from pat2vec.util.dummy_data_generation.generator_helpers import (
     create_random_date_from_globals,
+    get_uk_faker,
     maybe_nan,
 )
 from pat2vec.util.dummy_data_generation.sequence_generators import (
@@ -25,8 +25,8 @@ ethnicity_list = getattr(dummy_lists, "ethnicity_list", [])
 logger = logging.getLogger(__name__)
 
 random_state = 42
-Faker.seed(random_state)
-faker = Faker()
+faker = get_uk_faker()
+faker.seed_instance(random_state)
 random.seed(random_state)
 
 

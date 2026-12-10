@@ -5,15 +5,14 @@ from datetime import timedelta
 
 import numpy as np
 import pandas as pd
-from faker import Faker
 
 from pat2vec.util.dummy_data_generation.generator_helpers import (
     create_random_date_from_globals,
+    get_uk_faker,
 )
 
 random_state = 42
-Faker.seed(random_state)
-faker = Faker()
+faker = get_uk_faker()
 np.random.seed(random_state)
 random.seed(random_state)
 

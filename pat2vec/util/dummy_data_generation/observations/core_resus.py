@@ -7,16 +7,12 @@ import pandas as pd
 from pat2vec.pat2vec_get_methods.get_method_core_resus import CORE_RESUS_FIELDS
 from pat2vec.util.dummy_data_generation.generator_helpers import (
     create_random_date_from_globals,
+    get_uk_faker,
 )
-
-try:
-    from faker import Faker
-except ImportError:
-    Faker = None
 
 random_state = 42
 random.seed(random_state)
-faker = None if Faker is None else Faker()
+faker = get_uk_faker()
 
 
 def _calculate_age_at_observation(dob: datetime, observation_date: datetime) -> int:
@@ -141,7 +137,6 @@ def generate_core_resus_data(
     """
     df_holder_list = []
 
-    Faker.seed(random_state)
     random.seed(random_state)
     faker_inst = faker if faker is not None else Faker()
 

@@ -4,15 +4,14 @@ from datetime import datetime
 
 import numpy as np
 import pandas as pd
-from faker import Faker
 
 from pat2vec.pat2vec_get_methods.get_method_bmi import BMI_FIELDS
+from pat2vec.util.dummy_data_generation.generator_helpers import get_uk_faker
 
 random_state = 42
-Faker.seed(random_state)
 np.random.seed(random_state)
 random.seed(random_state)
-faker = Faker()
+faker = get_uk_faker()
 
 
 def generate_uuid_string(seed_val):

@@ -173,7 +173,7 @@ class TestEpicClinicalNotesAppointmentsAnnotationsGet:
                 global_end_month=int(config_populate.global_end_month),
             )
             df_temp["document_UpdatedWhen"] = [
-                f"2023-{i+1:02d}-15T10:30:00" for i in range(len(df_temp))
+                f"2023-{i + 1:02d}-15T10:30:00" for i in range(len(df_temp))
             ]
             notes_dfs_for_annot.append(df_temp)
 

@@ -167,10 +167,10 @@ def run_cluster_llm_label_benchmark(
         print("RESULTS")
         print("=" * 75)
 
-        print(f"\nAccuracy:       {accuracy*100:.2f}%")
-        print(f"Precision (W):  {precision*100:.2f}%")
-        print(f"Recall (W):     {recall*100:.2f}%")
-        print(f"F1-Score (W):   {f1*100:.2f}%")
+        print(f"\nAccuracy:       {accuracy * 100:.2f}%")
+        print(f"Precision (W):  {precision * 100:.2f}%")
+        print(f"Recall (W):     {recall * 100:.2f}%")
+        print(f"F1-Score (W):   {f1 * 100:.2f}%")
 
         # Per-class metrics if available
         if "classification_report" in results:
@@ -294,14 +294,14 @@ def main():
     )
 
     print("\nFinal Metrics:")
-    print(f"  Accuracy: {results['metrics']['accuracy']*100:.2f}%")
+    print(f"  Accuracy: {results['metrics']['accuracy'] * 100:.2f}%")
     print(
-        f"  Precision (weighted): {results['metrics']['precision_weighted']*100:.2f}%",
+        f"  Precision (weighted): {results['metrics']['precision_weighted'] * 100:.2f}%",
     )
     print(
-        f"  Recall (weighted): {results['metrics']['recall_weighted']*100:.2f}%",
+        f"  Recall (weighted): {results['metrics']['recall_weighted'] * 100:.2f}%",
     )
-    print(f"  F1-Score (weighted): {results['metrics']['f1_weighted']*100:.2f}%")
+    print(f"  F1-Score (weighted): {results['metrics']['f1_weighted'] * 100:.2f}%")
 
 
 if __name__ == "__main__":

@@ -190,7 +190,7 @@ def run_document_classification_benchmark(
     print(f"Built class descriptions for {len(class_descriptions)} labels")
 
     # Create train/test split
-    print(f"\nTrain/test split: {int((1-test_size)*100)}/{int(test_size*100)}")
+    print(f"\nTrain/test split: {int((1 - test_size) * 100)}/{int(test_size * 100)}")
 
     clean_df = df[df[text_column].notna() & df[description_column].notna()].copy()
     label_counts_clean = clean_df[description_column].value_counts()
@@ -284,11 +284,11 @@ def run_document_classification_benchmark(
     print("RESULTS")
     print("=" * 75)
     print(
-        f"\nAccuracy:       {accuracy*100:.2f}% (random baseline: {random_baseline:.2f}%)",
+        f"\nAccuracy:       {accuracy * 100:.2f}% (random baseline: {random_baseline:.2f}%)",
     )
-    print(f"Precision (W):  {precision*100:.2f}%")
-    print(f"Recall (W):     {recall*100:.2f}%")
-    print(f"F1-Score (W):   {f1*100:.2f}%")
+    print(f"Precision (W):  {precision * 100:.2f}%")
+    print(f"Recall (W):     {recall * 100:.2f}%")
+    print(f"F1-Score (W):   {f1 * 100:.2f}%")
     print(f"\nMajority class baseline: {majority_class_pct:.2f}%")
 
     print("\nPer-class metrics:")
@@ -405,14 +405,14 @@ def main():
     )
 
     print("\nFinal Metrics:")
-    print(f"  Accuracy: {results['metrics']['accuracy']*100:.2f}%")
+    print(f"  Accuracy: {results['metrics']['accuracy'] * 100:.2f}%")
     print(
-        f"  Precision (weighted): {results['metrics']['precision_weighted']*100:.2f}%",
+        f"  Precision (weighted): {results['metrics']['precision_weighted'] * 100:.2f}%",
     )
     print(
-        f"  Recall (weighted): {results['metrics']['recall_weighted']*100:.2f}%",
+        f"  Recall (weighted): {results['metrics']['recall_weighted'] * 100:.2f}%",
     )
-    print(f"  F1-Score (weighted): {results['metrics']['f1_weighted']*100:.2f}%")
+    print(f"  F1-Score (weighted): {results['metrics']['f1_weighted'] * 100:.2f}%")
 
 
 if __name__ == "__main__":

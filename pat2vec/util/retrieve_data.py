@@ -817,6 +817,7 @@ def _fetch_data_from_dummy_generator(
             "HospitalID",
             "AppointmentDateTime",
             "AppointmentType",
+            "LSOA_code",
             "_id",
             "_index",
             "_score",

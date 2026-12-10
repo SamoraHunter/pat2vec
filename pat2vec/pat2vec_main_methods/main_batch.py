@@ -42,6 +42,9 @@ from pat2vec.pat2vec_get_methods.get_method_current_pat_annotations_mrc_cs impor
     get_current_pat_annotations_mrc_cs,
 )
 from pat2vec.pat2vec_get_methods.get_method_demographics import get_demo
+from pat2vec.pat2vec_get_methods.get_method_deprivation_index import (
+    get_deprivation_index,
+)
 from pat2vec.pat2vec_get_methods.get_method_diagnostics import (
     get_current_pat_diagnostics,
 )
@@ -249,6 +252,7 @@ def main_batch(
                     get_current_pat_report_annotations,
                     get_current_pat_textual_obs_annotations,
                     get_appointments,
+                    get_deprivation_index,
                     get_epic_encounters,
                     # epic_clinical_notes, epic_medical_history, epic_imaging_reports are now only available via annotations
                     # get_epic_clinical_notes, get_epic_medical_history, get_epic_imaging_reports removed - use annotation versions instead
@@ -397,6 +401,13 @@ def main_batch(
                         "option": "appointments",
                         "pbar": "appointments",
                         "func": get_appointments,
+                        "batch_arg": "pat_batch",
+                        "batch_key": "batch_appointments",
+                    },
+                    {
+                        "option": "deprivation_index",
+                        "pbar": "deprivation",
+                        "func": get_deprivation_index,
                         "batch_arg": "pat_batch",
                         "batch_key": "batch_appointments",
                     },

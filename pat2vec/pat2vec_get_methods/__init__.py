@@ -7,6 +7,9 @@ from .get_method_core_resus import (
     calculate_core_resus_features as calculate_core_resus_features,
 )
 from .get_method_covid import calculate_covid_features as calculate_covid_features
+from .get_method_deprivation_index import (
+    get_deprivation_index as get_deprivation_index,
+)
 from .get_method_diagnostics import (
     get_current_pat_diagnostics as get_current_pat_diagnostics,
 )
@@ -46,6 +49,7 @@ __all__ = [
     "get_current_pat_epic_imaging_reports_annotations",
     "get_current_pat_epic_medical_history_annotations",
     "get_current_pat_epic_orders_annotations",
+    "get_deprivation_index",
     "get_height_features",
     "get_weight_features",
     "search_height_observations",

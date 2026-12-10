@@ -310,6 +310,8 @@ The `install_pat2vec.sh` script is the recommended way to set up a development e
 - Cloning the `snomed_methods` helper repository.
 - Creating required directories and template files (e.g., for MedCAT models and credentials).
 
+**Note**: The script automatically selects Python 3.10 if available on your system, falling back to other versions (3.11, 3.12, etc.) as needed.
+
 To install, clone the repository, navigate into it, and run the script:
     Grant execution permissions and run the script. It must be run from within the `pat2vec` directory.
 
@@ -339,6 +341,45 @@ Finally, activate the environment to begin working:
     ```shell
     source pat2vec_env/bin/activate
     ```
+
+#### Python 3.10 on JupyterHub (if 3.10 isn't available)
+
+If your JupyterHub image only has Python 3.11 (or another version) and you cannot install Python 3.10 yourself, use the dedicated installer script.
+
+**Target user**: A new, non-technical JupyterHub user whose terminal shows `python3 --version` as 3.11 (or similar), who has been given a Python 3.10 tarball.
+
+**Steps:**
+
+1. **Upload the tarball**: Use the JupyterHub upload button to place `python-3.10.x-linux-*-x64.tar.gz` in `gloabl_files/`, the folder above your `pat2vec/` directory.
+
+2. **Run the installer**:
+   ```bash
+   cd gloabl_files/pat2vec
+   bash install_python310.sh
+   ```
+
+3. **Verify installation**: 
+   ```bash
+   python3.10 --version
+   ```
+   It should print `Python 3.10.x`.
+
+4. **Install pat2vec**: Run the main installer with the `-f` flag (needed if an older `pat2vec_env`, built on 3.11, already exists):
+   ```bash
+   bash install_pat2vec.sh --proxy -f
+   ```
+   The output should say `Using Python interpreter: python3.10`.
+
+5. **Refresh and select the kernel**: 
+   - Refresh your browser
+   - Select the `pat2vec_env` kernel in Jupyter
+
+**Troubleshooting:**
+- If the tarball isn't found, check it's in `gloabl_files/` or pass the full path as an argument to the script.
+- If the container is recreated, re-run `install_python310.sh`. The symlink and ldconfig entry live in the container, but the extracted `python310/` folder persists.
+- **Important**: Don't move or rename `gloabl_files/python310/` after creating venvs, because venvs store absolute paths to Python. If moved, re-run both installers with `-f`.
+- If not running as root, the script prints `export PATH=...` and `export LD_LIBRARY_PATH=...` lines. Use these before running `install_pat2vec.sh`.
+- Paste the script contents carefully. Stray Markdown fences (```) in a `.sh` file cause "unexpected EOF" errors, so recommend uploading the file rather than copy-pasting.
 
 ## Verification
 
@@ -375,7 +416,8 @@ from pat2vec import *
 **Full API Reference**: For complete function lists with Elasticsearch index mappings, run:
 ```python
 from pat2vec import capabilities
-capabilities.find('get')  # Search for all get_* methods
+
+capabilities.find("get")  # Search for all get_* methods
 ```
 
 #### Data Retrieval Methods (Get Methods)

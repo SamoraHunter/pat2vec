@@ -5,16 +5,16 @@ import uuid
 from datetime import datetime
 
 import pandas as pd
-from faker import Faker
 
 from pat2vec.util.dummy_data_files import dummy_lists
 from pat2vec.util.dummy_data_generation.generator_helpers import (
     create_random_date_from_globals,
+    get_uk_faker,
     maybe_nan,
 )
 
 random_state = 42
-faker = Faker()
+faker = get_uk_faker()
 faker.seed_instance(random_state)
 random.seed(random_state)
 

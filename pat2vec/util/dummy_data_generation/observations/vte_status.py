@@ -6,12 +6,13 @@ import pandas as pd
 from pat2vec.pat2vec_get_methods.get_method_vte_status import VTE_FIELDS
 from pat2vec.util.dummy_data_generation.generator_helpers import (
     create_random_date_from_globals,
+    get_uk_faker,
     maybe_nan,
 )
 
 random_state = 42
 random.seed(random_state)
-faker = None
+faker = get_uk_faker()
 
 
 def _calculate_patient_age(base_year: int, observation_month: int) -> int:
@@ -217,13 +218,10 @@ def generate_vte_data(
     """
     df_holder_list = []
 
-    from faker import Faker
-
-    Faker.seed(random_state)
     random.seed(random_state)
 
     for client_id_code in entered_list:
-        faker_inst = Faker()
+        faker_inst = get_uk_faker()
 
         obs_dates = [
             create_random_date_from_globals(

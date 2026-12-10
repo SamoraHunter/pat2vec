@@ -300,7 +300,7 @@ def main():
 
     print("\nFinal Metrics:")
     print(f"  Documents indexed: {results['metrics']['num_documents']}")
-    print(f"  Average query time: {results['metrics']['avg_query_time']*1000:.2f}ms")
+    print(f"  Average query time: {results['metrics']['avg_query_time'] * 1000:.2f}ms")
 
 
 if __name__ == "__main__":

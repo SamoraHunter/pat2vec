@@ -402,6 +402,8 @@ class ElasticContainer:
             "-e",
             "xpack.security.enabled=false",
             "-e",
+            f"cluster.name={self.container_name}",
+            "-e",
             f"ELASTIC_PASSWORD={self.password}",
             "-e",
             f"ELASTICSEARCH_PASSWORD={self.password}",  # Compatibility with Bitnami images
@@ -493,7 +495,6 @@ class ElasticContainer:
             targets.extend(
                 [
                     (self.container_name, 9200),
-                    ("127.0.0.1", 9200),
                 ],
             )
             if container_ip:
@@ -517,7 +518,11 @@ class ElasticContainer:
                 try:
                     response = session.get(test_url, auth=auth, timeout=2)
                     if response.status_code == 200:
-                        status = response.json().get("status")
+                        body = response.json()
+                        cluster_name = body.get("cluster_name")
+                        if cluster_name != self.container_name:
+                            continue
+                        status = body.get("status")
                         if status in ["green", "yellow"]:
                             # Normalize the successful host to ensure external accessibility
                             if not self.network:

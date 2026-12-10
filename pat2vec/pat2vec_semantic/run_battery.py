@@ -351,7 +351,7 @@ Available document type categories:
 
             prompt += f"""
 Based on the sample documents above, which category best describes all these documents?
-Return ONLY the number (0-{len(queries)-1}) corresponding to the best matching category."""
+Return ONLY the number (0-{len(queries) - 1}) corresponding to the best matching category."""
 
             response = requests.post(
                 f"{ollama_url.rstrip('/')}/api/chat",
