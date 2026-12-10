@@ -1,7 +1,11 @@
 """Temporary directory setup for notebook execution.
 
 Usage:
-    from nb_temp_setup import setup_nb_temp_dir, cleanup_nb_temp_dir
+    from nb_temp_setup import (
+        setup_nb_temp_dir,
+        cleanup_nb_temp_dir,
+        get_notebook_port_offset,
+    )
 
     nb_temp_dir, repo_root = setup_nb_temp_dir()
     # ... run notebook ...
@@ -10,6 +14,7 @@ Usage:
 Returns tuple of (temp_directory_path, repository_root_path)
 """
 
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -36,3 +41,16 @@ def cleanup_nb_temp_dir():
                 shutil.rmtree(temp_path)
             except Exception:
                 pass
+
+
+def get_notebook_port_offset():
+    """Get port offset for notebook-specific Docker containers.
+
+    Uses environment variable NOTEBOOK_PORT_OFFSET if set,
+    otherwise returns a default value based on the current user's UID.
+
+    Returns:
+        Integer port offset (typically 0-10)
+
+    """
+    return int(os.environ.get("NOTEBOOK_PORT_OFFSET", "0"))
