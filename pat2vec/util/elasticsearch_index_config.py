@@ -36,7 +36,6 @@ APPOINTMENT_FIELDS = [
     "HospitalID",
     "PatNHSNo",
     "Specialty",
-    "LSOA_code",
     "AppointmentDateTime",
     "Attended",
     "CancDesc",
