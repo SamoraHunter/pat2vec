@@ -296,3 +296,4 @@ replicate-cdci-job.sh
 scripts/runner-exec.sh
 bin/gitea-runner
 dev_benchmarks/*
+temp/*

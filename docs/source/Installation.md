@@ -249,7 +249,7 @@ If your JupyterHub image only has Python 3.11 (or another version) and you canno
    bash install_python310.sh
    ```
 
-3. **Verify installation**: 
+3. **Verify installation**:
    ```bash
    python3.10 --version
    ```
@@ -261,7 +261,7 @@ If your JupyterHub image only has Python 3.11 (or another version) and you canno
    ```
    The output should say `Using Python interpreter: python3.10`.
 
-5. **Refresh and select the kernel**: 
+5. **Refresh and select the kernel**:
    - Refresh your browser
    - Select the `pat2vec_env` kernel in Jupyter
 

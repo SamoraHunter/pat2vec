@@ -173,7 +173,7 @@ Some methods read from local files rather than Elasticsearch:
    ```python
    if not hasattr(config_obj, "deprivation_path"):
        logger.warning("deprivation_path not configured")
-   
+
    path = getattr(config_obj, "deprivation_path")
    df = pd.read_csv(os.path.join(path, "data.csv"))
    ```
