@@ -9,35 +9,38 @@ import pandas as pd
 
 
 def generate_deprivation_index_data(
-    num_lsoas: int = 100,
+    lsoa_codes: list[str],
     fields_list: list[str] | None = None,
 ) -> pd.DataFrame:
-    """Generates dummy deprivation index data for LSOA areas.
+    """Generates deprivation index data for given LSOA codes.
 
     Args:
-        num_lsoas: Number of LSOA (Lower Layer Super Output Area) records to generate.
-            Defaults to 100 for testing purposes.
+        lsoa_codes: List of LSOA (Lower Layer Super Output Area) codes to generate
+            deprivation data for. These should be real UK LSOA codes that postcodes
+            would map to in the ONSPD.
         fields_list: List of columns to include. If None, includes all available
             deprivation fields. Defaults to None.
 
     Returns:
-        A DataFrame containing synthetic deprivation index data with the following
+        A DataFrame containing deprivation index data with the following
         columns (when included in fields_list):
-        - lsoa_code: Synthetic LSOA code (e.g., E01000001)
+        - lsoa_code: LSOA code from input list
         - imd_rank: IMD rank where 1 is most deprived
         - imd_decile: IMD decile (1-10, 1 = most deprived 10%)
 
     Note:
-        The generated LSOA codes follow the UK standard format starting with 'E' for England,
-        followed by 7 digits. The IMD ranks are randomly distributed from 1 to num_lsoas.
-        Deciles are calculated based on rank position.
+        This function takes real LSOA codes as input and assigns IMD ranks based on
+        position. The LSOA codes should be valid UK LSOA format (e.g., E01000001).
+        The IMD ranks are assigned in order (1, 2, 3, ...) from most to least deprived.
 
     Example:
-        >>> data = generate_deprivation_index_data(num_lsoas=50)
-        >>> print(data.head())
+        >>> lsoa_codes = ["E01000001", "E01000002", "E01000003"]
+        >>> data = generate_deprivation_index_data(lsoa_codes)
+        >>> print(data)
           lsoa_code  imd_rank  imd_decile
-        0  E01000001        25           3
-        1  E01000002         8           1
+        0  E01000001         1           1
+        1  E01000002         2           2
+        2  E01000003         3           3
 
     """
     if fields_list is None:
@@ -47,7 +50,7 @@ def generate_deprivation_index_data(
             "imd_decile",
         ]
 
-    lsoa_codes = [f"E01{str(i).zfill(5)}" for i in range(1, num_lsoas + 1)]
+    num_lsoas = len(lsoa_codes)
 
     imd_ranks = list(range(1, num_lsoas + 1))
 
