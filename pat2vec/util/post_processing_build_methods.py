@@ -2790,3 +2790,94 @@ def merge_ascribe_translog_csv(
         chunk_size=chunk_size,
         patient_id_col="nhsnumber",
     )
+
+
+def merge_deprivation_index_csv(
+    all_pat_list: list[str],
+    config_obj: Any,
+    overwrite: bool = False,
+) -> str:
+    """Merge deprivation index data from the features database table.
+
+    Deprivation index values are stored in the 'features.features' table during pat_maker.
+    This function retrieves these values and creates a merged CSV with columns:
+    - client_idcode
+    - imd_rank
+    - imd_decile
+
+    Args:
+        all_pat_list: List of patient IDs to process
+        config_obj: Configuration object
+        overwrite: Whether to overwrite existing output file
+
+    """
+    dep_enabled = (
+        config_obj.main_options.get("deprivation_index", False)
+        if hasattr(config_obj, "main_options")
+        else False
+    )
+
+    if not dep_enabled:
+        logger.info(
+            "MERGING DEPRIVATION: Skipping - feature not enabled in main_options. "
+            "Set main_options['deprivation_index'] = True to enable.",
+        )
+        directory_path = os.path.join(config_obj.root_path, "merged_batches")
+        output_file_path = os.path.join(directory_path, "merged_deprivation_index.csv")
+        Path(directory_path).mkdir(parents=True, exist_ok=True)
+        return output_file_path
+
+    standard_cols = ["client_idcode", "imd_rank", "imd_decile"]
+
+    def file_retriever(pat_id: str, config: Any) -> pd.DataFrame:
+        """Retrieve deprivation features for a single patient from database."""
+        try:
+            return get_df_from_db(
+                config,
+                schema="features",
+                table="features",
+                patient_ids=[pat_id],
+                patient_id_column=config.patient_id_column_name or "client_idcode",
+                columns=standard_cols,
+                warn_on_missing=False,
+            )
+        except Exception as e:
+            logger.debug(f"Failed to retrieve deprivation features for {pat_id}: {e}")
+            return pd.DataFrame()
+
+    def post_chunk_processor(df: pd.DataFrame) -> pd.DataFrame:
+        """Filter and deduplicate deprivation features."""
+        if df.empty:
+            return df
+
+        depr_cols = [c for c in standard_cols if c in df.columns]
+        if len(depr_cols) < 2:
+            logger.debug("No deprivation data columns found after filtering")
+            return pd.DataFrame()
+
+        result = df[depr_cols].drop_duplicates(subset=["client_idcode"])
+        return optimize_dtypes(result)
+
+    merged_path = _generic_merged_builder(
+        all_pat_list=all_pat_list,
+        config_obj=config_obj,
+        output_filename="merged_deprivation_index.csv",
+        standard_cols=standard_cols,
+        db_sources=[("features", "features", None)],
+        file_retriever=file_retriever,
+        overwrite=overwrite,
+        chunk_size=500,
+        patient_id_col=config_obj.patient_id_column_name or "client_idcode",
+        post_chunk_processor=post_chunk_processor,
+    )
+
+    if merged_path and os.path.exists(merged_path):
+        logger.info(f"MERGING DEPRIVATION: Returning path: {merged_path}")
+        return merged_path
+
+    logger.warning("MERGING DEPRIVATION: No deprivation data found in features table")
+    directory_path = os.path.join(config_obj.root_path, "merged_batches")
+    output_file_path = os.path.join(directory_path, "merged_deprivation_index.csv")
+    Path(directory_path).mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(columns=standard_cols).to_csv(output_file_path, index=False)
+    return output_file_path
