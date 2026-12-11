@@ -268,9 +268,9 @@ pytest pat2vec/tests/test_get_methods/test_new_type_get.py -v
 - [ ] Handled empty DataFrames
 - [ ] For file-based methods: added config attribute for user-provided path
 
-**Integration Phase:**
-- [ ] Updated `elasticsearch_index_config.py` with field config (Elasticsearch only)
-- [ ] Exported functions in `pat2vec_get_methods/__init__.py`
+**Elasticsearch Integration Phase (if using ES):**
+- [ ] If the patient ID field is a `keyword` type, use `<field>.keyword` in term queries (e.g., `"HospitalID.keyword"`)
+- [ ] Add to `pat2vec/util/elasticsearch_index_config.py` with correct field mappings
 - [ ] Created batch method (optional)
 - [ ] Added to `get_prefetch_batches.py` (if applicable)
 - [ ] Integrated into `main_batch.py`
