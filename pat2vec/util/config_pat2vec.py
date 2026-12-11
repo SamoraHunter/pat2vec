@@ -185,6 +185,8 @@ class config_class:
         anonymize_documents: bool = False,
         anonymization_model_path: str | None = None,
         anonymize_before_save: bool = True,
+        deprivation_path: str | None = None,
+        postcode_to_lsoa_path: str | None = None,
     ) -> None:
         """Initializes the configuration object for the pat2vec pipeline.
         This class holds all configuration parameters for a pat2vec run, including
@@ -277,6 +279,12 @@ class config_class:
                 Will raise FileNotFoundError if path doesn't exist (unless `testing=True`).
             anonymize_before_save: If `True`, anonymizes documents before saving to DB.
                 If `False`, anonymizes after save. Defaults to `True`.
+            deprivation_path: Path to the directory containing the UK Indices of Deprivation 2025
+                files (File_1_IoD2025 Index of Multiple Deprecation.csv or .xlsx). If not set,
+                defaults will be searched in candidate directories.
+            postcode_to_lsoa_path: Path to a file or directory containing postcode-to-LSOA mapping
+                data. If not set, defaults will be searched in candidate directories with
+                patterns like ONSPD_*.csv or NSPL*.csv.
             override_medcat_model_path: Path to a MedCAT model pack to override the default.
             data_type_filter_dict: Dictionary for data type filtering.
             filter_split_notes: If enabled (`True`), the global time window filter will be
@@ -867,8 +875,10 @@ class config_class:
         #: The time field to use for appointments.
         self.appointments_time_field = "AppointmentDateTime"
 
-        #: Path to the UK Indices of Deprivation 2025 CSV files directory.
-        self.deprivation_path = None
+        #: Path to the UK Index of Multiple Deprivation (IMD) 2025 CSV/XLSX files directory.
+        self.deprivation_path = deprivation_path
+        #: Path to postcode-to-LSOA mapping file(s).
+        self.postcode_to_lsoa_path = postcode_to_lsoa_path
 
         #: The time field to use for bloods.
         self.bloods_time_field = "basicobs_entered"
@@ -952,6 +962,13 @@ class config_class:
             self.main_options = {**default_main_options, **main_options}
         else:
             self.main_options = default_main_options
+
+        # Validate required paths for enabled features
+        from pat2vec.util.config_validator import validate_deprivation_index_paths
+
+        errors = validate_deprivation_index_paths(self)
+        if errors:
+            raise ConfigValidationError("\n".join(errors))
 
         if self.verbosity > 1:
             logger.info("main_options set!")
