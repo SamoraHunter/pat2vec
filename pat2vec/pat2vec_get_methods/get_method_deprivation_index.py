@@ -1,61 +1,112 @@
 """
 Deprivation index feature extraction from UK Indices of Deprivation 2025 data.
 
-Postcode and hospital ID are taken from the PIMS appointments index
-(``pims_apps*``) - or from a pre-fetched batch in batch mode - and mapped to
-LSOA codes using a postcode->LSOA map file when one is available. LSOA codes
-are then joined to the IoD2025 Index of Multiple Deprivation file.
+Hospital ID (``HospitalID`` / ``HospitalID.keyword``) and postcode
+(``PatPostCode``) are read from a pre-fetched batch in batch mode (falling
+back to direct PIMS search when the batch is empty) and mapped to LSOA codes
+using postcode->LSOA CSV files when available. LSOA codes are then joined to
+the IoD2025 Index of Multiple Deprivation file and aggregated across records
+within the target time window.
 
 Key Functions:
-    - search_deprivation(): Load the IoD2025 IMD CSV
-    - get_deprivation_index(): Extract deprivation features for a patient
-
-Notes:
-    - Data source: UK government Indices of Deprivation 2025 (LSOA 2021 codes).
-    - Deprivation file directory: ``config_obj.deprivation_path`` or
-      ``global_files/pat2vec_util_files``.
-    - Postcode map file: ``config_obj.postcode_to_lsoa_path``, else
-      ``postcode_to_lsoa.csv`` in the deprivation / default directory. Any CSV
-      with a postcode column (postcode, pcd, pcds, pcd7, pcd8) and an LSOA
-      column (lsoa_code, lsoa21cd, lsoa21, lsoa11cd, lsoa11) works (e.g. ONSPD).
-    - Only appointments up to the end of the target date window are used (no
-      look-ahead). The most recent appointment that resolves to an IMD row wins.
-    - Output is always a single row.
-
+- search_deprivation(): Load the IoD2025 IMD CSV
+- calculate_deprivation_features(): Engineer period summary stats from resolved rows
+- get_deprivation_index(): Extract deprivation features for a patient
 """
 
 import logging
 import os
+import re
+from fnmatch import fnmatch
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
+from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
+from pat2vec.util.shared_search_impl import build_search_string
 
 logger = logging.getLogger(__name__)
 
 DEPRIVATION_FIELDS = ["lsoa_code", "imd_rank", "imd_decile"]
 IMD_FILENAME = "File_1_IoD2025 Index of Multiple Deprivation.csv"
+IMD_FILENAMES = [
+    "File_1_IoD2025 Index of Multiple Deprivation.csv",
+    "IoD2025_index_multiple_deprivation.csv",
+    "indices_of_deprivation_2025.csv",
+]
 DEFAULT_POSTCODE_MAP_FILENAME = "postcode_to_lsoa.csv"
+_GENERIC_MAP_PATTERNS = (
+    "postcode_to_lsoa.csv",
+    "*postcode*lsoa*.csv",
+    "NSPL*.csv",
+    "ONSPD*.csv",
+)
 
+_MODULE_DIR = Path(__file__).resolve().parent
 DEFAULT_DEPRIVATION_PATH = str(
-    Path(__file__).resolve().parent.parent.parent
-    / "global_files"
-    / "pat2vec_util_files",
+    _MODULE_DIR.parent.parent / "global_files" / "pat2vec_util_files",
 )
 
 _POSTCODE_COLS = ["postcode", "pcd", "pcds", "pcd7", "pcd8"]
 _LSOA_COLS = ["lsoa_code", "lsoa21cd", "lsoa21", "lsoa11cd", "lsoa11"]
 
+_ONSPD_AREA_RE = re.compile(
+    r"^ONSPD_[A-Z]{3}_\d{4}_UK_([A-Z]{1,2})\.csv$",
+    re.IGNORECASE,
+)
+
 
 def _normalize_postcode(postcode: Any) -> str | None:
     """Uppercase and strip all whitespace; None for missing values."""
-    if postcode is None or (isinstance(postcode, float) and pd.isna(postcode)):
+    if postcode is None or pd.isna(postcode):
         return None
     out = "".join(str(postcode).split()).upper()
-    return out or None
+    if not out or out in {"NAN", "NONE", "NULL", "NA"}:
+        return None
+    return out
+
+
+def _get_area_from_postcode(postcode: str) -> str | None:
+    """Postcode area letters from a normalised postcode ('SE59RS' -> 'SE')."""
+    if not postcode or not postcode[0].isalpha():
+        return None
+    if len(postcode) > 1 and postcode[1].isalpha():
+        return postcode[:2].upper()
+    return postcode[0].upper()
+
+
+def _candidate_directories(
+    deprivation_path: str | None = None,
+    config_obj: Any | None = None,
+) -> list[str]:
+    """Candidate directories in priority order, de-duplicated."""
+    candidates: list[str] = []
+    configured = deprivation_path or (
+        getattr(config_obj, "deprivation_path", None) if config_obj else None
+    )
+    if configured:
+        candidates.append(str(configured))
+
+    for fallback in (
+        str(Path.cwd() / "temp"),
+        str(_MODULE_DIR.parent / "pat2vec_util_files"),
+        DEFAULT_DEPRIVATION_PATH,
+    ):
+        if fallback not in candidates:
+            candidates.append(fallback)
+
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for path in candidates:
+        norm = os.path.abspath(path)
+        if norm not in seen:
+            seen.add(norm)
+            ordered.append(path)
+    return ordered
 
 
 def _resolve_deprivation_path(
@@ -63,94 +114,116 @@ def _resolve_deprivation_path(
     config_obj: Any | None,
 ) -> str:
     if deprivation_path:
-        return deprivation_path
+        return str(deprivation_path)
     cfg_path = getattr(config_obj, "deprivation_path", None) if config_obj else None
     if cfg_path:
-        return cfg_path
-    logger.debug("No deprivation_path set, using default: %s", DEFAULT_DEPRIVATION_PATH)
+        return str(cfg_path)
     return DEFAULT_DEPRIVATION_PATH
 
 
-def search_deprivation(
+def _find_imd_file(
     deprivation_path: str | None = None,
     config_obj: Any | None = None,
-) -> pd.DataFrame:
-    """Loads the Indices of Deprivation 2025 IMD data.
+) -> str | None:
+    """Find the IMD file in candidate directories."""
+    for directory in _candidate_directories(deprivation_path, config_obj):
+        if not os.path.exists(directory):
+            continue
+        if os.path.isfile(directory):
+            return directory
 
-    Args:
-        deprivation_path: Directory containing the IMD CSV. Falls back to
-            ``config_obj.deprivation_path`` and then the project default.
-        config_obj: Optional configuration object.
+        for filename in IMD_FILENAMES:
+            candidate = os.path.join(directory, filename)
+            if os.path.isfile(candidate):
+                return candidate
 
-    Returns:
-        DataFrame with columns lsoa_code, imd_rank, imd_decile. Empty if the
-        file is missing or malformed (a warning is logged).
+        try:
+            for root, _dirs, _files in os.walk(directory):
+                for filename in IMD_FILENAMES:
+                    candidate = os.path.join(root, filename)
+                    if os.path.isfile(candidate):
+                        return candidate
+        except OSError as e:
+            logger.debug("Cannot walk directory %s: %s", directory, e)
 
-    """
-    deprivation_path = _resolve_deprivation_path(deprivation_path, config_obj)
+    return None
 
-    if not os.path.exists(deprivation_path):
-        logger.warning(
-            "Deprivation path does not exist: %s. Deprivation features will be empty.",
-            deprivation_path,
-        )
-        return pd.DataFrame()
 
-    lsoa_file = os.path.join(deprivation_path, IMD_FILENAME)
-    if not os.path.exists(lsoa_file):
-        logger.warning(
-            "Could not find LSOA deprivation file at %s. Deprivation features will be empty.",
-            lsoa_file,
-        )
-        return pd.DataFrame()
-
+@lru_cache(maxsize=16)
+def _index_postcode_files_cached(
+    directory: str,
+    dir_mtime: float,
+) -> tuple[dict[str, str], tuple[str, ...]]:
+    """Cached scan of postcode map CSVs under a directory."""
+    area_files: dict[str, str] = {}
+    generic: list[str] = []
     try:
-        df = pd.read_csv(lsoa_file, low_memory=False)
-    except Exception as e:
-        logger.error("Failed to load deprivation index file %s: %s", lsoa_file, e)
-        return pd.DataFrame()
-
-    if "LSOA code (2021)" in df.columns:
-        df = df.rename(
-            columns={
-                "LSOA code (2021)": "lsoa_code",
-                "Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived)": "imd_rank",
-                "Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs)": "imd_decile",
-            },
-        )
-
-    missing = [c for c in DEPRIVATION_FIELDS if c not in df.columns]
-    if missing:
-        logger.warning(
-            "Missing required columns: %s. Available columns: %s",
-            missing,
-            list(df.columns),
-        )
-        return pd.DataFrame()
-
-    df = df[DEPRIVATION_FIELDS].copy()
-    logger.info("Loaded deprivation index data: %d LSOA areas", len(df))
-    return df
+        for root, _dirs, files in os.walk(directory):
+            for fname in sorted(files):
+                if not fname.lower().endswith(".csv"):
+                    continue
+                full_path = os.path.join(root, fname)
+                m = _ONSPD_AREA_RE.match(fname)
+                if m:
+                    area_files[m.group(1).upper()] = full_path
+                elif any(
+                    fnmatch(fname.lower(), p.lower()) for p in _GENERIC_MAP_PATTERNS
+                ):
+                    generic.append(full_path)
+    except OSError as e:
+        logger.debug("Cannot walk postcode directory %s: %s", directory, e)
+    return area_files, tuple(sorted(generic))
 
 
-@lru_cache(maxsize=4)
-def _load_imd_lookup(path: str, mtime: float) -> dict[str, tuple[Any, Any]]:
-    """Cached lsoa_code -> (imd_rank, imd_decile). ``mtime`` busts the cache."""
-    df = search_deprivation(deprivation_path=path)
-    if df.empty:
-        return {}
-    return dict(
-        zip(
-            df["lsoa_code"],
-            zip(df["imd_rank"], df["imd_decile"], strict=False),
-            strict=False,
-        ),
+def _index_postcode_files(directory: str) -> tuple[dict[str, str], list[str]]:
+    if not os.path.isdir(directory):
+        return {}, []
+    try:
+        mtime = Path(directory).stat().st_mtime
+    except OSError:
+        mtime = 0.0
+    area_files, generic = _index_postcode_files_cached(
+        os.path.abspath(directory),
+        mtime,
     )
+    return area_files, list(generic)
 
 
-@lru_cache(maxsize=4)
-def _load_postcode_lookup(path: str, mtime: float) -> dict[str, str]:
-    """Cached normalised postcode -> LSOA code from a map CSV (ONSPD-style ok)."""
+def _resolve_postcode_files(
+    config_obj: Any,
+    deprivation_dir: str | None,
+    patient_postcodes: set[str],
+) -> list[str]:
+    """Resolve postcode->LSOA map files needed for the given postcodes."""
+    configured = getattr(config_obj, "postcode_to_lsoa_path", None)
+    if configured:
+        cfg_str = str(configured)
+        if os.path.isfile(cfg_str):
+            return [cfg_str]
+        if os.path.isdir(cfg_str):
+            search_dirs = [cfg_str]
+        else:
+            logger.warning("postcode_to_lsoa_path not found: %s", cfg_str)
+            return []
+    else:
+        search_dirs = _candidate_directories(deprivation_dir, config_obj)
+
+    needed_areas = {a for a in map(_get_area_from_postcode, patient_postcodes) if a}
+
+    for directory in search_dirs:
+        area_files, generic = _index_postcode_files(directory)
+        if area_files:
+            files = [area_files[a] for a in sorted(needed_areas) if a in area_files]
+            if files or generic:
+                return files + generic
+        elif generic:
+            return generic
+    return []
+
+
+@lru_cache(maxsize=32)
+def _load_postcode_file(path: str, mtime: float) -> dict[str, str]:
+    """Cached normalised postcode -> LSOA code for one CSV file."""
     wanted = {c.lower() for c in _POSTCODE_COLS + _LSOA_COLS}
     try:
         df = pd.read_csv(
@@ -167,38 +240,145 @@ def _load_postcode_lookup(path: str, mtime: float) -> dict[str, str]:
     lsoa_col = next((c for c in _LSOA_COLS if c in df.columns), None)
     pc_cols = [c for c in _POSTCODE_COLS if c in df.columns]
     if lsoa_col is None or not pc_cols:
-        logger.warning(
-            "Postcode map %s needs a postcode column %s and an LSOA column %s; found %s",
-            path,
-            _POSTCODE_COLS,
-            _LSOA_COLS,
-            list(df.columns),
-        )
         return {}
 
     lookup: dict[str, str] = {}
-    lsoa = df[lsoa_col]
-    for pc_col in pc_cols:
-        norm = df[pc_col].str.replace(r"\s+", "", regex=True).str.upper()
-        valid = norm.notna() & lsoa.notna()
+    lsoa = df[lsoa_col].astype(str).str.strip()
+    lsoa_valid = (
+        df[lsoa_col].notna()
+        & (lsoa != "")
+        & (~lsoa.str.upper().isin({"NAN", "NONE", "NULL"}))
+    )
+
+    for pc_col in reversed(pc_cols):
+        raw_pc = df[pc_col]
+        norm = raw_pc.astype(str).str.replace(r"\s+", "", regex=True).str.upper()
+        valid = (
+            raw_pc.notna()
+            & lsoa_valid
+            & (norm != "")
+            & (~norm.isin({"NAN", "NONE", "NULL"}))
+        )
         lookup.update(zip(norm[valid], lsoa[valid], strict=False))
-    logger.debug("Loaded %d postcode->LSOA mappings from %s", len(lookup), path)
     return lookup
 
 
-def _find_postcode_map(config_obj: Any, deprivation_dir: str) -> str | None:
-    """Locate a postcode->LSOA map file, or None if unavailable."""
-    configured = getattr(config_obj, "postcode_to_lsoa_path", None)
-    if configured:
-        if os.path.exists(configured):
-            return configured
-        logger.warning("postcode_to_lsoa_path not found: %s", configured)
-        return None
-    for directory in (deprivation_dir, DEFAULT_DEPRIVATION_PATH):
-        candidate = os.path.join(directory, DEFAULT_POSTCODE_MAP_FILENAME)
-        if os.path.exists(candidate):
-            return candidate
-    return None
+def _lookup_postcodes(files: list[str], postcodes: set[str]) -> dict[str, str]:
+    """Resolve requested postcodes across the provided map files."""
+    resolved: dict[str, str] = {}
+    remaining = set(postcodes)
+    for path in files:
+        if not remaining:
+            break
+        try:
+            mtime = Path(path).stat().st_mtime
+        except OSError:
+            continue
+        file_lookup = _load_postcode_file(path, mtime)
+        for pc in list(remaining):
+            lsoa = file_lookup.get(pc)
+            if lsoa:
+                resolved[pc] = lsoa
+                remaining.discard(pc)
+    return resolved
+
+
+def search_deprivation(
+    deprivation_path: str | None = None,
+    config_obj: Any | None = None,
+) -> pd.DataFrame:
+    """Load the IoD2025 IMD data (lsoa_code, imd_rank, imd_decile)."""
+    resolved_path = _resolve_deprivation_path(deprivation_path, config_obj)
+    lsoa_file = _find_imd_file(resolved_path, config_obj)
+    if lsoa_file is None:
+        logger.warning(
+            "Could not find LSOA deprivation file in %s. Deprivation features will be empty.",
+            resolved_path,
+        )
+        return pd.DataFrame()
+
+    try:
+        df = pd.read_csv(lsoa_file, low_memory=False)
+    except Exception as e:
+        logger.error("Failed to load deprivation index file %s: %s", lsoa_file, e)
+        return pd.DataFrame()
+
+    if "LSOA code (2021)" in df.columns:
+        df = df.rename(
+            columns={
+                "LSOA code (2021)": "lsoa_code",
+                (
+                    "Index of Multiple Deprivation (IMD) Rank (where 1 is most"
+                    " deprived)"
+                ): "imd_rank",
+                (
+                    "Index of Multiple Deprivation (IMD) Decile (where 1 is most"
+                    " deprived 10% of LSOAs)"
+                ): "imd_decile",
+            },
+        )
+
+    missing = [c for c in DEPRIVATION_FIELDS if c not in df.columns]
+    if missing:
+        return pd.DataFrame()
+
+    df = df[DEPRIVATION_FIELDS].copy()
+    df["lsoa_code"] = df["lsoa_code"].astype(str).str.strip()
+    return df
+
+
+@lru_cache(maxsize=4)
+def _load_imd_lookup(path: str, mtime: float) -> dict[str, tuple[Any, Any]]:
+    """Cached lsoa_code -> (imd_rank, imd_decile)."""
+    df = search_deprivation(deprivation_path=path)
+    if df.empty:
+        return {}
+    return dict(
+        zip(
+            df["lsoa_code"],
+            zip(df["imd_rank"], df["imd_decile"], strict=False),
+            strict=False,
+        ),
+    )
+
+
+def _search_pims_by_hospital_id(
+    cohort_searcher_with_terms_and_search,
+    client_id: str,
+    time_field: str,
+    index_name: str,
+    target_date_range: tuple,
+    config_obj: Any,
+) -> pd.DataFrame:
+    """Query PIMS index directly using HospitalID.keyword."""
+    if cohort_searcher_with_terms_and_search is None:
+        return pd.DataFrame()
+
+    _, _, end_year, end_month, _, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
+    )
+    start_year = int(getattr(config_obj, "global_start_year", None) or 1995)
+    start_month = int(getattr(config_obj, "global_start_month", None) or 1)
+    start_day = int(getattr(config_obj, "global_start_day", None) or 1)
+
+    search_string = build_search_string(
+        time_field=time_field,
+        start_year=f"{start_year:04d}",
+        start_month=f"{start_month:02d}",
+        start_day=f"{start_day:02d}",
+        end_year=f"{end_year:04d}",
+        end_month=f"{end_month:02d}",
+        end_day=f"{end_day:02d}",
+    )
+
+    return cohort_searcher_with_terms_and_search(
+        index_name=index_name,
+        fields_list=["HospitalID", "PatPostCode", time_field],
+        term_name="HospitalID.keyword",
+        entered_list=[client_id],
+        search_string=search_string,
+    )
 
 
 def _prepare_rows(
@@ -208,43 +388,162 @@ def _prepare_rows(
     target_date_range: tuple,
     config_obj: Any,
 ) -> pd.DataFrame:
-    """Restrict to this patient and to rows up to window end; newest first."""
+    """Restrict to this patient within target_date_range; chronological ascending."""
     if raw is None or raw.empty:
         return pd.DataFrame()
 
-    raw = raw.loc[:, ~raw.columns.duplicated()].copy()
+    df = raw.loc[:, ~raw.columns.duplicated()].copy()
 
-    for id_col in ("client_idcode", "HospitalID"):
-        if id_col in raw.columns:
-            raw = raw[raw[id_col] == client_id]
+    for id_col in ("HospitalID", "client_idcode"):
+        if id_col in df.columns:
+            df = df[df[id_col].astype(str).str.strip() == str(client_id).strip()]
             break
 
-    keep = [c for c in ("PatPostCode", "LSOA_code", time_field) if c in raw.columns]
-    if not keep or raw.empty:
+    keep = [
+        c
+        for c in ("HospitalID", "client_idcode", "PatPostCode", "LSOA_code", time_field)
+        if c in df.columns
+    ]
+    if not keep or df.empty:
         return pd.DataFrame()
-    raw = raw[keep].copy()
+    df = df[keep].copy()
 
-    if time_field in raw.columns:
-        _, _, end_year, end_month, _, end_day = get_start_end_year_month(
-            target_date_range,
-            config_obj=config_obj,
-        )
-        window_end = pd.Timestamp(
-            year=int(end_year),
-            month=int(end_month),
-            day=int(end_day),
-            tz="UTC",
-        ) + pd.Timedelta(days=1)
-        times = pd.to_datetime(raw[time_field], errors="coerce", utc=True)
-        raw = raw[times.isna() | (times < window_end)]
-        times = times.loc[raw.index]
-        raw = raw.assign(_t=times).sort_values(
-            "_t",
-            ascending=False,
-            na_position="last",
+    start_year, start_month, end_year, end_month, start_day, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
+    )
+
+    if time_field in df.columns:
+        try:
+            df = filter_dataframe_by_timestamp(
+                df,
+                start_year,
+                start_month,
+                end_year,
+                end_month,
+                start_day,
+                end_day,
+                time_field,
+            ).copy()
+        except Exception:
+            window_end = pd.Timestamp(
+                year=end_year,
+                month=end_month,
+                day=end_day,
+                tz="UTC",
+            ) + pd.Timedelta(days=1)
+            times = pd.to_datetime(df[time_field], errors="coerce", utc=True)
+            df = df[times.isna() | (times < window_end)].copy()
+
+        df["_t"] = pd.to_datetime(df[time_field], errors="coerce", utc=True)
+        df = df.sort_values("_t", ascending=True, na_position="first")
+
+    return df
+
+
+def _series_period_stats(
+    series: pd.Series,
+    timestamps: pd.Series,
+    prefix: str,
+    reference_date: pd.Timestamp,
+) -> dict[str, Any]:
+    """Compute period statistics (mean, std, mode, min, max, recency) for a numeric series."""
+    out: dict[str, Any] = {}
+    valid_mask = series.notna()
+    vals = series[valid_mask].astype(float)
+    ts = timestamps[valid_mask]
+
+    n = len(vals)
+    if n == 0:
+        return out
+
+    out[f"{prefix}_num-records"] = n
+    out[f"{prefix}_mean"] = float(vals.mean())
+    out[f"{prefix}_median"] = float(vals.median())
+    out[f"{prefix}_min"] = float(vals.min())
+    out[f"{prefix}_max"] = float(vals.max())
+
+    mode_vals = vals.mode()
+    out[f"{prefix}_mode"] = float(mode_vals.iloc[0]) if not mode_vals.empty else np.nan
+
+    out[f"{prefix}_earliest"] = float(vals.iloc[0])
+    out[f"{prefix}_most-recent"] = float(vals.iloc[-1])
+
+    valid_ts = ts.dropna()
+    if not valid_ts.empty:
+        latest_dt = valid_ts.iloc[-1]
+        out[f"{prefix}_days-since-last"] = max(
+            0,
+            int((reference_date - latest_dt).days),
         )
 
-    return raw
+    if n >= 2:
+        out[f"{prefix}_std"] = float(vals.std())
+        if len(valid_ts) >= 2:
+            out[f"{prefix}_days-between-first-last"] = int(
+                (valid_ts.iloc[-1] - valid_ts.iloc[0]).days,
+            )
+    else:
+        out[f"{prefix}_std"] = np.nan
+
+    return out
+
+
+def calculate_deprivation_features(
+    resolved_df: pd.DataFrame,
+    reference_date: pd.Timestamp | None = None,
+) -> dict[str, Any]:
+    """Calculate period summary statistics from chronologically ordered resolved IMD rows.
+
+    Expected columns in ``resolved_df`` (ordered oldest -> newest):
+    ``lsoa_code``, ``imd_rank``, ``imd_decile``, and optional ``_t`` (UTC Timestamps).
+    """
+    if resolved_df is None or resolved_df.empty:
+        return {}
+
+    ref = (
+        reference_date
+        if reference_date is not None
+        else pd.Timestamp.now(tz="UTC").normalize()
+    )
+    if ref.tzinfo is None:
+        ref = ref.tz_localize("UTC")
+
+    ranks = pd.to_numeric(resolved_df["imd_rank"], errors="coerce")
+    deciles = pd.to_numeric(resolved_df["imd_decile"], errors="coerce")
+    lsoas = resolved_df["lsoa_code"].astype(str).str.strip()
+    ts = (
+        pd.to_datetime(resolved_df["_t"], errors="coerce", utc=True)
+        if "_t" in resolved_df.columns
+        else pd.Series([pd.NaT] * len(resolved_df), index=resolved_df.index)
+    )
+
+    valid_rows = ranks.notna() & deciles.notna()
+    if not valid_rows.any():
+        return {}
+
+    ranks = ranks[valid_rows]
+    deciles = deciles[valid_rows]
+    lsoas = lsoas[valid_rows]
+    ts = ts[valid_rows]
+
+    features: dict[str, Any] = {
+        "lsoa_code": str(lsoas.iloc[-1]),
+        "imd_rank": ranks.iloc[-1],
+        "imd_decile": deciles.iloc[-1],
+        "deprivation_num-records": len(ranks),
+        "deprivation_unique-lsoas": int(lsoas.nunique()),
+    }
+
+    lsoa_mode = lsoas.mode()
+    features["lsoa_code_mode"] = (
+        str(lsoa_mode.iloc[0]) if not lsoa_mode.empty else str(lsoas.iloc[-1])
+    )
+
+    features.update(_series_period_stats(deciles, ts, "imd_decile", ref))
+    features.update(_series_period_stats(ranks, ts, "imd_rank", ref))
+
+    return features
 
 
 def get_deprivation_index(
@@ -254,28 +553,7 @@ def get_deprivation_index(
     config_obj: Any | None = None,
     cohort_searcher_with_terms_and_search=None,
 ) -> pd.DataFrame:
-    """Retrieves deprivation index features for a patient.
-
-    Gets HospitalID and PatPostCode from the PIMS appointments index (or from
-    ``pat_batch`` in batch mode), maps postcodes to LSOA codes using the map
-    file if available (or uses a pre-mapped ``LSOA_code`` column), and looks up
-    IMD rank/decile.
-
-    Args:
-        current_pat_client_id_code: The client ID code of the patient.
-        target_date_range: Target date range tuple; appointments after its end
-            are ignored.
-        pat_batch: Pre-fetched appointments for batch mode (needs HospitalID and
-            PatPostCode and/or LSOA_code).
-        config_obj: Configuration object (required).
-        cohort_searcher_with_terms_and_search: Searcher used in non-batch mode.
-
-    Returns:
-        Single-row DataFrame with ``client_idcode`` and, when resolvable,
-        ``imd_rank`` (1 = most deprived) and ``imd_decile`` (1 = most deprived 10%).
-        Otherwise only ``client_idcode``.
-
-    """
+    """Retrieves deprivation index features for a patient across target_date_range (always 1 row)."""
     if config_obj is None:
         msg = "config_obj cannot be None."
         raise ValueError(msg)
@@ -283,52 +561,29 @@ def get_deprivation_index(
     batch_mode = bool(getattr(config_obj, "batch_mode", False))
     verbosity = getattr(config_obj, "verbosity", 0)
     time_field = getattr(config_obj, "appointments_time_field", "AppointmentDateTime")
+    index_name = getattr(config_obj, "deprivation_index_name", "pims_apps*")
     id_only = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
-    if verbosity >= 1:
-        logger.info(
-            "get_deprivation_index CALLED: client=%s, date_range=%s",
-            current_pat_client_id_code,
-            target_date_range,
-        )
-    if verbosity >= 2:
-        logger.info(
-            "get_deprivation_index: batch_mode=%s, pat_batch.empty=%s",
-            batch_mode,
-            getattr(pat_batch, "empty", False),
-        )
-
-    # --- IMD lookup (cached) ---
     deprivation_dir = _resolve_deprivation_path(None, config_obj)
-    imd_file = os.path.join(deprivation_dir, IMD_FILENAME)
-    if not os.path.exists(imd_file):
-        logger.warning("No deprivation data at %s. Returning id only.", imd_file)
+    imd_file = _find_imd_file(deprivation_dir, config_obj)
+    if imd_file is None:
         return id_only
     imd_lookup = _load_imd_lookup(deprivation_dir, Path(imd_file).stat().st_mtime)
     if not imd_lookup:
         return id_only
 
-    # --- Appointments: postcode + hospital id ---
-    if batch_mode:
-        raw = pat_batch if pat_batch is not None else pd.DataFrame()
-    else:
-        from pat2vec.pat2vec_get_methods.get_method_appointments import (
-            search_appointments,
-        )
-
-        _sy, _sm, end_year, end_month, _sd, end_day = get_start_end_year_month(
-            target_date_range,
-            config_obj=config_obj,
-        )
-        raw = search_appointments(
+    raw = (
+        pat_batch
+        if (batch_mode and pat_batch is not None and not pat_batch.empty)
+        else pd.DataFrame()
+    )
+    if raw.empty and cohort_searcher_with_terms_and_search is not None:
+        raw = _search_pims_by_hospital_id(
             cohort_searcher_with_terms_and_search=cohort_searcher_with_terms_and_search,
-            client_id_codes=current_pat_client_id_code,
-            appointments_time_field=time_field,
-            fields_override=["HospitalID", "PatPostCode", time_field],
-            end_year=int(end_year),
-            end_month=int(end_month),
-            end_day=int(end_day),
-            output_filename=None,
+            client_id=current_pat_client_id_code,
+            time_field=time_field,
+            index_name=index_name,
+            target_date_range=target_date_range,
             config_obj=config_obj,
         )
 
@@ -340,64 +595,97 @@ def get_deprivation_index(
         config_obj,
     )
     if rows.empty:
-        logger.debug("No appointment rows for %s", current_pat_client_id_code)
         return id_only
 
-    # --- Postcode -> LSOA map (optional) ---
-    postcode_lookup: dict[str, str] = {}
-    if "PatPostCode" in rows.columns:
-        map_path = _find_postcode_map(config_obj, deprivation_dir)
-        if map_path:
-            postcode_lookup = _load_postcode_lookup(
-                map_path,
-                Path(map_path).stat().st_mtime,
-            )
-        elif "LSOA_code" not in rows.columns:
-            logger.warning(
-                "No postcode->LSOA map file available and no LSOA_code column; "
-                "cannot compute deprivation features.",
-            )
-            return id_only
+    postcodes = (
+        {pc for pc in map(_normalize_postcode, rows["PatPostCode"]) if pc}
+        if "PatPostCode" in rows.columns
+        else set()
+    )
 
-    # --- Newest appointment that resolves to an IMD row wins ---
+    postcode_lookup: dict[str, str] = {}
+    if postcodes:
+        files = _resolve_postcode_files(
+            config_obj,
+            os.path.dirname(imd_file),
+            postcodes,
+        )
+        if files:
+            postcode_lookup = _lookup_postcodes(files, postcodes)
+        elif "LSOA_code" not in rows.columns:
+            return id_only
+    elif "LSOA_code" not in rows.columns:
+        return id_only
+
+    resolved_records: list[dict[str, Any]] = []
     for _, row in rows.iterrows():
-        candidates = []
+        candidates: list[str] = []
         if "LSOA_code" in rows.columns and pd.notna(row.get("LSOA_code")):
-            candidates.append(row["LSOA_code"])
+            lsoa_raw = str(row["LSOA_code"]).strip()
+            if lsoa_raw:
+                candidates.append(lsoa_raw)
         if postcode_lookup and "PatPostCode" in rows.columns:
-            lsoa = postcode_lookup.get(_normalize_postcode(row["PatPostCode"]))
+            norm_pc = _normalize_postcode(row.get("PatPostCode"))
+            lsoa = postcode_lookup.get(norm_pc) if norm_pc else None
             if lsoa:
-                candidates.append(lsoa)
+                candidates.append(str(lsoa).strip())
+
         for lsoa_code in candidates:
             if lsoa_code in imd_lookup:
                 rank, decile = imd_lookup[lsoa_code]
-                if verbosity >= 2:
-                    logger.info(
-                        "Resolved LSOA %s for %s",
-                        lsoa_code,
-                        current_pat_client_id_code,
-                    )
-                features = pd.DataFrame(
+                resolved_records.append(
                     {
-                        "client_idcode": [current_pat_client_id_code],
-                        "imd_rank": [rank],
-                        "imd_decile": [decile],
+                        "lsoa_code": lsoa_code,
+                        "imd_rank": rank,
+                        "imd_decile": decile,
+                        "_t": row.get("_t", pd.NaT),
                     },
                 )
-                if verbosity >= 6:
-                    try:
-                        from IPython.display import display
+                break
 
-                        display(features)
-                    except ImportError:
-                        pass
-                return features
+    if not resolved_records:
+        return id_only
 
-    logger.debug(
-        "No deprivation data mapped for patient %s",
-        current_pat_client_id_code,
+    _, _, end_year, end_month, _, end_day = map(
+        int,
+        get_start_end_year_month(target_date_range, config_obj=config_obj),
     )
-    return id_only
+    reference_date = pd.Timestamp(
+        year=end_year,
+        month=end_month,
+        day=end_day,
+        tz="UTC",
+    )
+
+    agg_features = calculate_deprivation_features(
+        pd.DataFrame(resolved_records),
+        reference_date=reference_date,
+    )
+    if not agg_features:
+        return id_only
+
+    if verbosity >= 2:
+        logger.info(
+            "Resolved %d deprivation record(s) (latest LSOA %s) for %s",
+            len(resolved_records),
+            agg_features.get("lsoa_code"),
+            current_pat_client_id_code,
+        )
+
+    out_dict: dict[str, list[Any]] = {"client_idcode": [current_pat_client_id_code]}
+    for k, v in agg_features.items():
+        out_dict[k] = [v]
+
+    result_df = pd.DataFrame(out_dict)
+    if verbosity >= 6:
+        try:
+            from IPython.display import display
+
+            display(result_df)
+        except ImportError:
+            pass
+
+    return result_df
 
 
 def get_deprivation_features(
