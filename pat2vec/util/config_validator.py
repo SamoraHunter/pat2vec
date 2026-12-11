@@ -1,7 +1,11 @@
+import logging
+import os
 from pathlib import Path
 from typing import Any
 
 from pat2vec.util.error_handling import ConfigValidationError
+
+logger = logging.getLogger(__name__)
 
 
 def _get_config_value(config: dict[str, Any] | object, key: str) -> Any:
@@ -34,6 +38,7 @@ def validate_config_before_run(
     warnings = []
 
     errors.extend(_check_paths(config))
+    errors.extend(_validate_deprivation_index(config))
     errors.extend(_check_temporal_config(config))
     errors.extend(_check_feature_conflicts(config))
     errors.extend(_check_batch_compatibility(config))
@@ -88,6 +93,123 @@ def _check_paths(config: dict[str, Any] | object) -> list[str]:
         )
 
     return errors
+
+
+def validate_deprivation_index_paths(
+    config: dict[str, Any] | object,
+) -> list[str]:
+    """Validate IMD and postcode-to-LSOA map paths when deprivation_index is enabled."""
+    errors: list[str] = []
+
+    main_options = _get_config_value(config, "main_options") or {}
+    if isinstance(main_options, dict):
+        depr_enabled = bool(main_options.get("deprivation_index", False))
+    else:
+        depr_enabled = bool(getattr(main_options, "deprivation_index", False))
+
+    if not depr_enabled:
+        return errors
+
+    try:
+        from pat2vec.pat2vec_get_methods.get_method_deprivation_index import (
+            IMD_FILENAMES,
+            _candidate_directories,
+        )
+    except ImportError:
+        logger.warning(
+            "MAIN_OPTIONS['deprivation_index'] is ENABLED but deprivation index module not available. "
+            "Proceeding without validation.",
+        )
+        return errors
+
+    deprivation_path = _get_config_value(config, "deprivation_path")
+    postcode_to_lsoa_path = _get_config_value(config, "postcode_to_lsoa_path")
+    is_testing = bool(_get_config_value(config, "testing"))
+
+    if deprivation_path and not os.path.exists(deprivation_path):
+        logger.warning(
+            "DEPRIVATION DEBUG: User-declared deprivation path does not exist. Path: %s",
+            deprivation_path,
+        )
+
+    candidate_dirs = _candidate_directories(deprivation_path, config)
+    imd_file_found = False
+
+    # 1. Check exact filenames first, then recursive search in candidate directories
+    for directory in candidate_dirs:
+        if not os.path.isdir(directory):
+            continue
+        for filename in IMD_FILENAMES:
+            candidate = os.path.join(directory, filename)
+            if os.path.isfile(candidate):
+                logger.info("DEPRIVATION FOUND: %s at %s", filename, candidate)
+                imd_file_found = True
+                break
+        if imd_file_found:
+            break
+
+    if not imd_file_found:
+        for directory in candidate_dirs:
+            if not os.path.isdir(directory):
+                continue
+            for match in Path(directory).rglob("*"):
+                if not match.is_file():
+                    continue
+                name_lower = match.name.lower()
+                if "iod2025" in name_lower and match.suffix.lower() in (
+                    ".csv",
+                    ".xlsx",
+                ):
+                    logger.info("DEPRIVATION FOUND (recursive): %s", match)
+                    imd_file_found = True
+                    break
+            if imd_file_found:
+                break
+
+    if not imd_file_found and not is_testing:
+        errors.append(
+            "MAIN_OPTIONS['deprivation_index'] is ENABLED but no IMD file found. "
+            f"Tried directories: {candidate_dirs}. "
+            f"Expected files: {IMD_FILENAMES}",
+        )
+
+    # 2. Check explicit postcode_to_lsoa_path first, then candidate directories
+    postcode_map_found = False
+    map_search_targets: list[str] = []
+    if postcode_to_lsoa_path:
+        map_search_targets.append(str(postcode_to_lsoa_path))
+    map_search_targets.extend(candidate_dirs)
+
+    for target in map_search_targets:
+        if os.path.isfile(target) and str(target).lower().endswith(".csv"):
+            postcode_map_found = True
+            break
+        if os.path.isdir(target):
+            for f in Path(target).rglob("*.csv"):
+                fname_lower = f.name.lower()
+                if (
+                    any(p in fname_lower for p in ("postcode", "lsoa"))
+                    or "nspl" in fname_lower
+                    or "onspd" in fname_lower
+                ):
+                    postcode_map_found = True
+                    break
+        if postcode_map_found:
+            break
+
+    if not postcode_map_found and not is_testing:
+        errors.append(
+            "MAIN_OPTIONS['deprivation_index'] is ENABLED but no postcode-to-LSOA map file found. "
+            f"Tried paths: {map_search_targets}. "
+            "Expected files matching patterns: *postcode*lsoa*.csv, NSPL*.csv, or ONSPD*.csv",
+        )
+
+    return errors
+
+
+def _validate_deprivation_index(config: dict[str, Any] | object) -> list[str]:
+    """Wrapper for deprivation index path validation."""
+    return validate_deprivation_index_paths(config)
 
 
 def _check_temporal_config(config: dict[str, Any] | object) -> list[str]:
