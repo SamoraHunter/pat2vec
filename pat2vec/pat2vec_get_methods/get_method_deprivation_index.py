@@ -126,7 +126,45 @@ def _find_imd_file(
     config_obj: Any | None = None,
 ) -> str | None:
     """Find the IMD file in candidate directories."""
-    for directory in _candidate_directories(deprivation_path, config_obj):
+    candidates = _candidate_directories(deprivation_path, config_obj)
+
+    has_explicit_path = False
+    explicit_dir = None
+
+    # Check for explicitly provided deprivation path (not from fallbacks)
+    if deprivation_path is not None and str(deprivation_path).strip():
+        has_explicit_path = True
+        explicit_dir = str(deprivation_path).strip()
+    elif config_obj:
+        cfg_path = getattr(config_obj, "deprivation_path", None)
+        if cfg_path is not None and str(cfg_path).strip():
+            has_explicit_path = True
+            explicit_dir = str(cfg_path).strip()
+
+    if has_explicit_path:
+        if not os.path.exists(explicit_dir):
+            return None
+        if os.path.isfile(explicit_dir):
+            return explicit_dir
+
+        for filename in IMD_FILENAMES:
+            candidate = os.path.join(explicit_dir, filename)
+            if os.path.isfile(candidate):
+                return candidate
+
+        try:
+            for root, _dirs, _files in os.walk(explicit_dir):
+                for filename in IMD_FILENAMES:
+                    candidate = os.path.join(root, filename)
+                    if os.path.isfile(candidate):
+                        return candidate
+        except OSError as e:
+            logger.debug("Cannot walk directory %s: %s", explicit_dir, e)
+
+        return None
+
+    # No explicit path - use all candidates including fallbacks
+    for directory in candidates:
         if not os.path.exists(directory):
             continue
         if os.path.isfile(directory):
