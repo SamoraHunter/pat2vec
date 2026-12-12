@@ -184,6 +184,10 @@ print(f"Results saved. Shape: {df.shape}")
 **Advanced NLP & Semantic Discovery**
 - **Semantic Search & Similarity**: Find medical documents based on meaning using local sentence-transformers embeddings, including hybrid search (Keyword + Semantic).
 - **Document Clustering & Classification**: Unsupervised discovery of document families via clustering and supervised/zero-shot classification of clinical text.
+- **Deprivation Index Analysis**: Extract UK Index of Multiple Deprivation (IMD) features from patient postcodes using ONS postcode-to-LSOA mapping.
+
+**Patient Data Retrieval**
+- **Appointments & Diagnostics**: Retrieve appointment records, diagnostic orders, and clinical observations with temporal filtering.
 
 **Cohort Management**
 - **Cohort Search & Creation**: Define and build patient cohorts using flexible search criteria.
@@ -434,6 +438,7 @@ Each clinical data type has three related functions: `get_`, `search_`, and `cal
 | Demographics | `get_demo`, `get_demographics3`, `get_demographics_data`, `search_demographics` |
 | Diagnostics | `get_current_pat_diagnostics`, `create_diagnostic_features_dataframe`, `search_diagnostic_orders` |
 | Drugs | `get_current_pat_drugs`, `create_drug_features_dataframe`, `search_drug_orders` |
+| Deprivation Index | `get_deprivation_index`, `calculate_deprivation_features`, `search_deprivation` |
 | Epic Clinical Notes | `get_epic_clinical_notes`, `search_epic_clinical_notes` |
 | Epic Encounters | `get_epic_encounters`, `search_epic_encounters` |
 | Epic Imaging Reports | `get_epic_imaging_reports`, `search_epic_imaging_reports` |
@@ -443,7 +448,7 @@ Each clinical data type has three related functions: `get_`, `search_`, and `cal
 | Epic Patients | `get_epic_patients`, `search_epic_patients` |
 | Height | `get_height_features`, `calculate_height_features`, `search_height_observations` |
 | Hospital Site | `get_hosp_site`, `calculate_hospital_site_features`, `search_hospital_site` |
-| NEWS | `get_news`, `compute_feature_stats`, `search_news_observations` |
+| NEWS | `get_news`, `compute_feature_stats`, `searchNEWS_observations` |
 | Observations | `get_current_pat_obs` |
 | Smoking | `get_smoking`, `calculate_smoking_features`, `search_smoking` |
 | VTE Status | `get_vte_status`, `calculate_vte_features`, `search_vte` |

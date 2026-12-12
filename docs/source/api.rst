@@ -48,6 +48,9 @@ Patient Data Retrieval
    pat2vec.get_news
    pat2vec.get_vte_status
    pat2vec.calculate_bmi_features
+   pat2vec.get_deprivation_index
+   pat2vec.calculate_deprivation_features
+   pat2vec.search_deprivation
 
 Clinical Documents and Annotations
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

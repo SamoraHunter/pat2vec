@@ -140,6 +140,87 @@ from .get_method_deprivation_index import get_deprivation_index as get_deprivati
 
 ---
 
+## Working Example: Deprivation Index Feature
+
+The `get_method_deprivation_index.py` module demonstrates a file-based approach (no Elasticsearch required).
+
+### Key Characteristics:
+
+**Source Data**: UK Indices of Deprivation 2025 (CSV files)
+- Location: User-provided via configuration (`deprivation_path`)
+- Format: LSOA code + IMD rank/decile columns
+
+**Postcode Mapping**: Uses ONS postcode-to-LSOA mappings
+- Location: Configurable via `postcode_to_lsoa_path`
+- Supports area-specific ONSPD files or generic lookup CSVs
+
+### Configuration:
+
+```python
+config = config_class(
+    # ... other options ...
+    main_options={
+        "deprivation_index": True,
+    },
+    deprivation_path="/path/to/imd/files",
+    postcode_to_lsoa_path="/path/to/postcode/maps",
+)
+```
+
+### Usage Example:
+
+```python
+from pat2vec import get_deprivation_index
+
+result = get_deprivation_index(
+    current_pat_client_id_code="patient_001",
+    target_date_range=("2020-01-01", "2021-01-01"),
+    pat_batch=pat_batch,
+    config_obj=config
+)
+
+# Returns DataFrame with columns:
+# - client_idcode: Patient identifier
+# - lsoa_code: Most recent LSOA code
+# - imd_rank: IMD rank (1 = most deprived)
+# - imd_decile: IMD decile (1-10)
+# - deprivation_num-records, mean, std, etc.
+```
+
+### Expected CSV Format:
+
+**IMD File** (`File_1_IoD2025 Index of Multiple Deprivation.csv`):
+| LSOA code (2021) | Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived) | Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs) |
+|------------------|-------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| E01012345        | 1523                                                              | 2                                                                               |
+
+**Postcode-to-LSOA Map** (any filename matching patterns):
+| pcds   | lsoa21cd |
+|--------|----------|
+| SE59RS | E01012345 |
+| SW1A1AA| E01012346 |
+
+### Output Features:
+
+```python
+{
+    "client_idcode": "patient_001",
+    "lsoa_code": "E01012345",
+    "imd_rank": 1523.0,
+    "imd_decile": 2.0,
+    "deprivation_num-records": 3,
+    "deprivation_unique-lsoas": 2,
+    "lsoa_code_mode": "E01012345",
+    "imd_decile_mean": 2.33,
+    "imd_decile_std": 0.47,
+    "imd_rank_mean": 2100.67,
+    "imd_rank_std": 892.15,
+    # ... additional temporal statistics
+}
+```
+
+---
+
 ## Part 3: Configure Elasticsearch Fields (If Applicable)
 
 ### Update elasticsearch_index_config.py
