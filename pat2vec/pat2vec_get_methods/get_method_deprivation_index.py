@@ -70,13 +70,16 @@ def _normalize_postcode(postcode: Any) -> str | None:
     return out
 
 
-def _get_area_from_postcode(postcode: str) -> str | None:
+def _get_area_from_postcode(postcode: str | float | None) -> str | None:
     """Postcode area letters from a normalised postcode ('SE59RS' -> 'SE')."""
-    if not postcode or not postcode[0].isalpha():
+    if postcode is None or pd.isna(postcode):
         return None
-    if len(postcode) > 1 and postcode[1].isalpha():
-        return postcode[:2].upper()
-    return postcode[0].upper()
+    postcode_str = str(postcode)
+    if not postcode_str or not postcode_str[0].isalpha():
+        return None
+    if len(postcode_str) > 1 and postcode_str[1].isalpha():
+        return postcode_str[:2].upper()
+    return postcode_str[0].upper()
 
 
 def _candidate_directories(
