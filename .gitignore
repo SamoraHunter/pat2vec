@@ -19,7 +19,6 @@ notebooks/example_searches_test/*
 dev_test/
 test_dev.ipynb
 live_test.ipynb
-paths.py
 temp_annot_file.csv
 notebooks/temp_annot_file.csv
 
