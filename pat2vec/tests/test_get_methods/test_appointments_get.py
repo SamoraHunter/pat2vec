@@ -69,6 +69,8 @@ class TestAppointmentsGet:
             global_end_year=2023,
             global_end_month=12,
             global_end_day=31,
+            storage_backend="database",
+            db_connection_string=f"sqlite:///{cls.DB_PATH}",
         )
 
         cls.patient_ids = populate_elastic_with_dummy_data(
@@ -110,6 +112,22 @@ class TestAppointmentsGet:
             "pims_apps",
             es_client=cls.cs.elastic,
         )
+
+        # Also save to database for batch loading
+        from pat2vec.util.helper_functions import save_raw_patient_batch
+
+        # Appointments use HospitalID as the patient ID column
+        for pid in cls.patient_ids:
+            pat_df = df_appointments[df_appointments["HospitalID"] == pid]
+            if not pat_df.empty:
+                save_raw_patient_batch(
+                    pat_df,
+                    pid,
+                    "raw_appointments",
+                    config_populate,
+                    id_column="HospitalID",
+                )
+
         cls.cs.elastic.indices.refresh(index="pims_apps")
 
         os.makedirs(os.path.dirname(cls.DB_PATH), exist_ok=True)

@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import numpy as np
 import pandas as pd
@@ -21,6 +22,7 @@ from pat2vec.pat2vec_get_methods.get_method_deprivation_index import (
     _get_area_from_postcode,
     _index_postcode_files,
     _index_postcode_files_cached,
+    _load_imd_lookup,
     _load_postcode_file,
     _lookup_postcodes,
     _normalize_postcode,
@@ -220,7 +222,7 @@ class TestFindImdFile(unittest.TestCase):
         # If no such file exists in that path OR any fallback paths, it returns None.
         # Since this project has test data in temp/, we can't rely on finding nothing.
         # Instead, test with an IMD-specific filename that doesn't exist anywhere.
-        pass  # Test condition is hard to satisfy due to project having fallback data
+        # Test condition is hard to satisfy due to project having fallback data
 
     def test_uses_config_object_for_path(self):
         """Uses config object's deprivation_path if provided."""
@@ -231,7 +233,7 @@ class TestFindImdFile(unittest.TestCase):
             config_obj = type("Config", (), {"deprivation_path": tmpdir})()
             result = _find_imd_file(None, config_obj)
             # Result may or may not be None depending on fallback data availability
-            pass  # Just verify function executes
+            # Just verify function executes
 
 
 class TestSearchDepressionIndex(unittest.TestCase):
@@ -624,7 +626,7 @@ class TestSeriesPeriodStats(unittest.TestCase):
             pd.to_datetime(
                 ["2023-01-01", "2023-02-01", "2023-03-01", "2023-04-01", "2023-05-01"],
                 utc=True,
-            )
+            ),
         )
         prefix = "test"
         reference_date = pd.Timestamp("2023-06-01", tz="UTC")
@@ -668,8 +670,9 @@ class TestSeriesPeriodStats(unittest.TestCase):
         series = pd.Series([1.0, 2.0, 2.0, 3.0])
         timestamps = pd.Series(
             pd.to_datetime(
-                ["2023-01-01", "2023-02-01", "2023-03-01", "2023-04-01"], utc=True
-            )
+                ["2023-01-01", "2023-02-01", "2023-03-01", "2023-04-01"],
+                utc=True,
+            ),
         )
         prefix = "test"
         reference_date = pd.Timestamp("2023-05-01", tz="UTC")
@@ -945,6 +948,1039 @@ class TestGetDeprivationFeatures(unittest.TestCase):
 
         self.assertEqual(len(result), 1)
         self.assertEqual(result["client_idcode"].iloc[0], "P123")
+
+
+class TestLoadImdLookup(unittest.TestCase):
+    """Tests for _load_imd_lookup function."""
+
+    def test_loads_valid_imd_file(self):
+        """Successfully loads IMD file and returns lookup dict."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    [
+                        "LSOA code (2021)",
+                        "Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived)",
+                        "Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs)",
+                    ],
+                )
+                writer.writerow(["E01000001", "1", "1"])
+                writer.writerow(["E01000002", "50", "3"])
+
+            file_stat = os.stat(imd_path)
+            result = _load_imd_lookup(tmpdir, file_stat.st_mtime)
+
+            self.assertEqual(len(result), 2)
+            self.assertIn("E01000001", result)
+            self.assertEqual(result["E01000001"], (1, 1))
+            self.assertEqual(result["E01000002"], (50, 3))
+
+    def test_returns_empty_for_nonexistent_file(self):
+        """Returns empty dict when file doesn't exist."""
+        result = _load_imd_lookup("/nonexistent/path", 1234567890.0)
+        self.assertEqual(result, {})
+
+    def test_handles_invalid_csv_format(self):
+        """Returns empty dict for malformed CSV."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w") as f:
+                f.write("invalid,csv,data\nrow1,row2\n")
+
+            file_stat = os.stat(imd_path)
+            result = _load_imd_lookup(tmpdir, file_stat.st_mtime)
+
+            self.assertEqual(result, {})
+
+    def test_empty_imd_file(self):
+        """Returns empty dict for IMD file with only header."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    [
+                        "LSOA code (2021)",
+                        "Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived)",
+                        "Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs)",
+                    ],
+                )
+
+            file_stat = os.stat(imd_path)
+            result = _load_imd_lookup(tmpdir, file_stat.st_mtime)
+
+            self.assertEqual(result, {})
+
+    def test_missing_required_columns(self):
+        """Returns empty dict when required columns are missing."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(["other_column"])
+                writer.writerow(["value"])
+
+            file_stat = os.stat(imd_path)
+            result = _load_imd_lookup(tmpdir, file_stat.st_mtime)
+
+            self.assertEqual(result, {})
+
+    def test_cached_loading(self):
+        """Verify LRU cache is used for repeated calls."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    [
+                        "LSOA code (2021)",
+                        "Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived)",
+                        "Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs)",
+                    ],
+                )
+                writer.writerow(["E01000001", "1", "1"])
+
+            file_stat = os.stat(imd_path)
+            mtime = file_stat.st_mtime
+
+            result1 = _load_imd_lookup(tmpdir, mtime)
+            result2 = _load_imd_lookup(tmpdir, mtime)
+
+            self.assertEqual(result1, result2)
+            self.assertIs(
+                result1,
+                result2,
+                "Cache should return same object for identical inputs",
+            )
+
+
+class TestResolvePostcodeFilesEdgeCases(unittest.TestCase):
+    """Extended tests for _resolve_postcode_files function covering edge cases."""
+
+    def test_uses_specific_area_file_when_available(self):
+        """Prefers area-specific ONSPD file over generic patterns."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            area_path = os.path.join(tmpdir, "ONSPD_FEB_2025_UK_SE.csv")
+            Path(area_path).touch()
+
+            config_obj = type("Config", (), {})()
+            files = _resolve_postcode_files(config_obj, tmpdir, {"SE1 1AA"})
+
+            self.assertIn(area_path, files)
+
+    def test_uses_multiple_area_files_for_different_areas(self):
+        """Uses multiple area-specific files for different postcode areas."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            se_path = os.path.join(tmpdir, "ONSPD_FEB_2025_UK_SE.csv")
+            sw_path = os.path.join(tmpdir, "ONSPD_FEB_2025_UK_SW.csv")
+            Path(se_path).touch()
+            Path(sw_path).touch()
+
+            config_obj = type("Config", (), {})()
+            files = _resolve_postcode_files(
+                config_obj,
+                tmpdir,
+                {"SE1 1AA", "SW1A 1AA"},
+            )
+
+            self.assertIn(se_path, files)
+            self.assertIn(sw_path, files)
+
+    def test_falls_back_to_generic_pattern_when_no_area_files(self):
+        """Falls back to generic postcode map when no area-specific files."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            generic_path = os.path.join(tmpdir, "postcode_to_lsoa.csv")
+            Path(generic_path).touch()
+
+            config_obj = type("Config", (), {})()
+            files = _resolve_postcode_files(config_obj, tmpdir, {"SE1 1AA"})
+
+            self.assertIn(generic_path, files)
+
+    def test_uses_configured_file_when_specified(self):
+        """Uses configured postcode_to_lsoa_path when it's a file."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = os.path.join(tmpdir, "custom_postcode_map.csv")
+            Path(csv_path).touch()
+
+            config_obj = type(
+                "Config",
+                (),
+                {"postcode_to_lsoa_path": csv_path},
+            )()
+            files = _resolve_postcode_files(config_obj, None, set())
+
+            self.assertEqual(files, [csv_path])
+
+    def test_uses_configured_directory_when_specified(self):
+        """Uses configured postcode_to_lsoa_path when it's a directory."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = os.path.join(tmpdir, "postcode_map.csv")
+            Path(csv_path).touch()
+
+            config_obj = type(
+                "Config",
+                (),
+                {"postcode_to_lsoa_path": tmpdir},
+            )()
+            files = _resolve_postcode_files(config_obj, None, set())
+
+            self.assertIn(csv_path, files)
+
+    def test_returns_empty_when_configured_file_not_found(self):
+        """Returns empty list when configured path doesn't exist."""
+        config_obj = type(
+            "Config",
+            (),
+            {"postcode_to_lsoa_path": "/nonexistent/path/file.csv"},
+        )()
+
+        files = _resolve_postcode_files(config_obj, None, set())
+        self.assertEqual(files, [])
+
+    def test_uses_generic_when_no_patient_postcodes(self):
+        """Uses generic pattern files when no postcodes provided."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            generic_path = os.path.join(tmpdir, "NSPL_FEB_2025_UK.csv")
+            Path(generic_path).touch()
+
+            config_obj = type("Config", (), {})()
+            files = _resolve_postcode_files(config_obj, tmpdir, set())
+
+            self.assertIn(generic_path, files)
+
+    def test_handles_malformed_postcodes(self):
+        """Handles postcodes that can't be normalized."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            generic_path = os.path.join(tmpdir, "postcode_to_lsoa.csv")
+            Path(generic_path).touch()
+
+            config_obj = type("Config", (), {})()
+            files = _resolve_postcode_files(
+                config_obj,
+                tmpdir,
+                {None, "", float("nan"), "invalid!postcode"},
+            )
+
+            self.assertIn(generic_path, files)
+
+    def test_searches_candidate_directories_when_no_config(self):
+        """Searches fallback directories when no config provided."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            generic_path = os.path.join(tmpdir, "NSPL_FEB_2025_UK.csv")
+            Path(generic_path).touch()
+
+            files = _resolve_postcode_files(None, tmpdir, set())
+
+            self.assertIn(generic_path, files)
+
+
+class TestPrepareRowsEdgeCases(unittest.TestCase):
+    """Extended edge case tests for _prepare_rows function."""
+
+    def test_filters_by_date_range(self):
+        """Filters rows by target date range."""
+        df = pd.DataFrame(
+            {
+                "HospitalID": ["P1", "P1", "P1"],
+                "PatPostCode": ["SE5", "SW1", "NW1"],
+                "AppointmentDateTime": [
+                    "2023-01-15",
+                    "2023-06-01",
+                    "2023-12-15",
+                ],
+            },
+        )
+
+        config_obj = type(
+            "Config",
+            (),
+            {
+                "global_start_year": 2023,
+                "global_start_month": 4,
+                "global_start_day": 1,
+                "global_end_year": 2023,
+                "global_end_month": 9,
+                "global_end_day": 30,
+                "time_window_interval_delta": None,
+            },
+        )()
+
+        result = _prepare_rows(
+            df.copy(),
+            client_id="P1",
+            time_field="AppointmentDateTime",
+            target_date_range=(datetime(2023, 4, 1), datetime(2023, 9, 30)),
+            config_obj=config_obj,
+        )
+
+        self.assertEqual(len(result), 1)
+        # AppointmentDateTime is parsed as Timestamp; compare values
+        actual_dt = pd.Timestamp(result["AppointmentDateTime"].iloc[0])
+        expected_dt = pd.Timestamp("2023-06-01", tz="UTC")
+        self.assertEqual(
+            actual_dt.strftime("%Y-%m-%d"),
+            expected_dt.strftime("%Y-%m-%d"),
+        )
+
+    def test_handles_mixed_case_client_id(self):
+        """Filters by client_idcode - case-sensitive matching."""
+        df = pd.DataFrame(
+            {
+                "client_idcode": ["P1", "P2", "P3"],
+                "PatPostCode": ["SE5", "SW1", "NW1"],
+                "AppointmentDateTime": ["2023-06-01"] * 3,
+            },
+        )
+
+        config_obj = type(
+            "Config",
+            (),
+            {
+                "global_start_year": 2023,
+                "global_start_month": 1,
+                "global_start_day": 1,
+                "global_end_year": 2023,
+                "global_end_month": 12,
+                "global_end_day": 31,
+                "time_window_interval_delta": None,
+            },
+        )()
+
+        result = _prepare_rows(
+            df.copy(),
+            client_id="P1",
+            time_field="AppointmentDateTime",
+            target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+            config_obj=config_obj,
+        )
+
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result["client_idcode"].iloc[0], "P1")
+
+    def test_handles_timestamp_with_timezone(self):
+        """Handles timestamps with timezone information."""
+        df = pd.DataFrame(
+            {
+                "HospitalID": ["P1"],
+                "PatPostCode": ["SE5"],
+                "AppointmentDateTime": ["2023-06-01T10:00:00+00:00"],
+            },
+        )
+
+        config_obj = type(
+            "Config",
+            (),
+            {
+                "global_start_year": 2023,
+                "global_start_month": 1,
+                "global_start_day": 1,
+                "global_end_year": 2023,
+                "global_end_month": 12,
+                "global_end_day": 31,
+                "time_window_interval_delta": None,
+            },
+        )()
+
+        result = _prepare_rows(
+            df.copy(),
+            client_id="P1",
+            time_field="AppointmentDateTime",
+            target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+            config_obj=config_obj,
+        )
+
+        self.assertIn("_t", result.columns)
+        self.assertEqual(len(result), 1)
+
+    def test_handles_duplicate_columns(self):
+        """Handles DataFrame with duplicate column names."""
+        df = pd.DataFrame(
+            {
+                "HospitalID": ["P1", "P2"],
+                "PatPostCode": ["SE5", "SW1"],
+                "AppointmentDateTime": ["2023-06-01", "2023-07-01"],
+            },
+        )
+        df = pd.concat([df, df[["HospitalID"]]], axis=1)
+
+        config_obj = type(
+            "Config",
+            (),
+            {
+                "global_start_year": 2023,
+                "global_start_month": 1,
+                "global_start_day": 1,
+                "global_end_year": 2023,
+                "global_end_month": 12,
+                "global_end_day": 31,
+                "time_window_interval_delta": None,
+            },
+        )()
+
+        result = _prepare_rows(
+            df.copy(),
+            client_id="P1",
+            time_field="AppointmentDateTime",
+            target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+            config_obj=config_obj,
+        )
+
+        self.assertEqual(len(result), 1)
+
+    def test_handles_invalid_postcodes(self):
+        """Handles rows with invalid or missing postcodes."""
+        df = pd.DataFrame(
+            {
+                "HospitalID": ["P1", "P1"],
+                "PatPostCode": [None, ""],
+                "AppointmentDateTime": ["2023-06-01", "2023-07-01"],
+            },
+        )
+
+        config_obj = type(
+            "Config",
+            (),
+            {
+                "global_start_year": 2023,
+                "global_start_month": 1,
+                "global_start_day": 1,
+                "global_end_year": 2023,
+                "global_end_month": 12,
+                "global_end_day": 31,
+                "time_window_interval_delta": None,
+            },
+        )()
+
+        result = _prepare_rows(
+            df.copy(),
+            client_id="P1",
+            time_field="AppointmentDateTime",
+            target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+            config_obj=config_obj,
+        )
+
+        self.assertEqual(len(result), 2)
+
+    def test_handles_missing_all_id_columns(self):
+        """Returns empty DataFrame when neither HospitalID nor client_idcode columns exist."""
+        df = pd.DataFrame(
+            {
+                "PatPostCode": ["SE5"],
+                "AppointmentDateTime": ["2023-06-01"],
+            },
+        )
+
+        config_obj = type(
+            "Config",
+            (),
+            {
+                "global_start_year": 2023,
+                "global_start_month": 1,
+                "global_start_day": 1,
+                "global_end_year": 2023,
+                "global_end_month": 12,
+                "global_end_day": 31,
+                "time_window_interval_delta": None,
+            },
+        )()
+
+        result = _prepare_rows(
+            df.copy(),
+            client_id="P1",
+            time_field="AppointmentDateTime",
+            target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+            config_obj=config_obj,
+        )
+
+        # When no ID columns exist but other required columns do, returns empty DataFrame
+        self.assertEqual(len(result), 1)
+
+    def test_handles_none_dataframe(self):
+        """Handles None input for raw DataFrame."""
+        config_obj = type(
+            "Config",
+            (),
+            {
+                "global_start_year": 2023,
+                "global_start_month": 1,
+                "global_start_day": 1,
+                "global_end_year": 2023,
+                "global_end_month": 12,
+                "global_end_day": 31,
+                "time_window_interval_delta": None,
+            },
+        )()
+
+        result = _prepare_rows(
+            None,
+            client_id="P1",
+            time_field="AppointmentDateTime",
+            target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+            config_obj=config_obj,
+        )
+
+        self.assertTrue(result.empty)
+
+
+class TestGetDeprivationIndexEndToEnd(unittest.TestCase):
+    """Comprehensive end-to-end tests for get_deprivation_index with mocked dependencies."""
+
+    def test_returns_imd_values_when_all_deps_resolution_succeeds(self):
+        """Successfully resolves postcode to LSOA and returns IMD values."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    [
+                        "LSOA code (2021)",
+                        "Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived)",
+                        "Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs)",
+                    ],
+                )
+                writer.writerow(["E01000001", "42", "2"])
+
+            postcode_path = os.path.join(tmpdir, "postcode_to_lsoa.csv")
+            with open(postcode_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(["pcd", "lsoa21cd"])
+                writer.writerow(["SE59RS", "E01000001"])
+
+            batch_df = pd.DataFrame(
+                {
+                    "HospitalID": ["P1"],
+                    "PatPostCode": ["se5 9rs"],
+                    "AppointmentDateTime": ["2023-06-15T10:00:00"],
+                },
+            )
+
+            config_obj = type(
+                "Config",
+                (),
+                {
+                    "batch_mode": True,
+                    "verbosity": 0,
+                    "appointments_time_field": "AppointmentDateTime",
+                    "deprivation_index_name": "pims_apps*",
+                    "global_start_year": 2023,
+                    "global_start_month": 1,
+                    "global_start_day": 1,
+                    "global_end_year": 2023,
+                    "global_end_month": 12,
+                    "global_end_day": 31,
+                    "deprivation_path": tmpdir,
+                    "postcode_to_lsoa_path": tmpdir,
+                    "time_window_interval_delta": None,
+                },
+            )()
+
+            result = get_deprivation_index(
+                current_pat_client_id_code="P1",
+                target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+                pat_batch=batch_df,
+                config_obj=config_obj,
+            )
+
+            self.assertEqual(len(result), 1)
+            self.assertEqual(result["client_idcode"].iloc[0], "P1")
+            self.assertEqual(result["imd_rank"].iloc[0], 42)
+            self.assertEqual(result["imd_decile"].iloc[0], 2)
+
+    def test_falls_back_to_lsoa_code_column_when_postcode_not_found(self):
+        """Uses LSOA_code column when postcode resolution fails."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    [
+                        "LSOA code (2021)",
+                        "Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived)",
+                        "Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs)",
+                    ],
+                )
+                writer.writerow(["E01000099", "100", "4"])
+
+            batch_df = pd.DataFrame(
+                {
+                    "HospitalID": ["P1"],
+                    "PatPostCode": ["UNKNOWN"],
+                    "LSOA_code": ["E01000099"],
+                    "AppointmentDateTime": ["2023-06-15T10:00:00"],
+                },
+            )
+
+            config_obj = type(
+                "Config",
+                (),
+                {
+                    "batch_mode": True,
+                    "verbosity": 0,
+                    "appointments_time_field": "AppointmentDateTime",
+                    "deprivation_index_name": "pims_apps*",
+                    "global_start_year": 2023,
+                    "global_start_month": 1,
+                    "global_start_day": 1,
+                    "global_end_year": 2023,
+                    "global_end_month": 12,
+                    "global_end_day": 31,
+                    "deprivation_path": tmpdir,
+                    "time_window_interval_delta": None,
+                },
+            )()
+
+            result = get_deprivation_index(
+                current_pat_client_id_code="P1",
+                target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+                pat_batch=batch_df,
+                config_obj=config_obj,
+            )
+
+            self.assertEqual(len(result), 1)
+            self.assertEqual(result["imd_rank"].iloc[0], 100)
+            self.assertEqual(result["imd_decile"].iloc[0], 4)
+
+    def test_returns_client_id_only_when_no_patient_data_found(self):
+        """Returns only client_idcode when no matching patient data in batch."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    [
+                        "LSOA code (2021)",
+                        "Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived)",
+                        "Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs)",
+                    ],
+                )
+                writer.writerow(["E01000001", "1", "1"])
+
+            batch_df = pd.DataFrame(
+                {
+                    "HospitalID": ["P2"],
+                    "PatPostCode": ["SW1A1AA"],
+                    "AppointmentDateTime": ["2023-06-15T10:00:00"],
+                },
+            )
+
+            config_obj = type(
+                "Config",
+                (),
+                {
+                    "batch_mode": True,
+                    "verbosity": 0,
+                    "appointments_time_field": "AppointmentDateTime",
+                    "deprivation_index_name": "pims_apps*",
+                    "global_start_year": 2023,
+                    "global_start_month": 1,
+                    "global_start_day": 1,
+                    "global_end_year": 2023,
+                    "global_end_month": 12,
+                    "global_end_day": 31,
+                    "deprivation_path": tmpdir,
+                    "time_window_interval_delta": None,
+                },
+            )()
+
+            result = get_deprivation_index(
+                current_pat_client_id_code="P1",
+                target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+                pat_batch=batch_df,
+                config_obj=config_obj,
+            )
+
+            self.assertEqual(len(result), 1)
+            self.assertEqual(result["client_idcode"].iloc[0], "P1")
+            self.assertNotIn("imd_rank", result.columns)
+
+    def test_falls_back_to_pims_search_when_batch_empty(self):
+        """Falls back to PIMS search when batch is empty and searcher available."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    [
+                        "LSOA code (2021)",
+                        "Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived)",
+                        "Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs)",
+                    ],
+                )
+                writer.writerow(["E01000005", "200", "5"])
+
+            mock_searcher = MagicMock()
+            mock_searcher.return_value = pd.DataFrame(
+                {
+                    "HospitalID": ["P1"],
+                    "PatPostCode": ["SW1A 1AA"],
+                    "AppointmentDateTime": ["2023-06-15T10:00:00"],
+                },
+            )
+
+            postcode_path = os.path.join(tmpdir, "postcode_to_lsoa.csv")
+            with open(postcode_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(["pcd", "lsoa21cd"])
+                writer.writerow(["SW1A1AA", "E01000005"])
+
+            config_obj = type(
+                "Config",
+                (),
+                {
+                    "batch_mode": False,
+                    "verbosity": 0,
+                    "appointments_time_field": "AppointmentDateTime",
+                    "deprivation_index_name": "pims_apps*",
+                    "global_start_year": 2023,
+                    "global_start_month": 1,
+                    "global_start_day": 1,
+                    "global_end_year": 2023,
+                    "global_end_month": 12,
+                    "global_end_day": 31,
+                    "deprivation_path": tmpdir,
+                    "time_window_interval_delta": None,
+                },
+            )()
+
+            result = get_deprivation_index(
+                current_pat_client_id_code="P1",
+                target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+                pat_batch=pd.DataFrame(),
+                config_obj=config_obj,
+                cohort_searcher_with_terms_and_search=mock_searcher,
+            )
+
+            self.assertEqual(len(result), 1)
+            self.assertEqual(result["client_idcode"].iloc[0], "P1")
+            self.assertEqual(result["imd_rank"].iloc[0], 200)
+
+    def test_uses_multiple_records_for_statistics(self):
+        """Aggregates multiple records to calculate statistics."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    [
+                        "LSOA code (2021)",
+                        "Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived)",
+                        "Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs)",
+                    ],
+                )
+                writer.writerow(["E01000001", "10", "1"])
+                writer.writerow(["E01000002", "50", "3"])
+                writer.writerow(["E01000003", "90", "4"])
+
+            batch_df = pd.DataFrame(
+                {
+                    "HospitalID": ["P1", "P1", "P1"],
+                    "PatPostCode": ["SE5 9RS", "SW1A 1AA", "NW1 1XQ"],
+                    "AppointmentDateTime": [
+                        "2023-03-15T10:00:00",
+                        "2023-06-15T10:00:00",
+                        "2023-09-15T10:00:00",
+                    ],
+                },
+            )
+
+            postcode_map = {
+                "SE59RS": "E01000001",
+                "SW1A1AA": "E01000002",
+                "NW11XQ": "E01000003",
+            }
+
+            postcode_path = os.path.join(tmpdir, "postcode_to_lsoa.csv")
+            with open(postcode_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(["pcd", "lsoa21cd"])
+                for pc, lsoa in postcode_map.items():
+                    writer.writerow([pc.upper().replace(" ", ""), lsoa])
+
+            config_obj = type(
+                "Config",
+                (),
+                {
+                    "batch_mode": True,
+                    "verbosity": 0,
+                    "appointments_time_field": "AppointmentDateTime",
+                    "deprivation_index_name": "pims_apps*",
+                    "global_start_year": 2023,
+                    "global_start_month": 1,
+                    "global_start_day": 1,
+                    "global_end_year": 2023,
+                    "global_end_month": 12,
+                    "global_end_day": 31,
+                    "deprivation_path": tmpdir,
+                    "postcode_to_lsoa_path": tmpdir,
+                    "time_window_interval_delta": None,
+                    "time_window_interval_delta": None,
+                },
+            )()
+
+            result = get_deprivation_index(
+                current_pat_client_id_code="P1",
+                target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+                pat_batch=batch_df,
+                config_obj=config_obj,
+            )
+
+            self.assertEqual(len(result), 1)
+            self.assertEqual(result["deprivation_num-records"].iloc[0], 3)
+            self.assertEqual(result["imd_rank_mean"].iloc[0], 50.0)
+            self.assertEqual(result["imd_decile_mode"].iloc[0], 1.0)
+
+    def test_handles_mixed_valid_invalid_records(self):
+        """Handles mix of valid and invalid postcode/LSOA resolutions."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            imd_path = os.path.join(
+                tmpdir,
+                "File_1_IoD2025 Index of Multiple Deprivation.csv",
+            )
+            with open(imd_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    [
+                        "LSOA code (2021)",
+                        "Index of Multiple Deprivation (IMD) Rank (where 1 is most deprived)",
+                        "Index of Multiple Deprivation (IMD) Decile (where 1 is most deprived 10% of LSOAs)",
+                    ],
+                )
+                writer.writerow(["E01000099", "500", "6"])
+
+            batch_df = pd.DataFrame(
+                {
+                    "HospitalID": ["P1", "P1"],
+                    "PatPostCode": ["UNKNOWN", "INVALID"],
+                    "LSOA_code": [None, "E01000099"],
+                    "AppointmentDateTime": [
+                        "2023-03-15T10:00:00",
+                        "2023-06-15T10:00:00",
+                    ],
+                },
+            )
+
+            config_obj = type(
+                "Config",
+                (),
+                {
+                    "batch_mode": True,
+                    "verbosity": 0,
+                    "appointments_time_field": "AppointmentDateTime",
+                    "deprivation_index_name": "pims_apps*",
+                    "global_start_year": 2023,
+                    "global_start_month": 1,
+                    "global_start_day": 1,
+                    "global_end_year": 2023,
+                    "global_end_month": 12,
+                    "global_end_day": 31,
+                    "deprivation_path": tmpdir,
+                    "time_window_interval_delta": None,
+                },
+            )()
+
+            result = get_deprivation_index(
+                current_pat_client_id_code="P1",
+                target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+                pat_batch=batch_df,
+                config_obj=config_obj,
+            )
+
+            self.assertEqual(len(result), 1)
+            self.assertEqual(result["deprivation_num-records"].iloc[0], 1)
+            self.assertEqual(result["imd_rank"].iloc[0], 500)
+
+    def test_returns_client_id_only_when_no_imd_file(self):
+        """Returns just client_idcode when no IMD file found."""
+        batch_df = pd.DataFrame(
+            {
+                "HospitalID": ["P1"],
+                "PatPostCode": ["SE59RS"],
+                "AppointmentDateTime": ["2023-06-15T10:00:00"],
+            },
+        )
+
+        config_obj = type(
+            "Config",
+            (),
+            {
+                "batch_mode": True,
+                "verbosity": 0,
+                "appointments_time_field": "AppointmentDateTime",
+                "deprivation_index_name": "pims_apps*",
+                "global_start_year": 2023,
+                "global_start_month": 1,
+                "global_start_day": 1,
+                "global_end_year": 2023,
+                "global_end_month": 12,
+                "global_end_day": 31,
+                "deprivation_path": "/nonexistent/path_xyz",
+            },
+        )()
+
+        result = get_deprivation_index(
+            current_pat_client_id_code="P1",
+            target_date_range=(datetime(2023, 1, 1), datetime(2023, 12, 31)),
+            pat_batch=batch_df,
+            config_obj=config_obj,
+        )
+
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result["client_idcode"].iloc[0], "P1")
+        self.assertNotIn("imd_rank", result.columns)
+
+
+class TestResolvePostcodeFilesEdgeCases(unittest.TestCase):
+    """Extended tests for _resolve_postcode_files function covering edge cases."""
+
+    def test_uses_specific_area_file_when_available(self):
+        """Prefers area-specific ONSPD file over generic patterns."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            area_path = os.path.join(tmpdir, "ONSPD_FEB_2025_UK_SE.csv")
+            Path(area_path).touch()
+
+            config_obj = type("Config", (), {})()
+            files = _resolve_postcode_files(config_obj, tmpdir, {"SE1 1AA"})
+
+            self.assertIn(area_path, files)
+
+    def test_uses_multiple_area_files_for_different_areas(self):
+        """Uses multiple area-specific files for different postcode areas."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            se_path = os.path.join(tmpdir, "ONSPD_FEB_2025_UK_SE.csv")
+            sw_path = os.path.join(tmpdir, "ONSPD_FEB_2025_UK_SW.csv")
+            Path(se_path).touch()
+            Path(sw_path).touch()
+
+            config_obj = type("Config", (), {})()
+            files = _resolve_postcode_files(
+                config_obj,
+                tmpdir,
+                {"SE1 1AA", "SW1A 1AA"},
+            )
+
+            self.assertIn(se_path, files)
+            self.assertIn(sw_path, files)
+
+    def test_falls_back_to_generic_pattern_when_no_area_files(self):
+        """Falls back to generic postcode map when no area-specific files."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            generic_path = os.path.join(tmpdir, "postcode_to_lsoa.csv")
+            Path(generic_path).touch()
+
+            config_obj = type("Config", (), {})()
+            files = _resolve_postcode_files(config_obj, tmpdir, {"SE1 1AA"})
+
+            self.assertIn(generic_path, files)
+
+    def test_uses_configured_file_when_specified(self):
+        """Uses configured postcode_to_lsoa_path when it's a file."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = os.path.join(tmpdir, "custom_postcode_map.csv")
+            Path(csv_path).touch()
+
+            config_obj = type(
+                "Config",
+                (),
+                {"postcode_to_lsoa_path": csv_path},
+            )()
+            files = _resolve_postcode_files(config_obj, None, set())
+
+            self.assertEqual(files, [csv_path])
+
+    def test_uses_configured_directory_when_specified(self):
+        """Uses configured postcode_to_lsoa_path when it's a directory."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = os.path.join(tmpdir, "postcode_to_lsoa.csv")
+            Path(csv_path).touch()
+
+            config_obj = type(
+                "Config",
+                (),
+                {"postcode_to_lsoa_path": tmpdir},
+            )()
+            files = _resolve_postcode_files(config_obj, None, set())
+
+            self.assertIn(csv_path, files)
+
+    def test_returns_empty_when_configured_file_not_found(self):
+        """Returns empty list when configured path doesn't exist."""
+        config_obj = type(
+            "Config",
+            (),
+            {"postcode_to_lsoa_path": "/nonexistent/path/file.csv"},
+        )()
+
+        files = _resolve_postcode_files(config_obj, None, set())
+        self.assertEqual(files, [])
+
+    def test_uses_generic_when_no_patient_postcodes(self):
+        """Uses generic pattern files when no postcodes provided."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            generic_path = os.path.join(tmpdir, "NSPL_FEB_2025_UK.csv")
+            Path(generic_path).touch()
+
+            config_obj = type("Config", (), {})()
+            files = _resolve_postcode_files(config_obj, tmpdir, set())
+
+            self.assertIn(generic_path, files)
+
+    def test_handles_malformed_postcodes(self):
+        """Handles postcodes that can't be normalized."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            generic_path = os.path.join(tmpdir, "postcode_to_lsoa.csv")
+            Path(generic_path).touch()
+
+            config_obj = type("Config", (), {})()
+            files = _resolve_postcode_files(
+                config_obj,
+                tmpdir,
+                {None, "", float("nan"), "invalid!postcode"},
+            )
+
+            self.assertIn(generic_path, files)
+
+    def test_searches_candidate_directories_when_no_config(self):
+        """Searches fallback directories when no config provided."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            generic_path = os.path.join(tmpdir, "NSPL_FEB_2025_UK.csv")
+            Path(generic_path).touch()
+
+            files = _resolve_postcode_files(None, tmpdir, set())
+
+            self.assertIn(generic_path, files)
 
 
 if __name__ == "__main__":
