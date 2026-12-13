@@ -76,6 +76,7 @@ def get_pat_batch_appointments(
             _logger.error(
                 f"Error with database backend for appointments for patient {current_pat_client_id_code}: {e}",
             )
+            msg = f"Failed to get appointments batch for patient {current_pat_client_id_code}"
             raise RuntimeError(msg)
 
     appointments_target_path = os.path.join(
@@ -127,7 +128,7 @@ def get_pat_batch_appointments(
                     "SessionCode",
                     "SpecialtyCode",
                 ],
-                term_name="HospitalID.keyword",
+                term_name="HospitalID",
                 entered_list=[current_pat_client_id_code],
                 search_string=f"{appointments_time_field}:[{global_start_year}-{global_start_month}-{global_start_day} TO {global_end_year}-{global_end_month}-{global_end_day}]",
             )
@@ -135,6 +136,11 @@ def get_pat_batch_appointments(
             _logger.debug(
                 f"ES returned {len(batch_target)} rows for patient {current_pat_client_id_code}",
             )
+
+            if len(batch_target) > 0:
+                _logger.info(
+                    f"DEBUG ES batch sample: HospitalID={batch_target.iloc[0].get('HospitalID', 'N/A')}, AppointmentDateTime={batch_target.iloc[0].get('AppointmentDateTime', 'N/A')}",
+                )
 
             if (
                 config_obj.store_pat_batch_observations
@@ -221,8 +227,10 @@ def get_pat_batch_appointments(
                     batch_target.to_csv(appointments_target_path, index=False)
         else:
             batch_target = pd.read_csv(appointments_target_path)
-        return batch_target
+
     except Exception as e:
         error_msg = f"Error retrieving batch appointments orders: {e}"
         _logger.error(error_msg)
         raise RuntimeError(error_msg) from e
+
+    return batch_target

@@ -235,7 +235,12 @@ def get_appointments(
         )
 
     if batch_mode:
-        if pat_batch.empty and len(pat_batch.columns) == 0:
+        pat_batch_empty = pat_batch is None or (
+            hasattr(pat_batch, "empty")
+            and pat_batch.empty
+            and len(getattr(pat_batch, "columns", [])) == 0
+        )
+        if pat_batch_empty:
             current_pat_raw = pd.DataFrame()
         else:
             current_pat_raw = filter_dataframe_by_timestamp(
@@ -280,9 +285,10 @@ def get_appointments(
 
     if verbosity >= 1:
         logger.info(
-            "After appointments load: %d rows for %s",
+            "After appointments load: %d rows for %s, columns=%s",
             len(current_pat_raw),
             current_pat_client_id_code,
+            list(current_pat_raw.columns),
         )
     for col in ("ConsultantCode", "ClinicCode", "AppointmentType"):
         if col not in current_pat_raw.columns:

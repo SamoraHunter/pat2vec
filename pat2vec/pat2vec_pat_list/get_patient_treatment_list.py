@@ -686,7 +686,7 @@ def analyze_client_codes(
         )
         _logger.debug("Sample invalid codes: %s", invalid_codes[:15])
 
-    # Step 2: Extract features for valid codes
+    # Step 2: Extract features for valid codes only if there are any
     def extract_features(code):
         prefix = code[0]  # First character
         digit_sum = sum(int(digit) for digit in code[1:])  # Sum of digits
@@ -694,36 +694,47 @@ def analyze_client_codes(
 
     features = [extract_features(code) for code in valid_codes]
 
-    # Vectorize the features for clustering
-    vectorizer = CountVectorizer()
-    X = vectorizer.fit_transform(features)
+    # Vectorize the features for clustering only if there are valid features
+    X = None
+    cluster_dict = {}
+    if features:
+        vectorizer = CountVectorizer()
+        X = vectorizer.fit_transform(features)
 
-    # Perform clustering on valid codes
-    n_clusters = min(
-        min_val,
-        len(valid_codes),
-    )  # At most 3 clusters, or fewer if not enough codes
-    if n_clusters > 1:
-        kmeans = KMeans(n_clusters=n_clusters, random_state=42)
-        clusters = kmeans.fit_predict(X)
+        # Perform clustering on valid codes
+        n_clusters = min(
+            min_val,
+            len(valid_codes),
+        )  # At most 3 clusters, or fewer if not enough codes
+        if n_clusters > 1:
+            kmeans = KMeans(n_clusters=n_clusters, random_state=42)
+            clusters = kmeans.fit_predict(X)
 
-        # Group codes by clusters
-        cluster_dict = {}
-        for i, label in enumerate(clusters):
-            cluster_dict.setdefault(label, []).append(valid_codes[i])
+            # Group codes by clusters
+            cluster_dict = {}
+            for i, label in enumerate(clusters):
+                cluster_dict.setdefault(label, []).append(valid_codes[i])
 
-        # Check cluster sizes
-        cluster_sizes = Counter(clusters)
+            # Check cluster sizes
+            cluster_sizes = Counter(clusters)
 
-        _logger.info("\nDiscovered Clusters:")
-        for cluster, codes in cluster_dict.items():
-            _logger.debug("Cluster %d: %s", cluster, codes)
-        _logger.debug("\nCluster sizes: %s", dict(cluster_sizes))
+            _logger.info("\nDiscovered Clusters:")
+            for cluster, codes in cluster_dict.items():
+                _logger.debug("Cluster %d: %s", cluster, codes)
+            _logger.debug("\nCluster sizes: %s", dict(cluster_sizes))
+        else:
+            cluster_dict = {0: valid_codes}
+            _logger.info(
+                "Insufficient valid codes for clustering. All valid codes grouped in a single cluster.",
+            )
     else:
-        cluster_dict = {0: valid_codes}
-        _logger.info(
-            "Insufficient valid codes for clustering. All valid codes grouped in a single cluster.",
-        )
+        if valid_codes:
+            cluster_dict = {0: valid_codes}
+            _logger.info(
+                "No valid features to vectorize. All valid codes grouped in a single cluster.",
+            )
+        else:
+            cluster_dict = {}
 
     # Step 3: Return results as a dictionary
     return {
