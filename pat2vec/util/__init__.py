@@ -20,6 +20,15 @@ from pat2vec.util.path_safety import (
     safe_file_write,
     safe_path_join,
 )
+from pat2vec.util.paths import (
+    CACHE_DIR,
+    DEPRIVATION_PATH,
+    INDEX_CACHE_DIR,
+    MEDCAT_MODEL_PATH,
+    OUTPUT_DIR,
+    STATUS_DB_PATH,
+    ensure_directories,
+)
 from pat2vec.util.processing_state import (
     clear_patient_state,
     create_state_tables,
@@ -34,6 +43,12 @@ from pat2vec.util.time_series import (
 )
 
 __all__ = [
+    "CACHE_DIR",
+    "DEPRIVATION_PATH",
+    "INDEX_CACHE_DIR",
+    "MEDCAT_MODEL_PATH",
+    "OUTPUT_DIR",
+    "STATUS_DB_PATH",
     "DatabaseHealthChecker",
     "ElasticsearchHealthChecker",
     "HealthCheckManager",
@@ -50,6 +65,7 @@ __all__ = [
     "create_empty_reports_batch",
     "create_empty_textual_obs_batch",
     "create_state_tables",
+    "ensure_directories",
     "get_logger",
     "get_pending_patients",
     "get_processing_state",
