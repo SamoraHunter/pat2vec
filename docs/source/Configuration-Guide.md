@@ -38,8 +38,6 @@ your_project_folder/
     └── ...
 ```
 
-> **Note:** The `install_pat2vec.sh` script also creates a `notebooks/paths.py` file, but it is now recommended to set the MedCAT model path directly in `config_class` using `override_medcat_model_path` for better clarity.
-
 ### Key Configuration Files
 
 #### credentials.py
@@ -69,7 +67,8 @@ These parameters define the project's file structure and I/O.
 - **`treatment_doc_filename` (str):** The path to your input CSV file containing the initial patient cohort. This file must contain a column with patient identifiers.
 - **`patient_id_column_name` (str):** The name of the column in your cohort CSV that contains the unique patient identifiers (default: `'client_idcode'`).
 - **`root_path` (str):** The absolute path to the project's root output directory. If not set, it defaults to `os.getcwd()/proj_name/`.
-- **`override_medcat_model_path` (str):** The direct path to the MedCAT model pack (.zip) you want to use. This is the recommended way to specify the model.
+- **`override_medcat_model_path` (str):** The direct path to the MedCAT model pack (.zip) you want to use. This is the highest priority method for specifying the model.
+- **Environment Variable:** You can also set the MedCAT model path using the `MEDCAT_MODEL_PATH` environment variable in your `.env` file. This is recommended for production environments.
 
 ### Execution and Operational Control
 

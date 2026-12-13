@@ -60,7 +60,7 @@ config_obj = config_class(
     lookback = True, # when calculating individual patient window from table of start dates, will calculate backwards in time if true. Else Forwards. When calculating from global start date, will calculate backwards or forwards respectively.
     add_icd10 = False, #append icd 10 codes to annot batches. Can be found under current_pat_documents_annotations/%client_idcode%.csv.
     add_opc4s=False, # needs icd10 true also. Can be found under current_pat_documents_annotations/%client_idcode%.csv
-    override_medcat_model_path = None, #Force medcat model path, if None uses defaults for env. #Can be set in paths.py with medcat_path = %path to medcat model pack.zip"
+     override_medcat_model_path = None, #Force medcat model path, if None uses MEDCAT_MODEL_PATH from .env environment variable.
     data_type_filter_dict = None, # Dictionary for data type filter, see examples above.
     filter_split_notes = True # If enabled, will reapply global time window filter post clinical note splitting. Recommended to enable if split notes enabled.
 ```
