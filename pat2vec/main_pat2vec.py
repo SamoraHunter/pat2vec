@@ -1760,12 +1760,14 @@ class main:
                         _logger.warning("Batch is None or empty!")
                     _logger.debug("==========================================\n")
 
+                if res is None:
+                    res = pd.DataFrame()
                 id_col = (
                     config["args"].get("id_field_name", "document_PatientDurableKey")
                     if id_arg_name == "patient_durable_keys"
                     else "client_idcode"
                 )
-                if (
+                if res is not None and (
                     not res.empty
                     and id_col in res.columns
                     and id_col != "client_idcode"
@@ -1918,6 +1920,11 @@ class main:
                 self.config_obj.main_options.get(option, False) if option else False
             )
 
+            # Get batch data (defaults to empty DataFrame if None)
+            batch_data = batches.get(batch_key, pd.DataFrame())
+            if batch_data is None:
+                batch_data = pd.DataFrame()
+
             # For database backend, we need to handle two cases:
             # 1. Non-empty batch: Always save regardless of enabled status (has data)
             # 2. Empty batch: Only save if source is ENABLED (for table creation in testing mode)
@@ -1925,7 +1932,7 @@ class main:
 
             # The logic: save if (not empty) OR (enabled AND empty)
             # Simplifying: if empty and not enabled → skip, otherwise save
-            if batches[batch_key].empty and not is_enabled:
+            if batch_data.empty and not is_enabled:
                 continue  # Skip disabled sources with empty data
 
             # Batch types that already save inline in their fetch functions should be skipped here to avoid duplicates
@@ -2521,20 +2528,18 @@ class main:
         batches = self._get_patient_data_batches(current_pat_client_id_code)
         if self.config_obj.verbosity >= 6:
             _logger.debug(
-                f"keys={list(batches.keys())}, batch_appointments shape={batches.get('batch_appointments', pd.DataFrame()).shape}",
+                f"keys={list(batches.keys())}",
             )
-        if "batch_appointments" in batches and not batches["batch_appointments"].empty:
+        batch_appointments = batches.get("batch_appointments", pd.DataFrame())
+        if batch_appointments is not None and not batch_appointments.empty:
             if self.config_obj.verbosity >= 7:
                 _logger.debug(
                     f"batch_appointments columns: {list(batches['batch_appointments'].columns)}",
                 )
         _logger.info(
-            f"_get_patient_data_batches returned: keys={list(batches.keys())}, batch_bmi shape={batches.get('batch_bmi', pd.DataFrame()).shape}, batch_vte shape={batches.get('batch_vte', pd.DataFrame()).shape}",
+            f"_get_patient_data_batches returned: keys={list(batches.keys())}, batch_bmi shape={batches.get('batch_bmi', pd.DataFrame()).shape}, batch_vte shape={batches.get('batch_vte', pd.DataFrame()).shape}, batch_appointments shape={batches.get('batch_appointments', pd.DataFrame()).shape}",
         )
         if self.config_obj.verbosity >= 6:
-            _logger.debug(
-                f"batch_appointments shape={batches.get('batch_appointments', pd.DataFrame()).shape}",
-            )
             _logger.debug(
                 f"batch_bloods shape={batches.get('batch_bloods', pd.DataFrame()).shape}",
             )
@@ -2549,8 +2554,14 @@ class main:
                 _logger.debug(
                     f"batch_epr sample body_analysed: {batch_epr.iloc[0].get('body_analysed', 'N/A')[:100] if len(batch_epr) > 0 else 'no rows'}",
                 )
+        batch_epr_docs_annotations = batches.get(
+            "batch_epr_docs_annotations",
+            pd.DataFrame(),
+        )
+        if batch_epr_docs_annotations is None:
+            batch_epr_docs_annotations = pd.DataFrame()
         _logger.info(
-            f"batch_epr_docs_annotations shape={batches.get('batch_epr_docs_annotations', pd.DataFrame()).shape}, columns_count={len(list(batches.get('batch_epr_docs_annotations', pd.DataFrame()).columns)) if not batches.get('batch_epr_docs_annotations', pd.DataFrame()).empty else 0}",
+            f"batch_epr_docs_annotations shape={batch_epr_docs_annotations.shape}, columns_count={len(list(batch_epr_docs_annotations.columns)) if not batch_epr_docs_annotations.empty else 0}",
         )
         _clear_jupyter_output_if_needed(self.config_obj, i, interval=5)
 
