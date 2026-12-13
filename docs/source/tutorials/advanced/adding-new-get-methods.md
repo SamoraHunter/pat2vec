@@ -176,7 +176,7 @@ result = get_deprivation_index(
     current_pat_client_id_code="patient_001",
     target_date_range=("2020-01-01", "2021-01-01"),
     pat_batch=pat_batch,
-    config_obj=config
+    config_obj=config,
 )
 
 # Returns DataFrame with columns:

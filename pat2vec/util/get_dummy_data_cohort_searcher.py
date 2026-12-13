@@ -1080,7 +1080,9 @@ def generate_appointments_data(
                 ).strftime("%Y-%m-%dT%H:%M:%S")
                 for _ in range(num_rows)
             ],
-            "Attended": [faker.random_element([0, 1]) for _ in range(num_rows)],
+            "Attended": [
+                1 if i == 0 else faker.random_element([0, 1]) for i in range(num_rows)
+            ],
             "CancDesc": [faker.sentence() for _ in range(num_rows)],
             "CancRefNo": [faker.random_number(digits=8) for _ in range(num_rows)],
             "ConsultantCode": [
