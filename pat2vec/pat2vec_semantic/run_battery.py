@@ -640,13 +640,15 @@ def run_semantic_battery(
     ```python
     result_df = run_semantic_battery(dfd, queries)
     ```
-
     ## Using a custom embedding model (e.g., medembed-small-v0.1)
+
     ```python
+    import os
+
     result_df = run_semantic_battery(
         dfd,
         queries,
-        model_path="/home/user/models/medembed-small-v0.1"
+        model_path=os.getenv("PAT2VEC_MODEL_PATH", "/path/to/models/medembed-small-v0.1")
     )
     ```
 

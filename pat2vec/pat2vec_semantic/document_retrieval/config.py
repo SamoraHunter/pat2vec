@@ -18,6 +18,19 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+try:
+    from pat2vec.util.paths import CACHE_DIR, OUTPUT_DIR
+except ImportError:
+
+    def _fallback_cache_dir() -> str:
+        return "pat2vec/cache"
+
+    def _fallback_output_dir() -> str:
+        return "pat2vec/output"
+
+    CACHE_DIR = _fallback_cache_dir()
+    OUTPUT_DIR = _fallback_output_dir()
+
 
 @dataclass
 class RetrievalConfig:
@@ -34,7 +47,7 @@ class RetrievalConfig:
     """
 
     model_name: str = "all-MiniLM-L6-v2"
-    cache_dir: str = "/tmp/pat2vec_retrieval_cache"
+    cache_dir: str = CACHE_DIR
     force_cpu: bool = True
     verbosity: int = 1
 
@@ -59,7 +72,7 @@ class TrainingConfig:
 
     """
 
-    output_dir: str = "/tmp/pat2vec_trained_models"
+    output_dir: str = OUTPUT_DIR
     learning_rate: float = 1e-5
     num_epochs: int = 3
     batch_size: int = 8
@@ -99,7 +112,7 @@ def load_config_from_dict(config_dict: dict[str, Any]) -> RetrievalConfig:
     """
     return RetrievalConfig(
         model_name=config_dict.get("model_name", "all-MiniLM-L6-v2"),
-        cache_dir=config_dict.get("cache_dir", "/tmp/pat2vec_retrieval_cache"),
+        cache_dir=config_dict.get("cache_dir", CACHE_DIR),
         force_cpu=config_dict.get("force_cpu", True),
         verbosity=config_dict.get("verbosity", 1),
         default_top_k=config_dict.get("default_top_k", 10),
@@ -140,7 +153,7 @@ def load_training_config_from_dict(
 
     """
     return TrainingConfig(
-        output_dir=config_dict.get("output_dir", "/tmp/pat2vec_trained_models"),
+        output_dir=config_dict.get("output_dir", OUTPUT_DIR),
         learning_rate=config_dict.get("learning_rate", 1e-5),
         num_epochs=config_dict.get("num_epochs", 3),
         batch_size=config_dict.get("batch_size", 8),

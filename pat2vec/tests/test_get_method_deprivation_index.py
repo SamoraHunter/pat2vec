@@ -172,7 +172,7 @@ class TestResolveDeprivationPath(unittest.TestCase):
     def test_uses_default_when_no_path(self):
         """Uses DEFAULT_DEPRIVATION_PATH when no path provided."""
         result = _resolve_deprivation_path(None, None)
-        self.assertEqual(result, "/workspaces/pat2vec/global_files/pat2vec_util_files")
+        self.assertIn("global_files/pat2vec_util_files", str(result))
 
 
 class TestFindImdFile(unittest.TestCase):

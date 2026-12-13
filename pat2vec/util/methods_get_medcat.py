@@ -43,7 +43,7 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
         set to "auto", it searches `sys.path` for a `medcat_models` directory and
         loads the first `.zip` model pack found.
     3.  **Explicit Path**: It checks for a model path in this order:
-        a.  `medcat_path` variable imported from a local `paths.py` file.
+        a.  `MEDCAT_MODEL_PATH` environment variable (recommended).
         b.  `config_obj.override_medcat_model_path`.
     4.  **No Model**: If `config_obj.medcat` is `False`, it returns `None`.
 
@@ -97,28 +97,6 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
             logger.critical(error_msg)
             raise RuntimeError(error_msg)
 
-        medcat_path = None
-
-        # Check if the file exists
-        if os.path.exists("paths.py") and config_obj.override_medcat_model_path is None:
-            if config_obj.verbosity >= 1:
-                logger.info("paths.py file found, importing medcat_path...")
-            # If the file exists, try to import the variable
-            try:
-                from paths import medcat_path
-
-                logger.info(
-                    "Variable 'medcat_path' imported successfully from 'paths.py' file.",
-                )
-                # Now you can use medcat_path variable here
-                logger.info(f"medcat_path from paths.py: {medcat_path}")
-            except ImportError:
-                logger.error(
-                    "Error: Could not import 'medcat_path' from 'paths.py' file.",
-                )
-        else:
-            logger.info("The 'paths.py' file does not exist or is being overridden.")
-
         path_found = False
 
         if config_obj.override_medcat_model_path == "auto":
@@ -126,7 +104,6 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
                 logger.info(
                     "override_medcat_model_path is set to 'auto'. Searching sys.path.",
                 )
-            # Search for 'medcat_models/' in each directory in sys.path
             for directory in sys.path:
                 medcat_models_path = os.path.join(directory, "medcat_models")
                 if os.path.exists(medcat_models_path):
@@ -137,26 +114,35 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
                     if zip_files:
                         model_path = os.path.join(medcat_models_path, zip_files[0])
                     else:
-                        # Handle case where no zip files are found
                         logger.warning(f"No .zip files found in {medcat_models_path}.")
                 else:
-                    # Handle case where medcat_models_path doesn't exist
                     logger.debug(f"Path does not exist: {medcat_models_path}")
                 if model_path:
-                    path_found = True  # type: ignore
-                    break  # type: ignore
+                    path_found = True
+                    break
             else:
                 logger.warning(
-                    "Directory 'medcat_models/' not found in any directory in sys.path.",  # type: ignore
+                    "Directory 'medcat_models/' not found in any directory in sys.path.",
                 )
 
-        if not path_found:
-            if medcat_path is not None or medcat_path == "auto":
-                model_path = medcat_path
-            elif config_obj.override_medcat_model_path is not None:
-                model_path = config_obj.override_medcat_model_path
-            elif config_obj.testing:
-                model_path = "medcat_models/medcat_model_pack_422d1d38fc58f158.zip"
+        if config_obj.override_medcat_model_path is None and not path_found:
+            medcat_env_path = os.environ.get("MEDCAT_MODEL_PATH")
+            if (
+                medcat_env_path is not None
+                and medcat_env_path != "put your model pack path here"
+            ):
+                model_path = medcat_env_path
+                logger.info(
+                    f"[Config-{config_obj.config_id}] Using MEDCAT_MODEL_PATH from environment: {model_path}",
+                )
+                path_found = True
+
+        if config_obj.override_medcat_model_path is not None:
+            model_path = config_obj.override_medcat_model_path
+            path_found = True
+
+        if not path_found and config_obj.testing:
+            model_path = "medcat_models/medcat_model_pack_422d1d38fc58f158.zip"
 
         if model_path is not None:
             if config_obj.verbosity > 0:

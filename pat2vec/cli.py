@@ -5,6 +5,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+try:
+    from pat2vec.util.paths import STATUS_DB_PATH
+except ImportError:
+    STATUS_DB_PATH = "pat2vec/cache/status.db"
+
 import click
 from rich.console import Console
 from rich.panel import Panel
@@ -319,7 +324,7 @@ def status() -> None:
 
         from pat2vec.util.database_migrations import MigrationManager
 
-        db_path = Path("/tmp/pat2vec_status_check.db")
+        db_path = Path(STATUS_DB_PATH)
         db_path.unlink(missing_ok=True)
         engine_url = f"sqlite:///{db_path}"
         manager = MigrationManager(engine_url)

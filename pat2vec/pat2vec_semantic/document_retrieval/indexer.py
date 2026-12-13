@@ -10,8 +10,6 @@ The indexer stores embeddings alongside document metadata,
 enabling fast retrieval by semantic similarity.
 """
 
-from __future__ import annotations
-
 import hashlib
 import logging
 import pickle
@@ -21,6 +19,11 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
+
+try:
+    from pat2vec.util.paths import INDEX_CACHE_DIR
+except ImportError:
+    INDEX_CACHE_DIR = "pat2vec/cache/index"
 
 try:
     import faiss
@@ -48,7 +51,7 @@ class DocumentIndexer:
 
     def __init__(
         self,
-        model_loader: ModelLoader,
+        model_loader: "ModelLoader",
         cache_dir: str | Path = "/tmp/pat2vec_index_cache",
         batch_size: int = 1000,
         embedding_suffix: str = ".npy",
@@ -627,7 +630,7 @@ class DocumentIndexer:
         logger.info(f"Index saved to {save_path}")
 
     @classmethod
-    def load(cls, path: str | Path, model_loader: ModelLoader) -> DocumentIndexer:
+    def load(cls, path: str | Path, model_loader: "ModelLoader") -> "DocumentIndexer":
         """Load index from disk with model version validation.
 
         Args:
@@ -666,7 +669,7 @@ class DocumentIndexer:
         # Reconstruct indexer
         indexer = cls.__new__(cls)
         indexer.model_loader = model_loader
-        indexer.cache_dir = Path("/tmp/pat2vec_index_cache")
+        indexer.cache_dir = Path(INDEX_CACHE_DIR)
         indexer._model_cache_dir = indexer.cache_dir / "default"
         indexer.batch_size = 1000
         indexer.embedding_suffix = ".npy"
