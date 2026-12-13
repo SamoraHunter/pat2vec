@@ -112,7 +112,6 @@ if /I NOT "%CURRENT_DIR_NAME%"=="pat2vec" (
 REM --- Main Installation Logic ---
 if "%CLONE_REPOS%"=="true" (call :clone_repositories)
 call :setup_medcat_models
-call :create_paths_file
 call :copy_credentials
 
 if "%FORCE_CLEAN%"=="true" (
@@ -291,30 +290,6 @@ if not exist "%MEDCAT_MODELS_DIR%" (
     echo medcat_models directory already exists.
 )
 echo Place your MedCAT model pack in this directory > "%MEDCAT_MODELS_DIR%\put_medcat_modelpack_here.txt"
-goto :eof
-
-:create_paths_file
-echo.
-echo Setting up paths.py file...
-set "NOTEBOOKS_DIR=%~dp0notebooks"
-set "PATHS_FILE=%NOTEBOOKS_DIR%\paths.py"
-
-if not exist "%NOTEBOOKS_DIR%" (
-    echo Creating notebooks directory...
-    mkdir "%NOTEBOOKS_DIR%"
-    if errorlevel 1 (
-        echo ERROR: Failed to create notebooks directory.
-        goto :deactivate_and_exit
-    )
-)
-
-echo Creating/overwriting "%PATHS_FILE%"...
-echo medcat_path = 'put your model pack path here' > "%PATHS_FILE%"
-if errorlevel 1 (
-    echo ERROR: Failed to create paths.py file.
-    goto :deactivate_and_exit
-)
-echo paths.py created successfully.
 goto :eof
 
 :copy_credentials

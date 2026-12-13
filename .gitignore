@@ -42,6 +42,9 @@ pat2vec/notebooks/*
 # Project directories
 new_project/
 new_project_ipw/
+
+# Removed files
+notebooks/paths.py
 notebooks/new_project/
 notebooks/new_project/*
 notebooks/new_project_ipw/

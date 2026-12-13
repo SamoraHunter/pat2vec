@@ -131,13 +131,21 @@ def get_cat(config_obj: Any) -> Union["CAT", dummy_CAT] | None:  # type: ignore
                 medcat_env_path is not None
                 and medcat_env_path != "put your model pack path here"
             ):
-                model_path = medcat_env_path
-                logger.info(
-                    f"[Config-{config_obj.config_id}] Using MEDCAT_MODEL_PATH from environment: {model_path}",
-                )
-                path_found = True
+                if os.path.exists(medcat_env_path):
+                    model_path = medcat_env_path
+                    logger.info(
+                        f"[Config-{config_obj.config_id}] Using MEDCAT_MODEL_PATH from environment: {model_path}",
+                    )
+                    path_found = True
+                else:
+                    logger.debug(
+                        f"MEDCAT_MODEL_PATH path does not exist: {medcat_env_path}, will try alternative paths",
+                    )
 
-        if config_obj.override_medcat_model_path is not None:
+        if (
+            config_obj.override_medcat_model_path is not None
+            and config_obj.override_medcat_model_path != "auto"
+        ):
             model_path = config_obj.override_medcat_model_path
             path_found = True
 

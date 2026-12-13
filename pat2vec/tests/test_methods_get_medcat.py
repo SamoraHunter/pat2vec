@@ -44,17 +44,14 @@ class TestMethodsGetMedcat(unittest.TestCase):
         mock_cat_cls.load_model_pack.assert_called_with("/path/to/model.zip")
 
     @patch("pat2vec.util.methods_get_medcat.MEDCAT_AVAILABLE", True)
-    @patch("os.path.exists", return_value=True)
+    @patch("os.path.exists")
     @patch("pat2vec.util.methods_get_medcat.CAT")
-    def test_get_cat_paths_py_import(self, mock_cat_cls, mock_exists):
-        """Test loading a path from a local paths.py file."""
-        # Mock the dynamic import of 'paths.py'
-        with patch.dict(
-            "sys.modules",
-            {"paths": MagicMock(medcat_path="/import/path.zip")},
-        ):
+    def test_get_cat_env_var(self, mock_cat_cls, mock_exists):
+        """Test loading a path from MEDCAT_MODEL_PATH environment variable."""
+        mock_exists.return_value = True
+        with patch.dict(os.environ, {"MEDCAT_MODEL_PATH": "/env/path.zip"}):
             get_cat(self.mock_config)
-            mock_cat_cls.load_model_pack.assert_called_with("/import/path.zip")
+            mock_cat_cls.load_model_pack.assert_called_with("/env/path.zip")
 
     @patch("pat2vec.util.methods_get_medcat.MEDCAT_AVAILABLE", True)
     @patch("os.path.exists")
