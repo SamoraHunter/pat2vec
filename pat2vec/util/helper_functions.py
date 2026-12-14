@@ -1452,7 +1452,14 @@ def get_df_from_db(
             if len(patient_ids) == 0:
                 return pd.DataFrame()
 
-            for i in range(0, len(patient_ids), chunk_size):
+            logger.info(
+                f"Loading {len(patient_ids)} patients in chunks of {chunk_size}...",
+            )
+
+            for i in tqdm(
+                range(0, len(patient_ids), chunk_size),
+                desc="Database loading",
+            ):
                 chunk = patient_ids[i : i + chunk_size]
 
                 query_str_chunk = f"SELECT {', '.join(columns_to_use) if columns_to_use else '*'} FROM {target_table}"
