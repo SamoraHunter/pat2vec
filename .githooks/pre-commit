@@ -21,3 +21,11 @@ else
     echo '`pre-commit` not found. Please install it in your venv.' 1>&2
     exit 1
 fi
+
+# Generate __init__.py after pre-commit hooks run
+if [ -x "$VENV_PYTHON" ]; then
+    echo "Generating pat2vec/__init__.py..."
+    "$VENV_PYTHON" generate_init.py
+else
+    echo '`pre-commit` did not find venv python at $VENV_PYTHON. Skipping __init__ generation.'
+fi

@@ -13,10 +13,6 @@ if [ ! -x "$VENV_PYTHON" ]; then
     exit 1
 fi
 
-# Generate __init__.py
-echo "Generating pat2vec/__init__.py..."
-"$VENV_PYTHON" generate_init.py
-
 # Run tests with PYTHONPATH=.
 echo "Running test suite under pat2vec/tests..."
 PYTHONPATH=. "$VENV_PYTHON" -m pytest pat2vec/tests
