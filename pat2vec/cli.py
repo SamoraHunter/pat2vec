@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import time
 from datetime import datetime
@@ -6,20 +7,17 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from pat2vec.util.paths import STATUS_DB_PATH
+    from pat2vec.util.generate_changelog import generate_changelog
 except ImportError:
-    STATUS_DB_PATH = "pat2vec/cache/status.db"
+    generate_changelog = None  # type: ignore
+
+STATUS_DB_PATH = os.environ.get("STATUS_DB_PATH", "pat2vec/cache/status.db")
 
 import click
 from rich.console import Console
 from rich.panel import Panel
 from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 from rich.table import Table
-
-try:
-    from pat2vec.util.generate_changelog import generate_changelog
-except ImportError:
-    generate_changelog = None  # type: ignore
 
 try:
     from pat2vec import __version__
@@ -320,12 +318,9 @@ def status() -> None:
         )
 
     try:
-        from pathlib import Path
-
         from pat2vec.util.database_migrations import MigrationManager
 
         db_path = Path(STATUS_DB_PATH)
-        db_path.unlink(missing_ok=True)
         engine_url = f"sqlite:///{db_path}"
         manager = MigrationManager(engine_url)
         current_version = manager.get_current_version()
