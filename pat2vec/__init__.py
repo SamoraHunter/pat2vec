@@ -25,6 +25,7 @@ from .cli import (
     run,
     setup,
     status,
+    STATUS_DB_PATH,
     validate,
 )
 from .joint_distribution_generator.cli.cli import (
@@ -592,10 +593,12 @@ from .pat2vec_semantic.document_labeller.query_matcher import (
     QueryMatcher,
 )
 from .pat2vec_semantic.document_retrieval.config import (
+    CACHE_DIR,
     IndexingConfig,
     load_config_from_dict,
     load_indexing_config_from_dict,
     load_training_config_from_dict,
+    OUTPUT_DIR,
     RetrievalConfig,
     save_config_to_dict,
     TrainingConfig,
@@ -607,6 +610,7 @@ from .pat2vec_semantic.document_retrieval.evaluation import (
 )
 from .pat2vec_semantic.document_retrieval.indexer import (
     DocumentIndexer,
+    INDEX_CACHE_DIR,
 )
 from .pat2vec_semantic.document_retrieval.integration import (
     build_pat2vec_retrieval_pipeline,
@@ -1066,6 +1070,7 @@ from .util.dummy_data_generation.epr_documents import (
     generate_epr_documents_personal_data,
 )
 from .util.dummy_data_generation.generator_helpers import (
+    assert_test_cluster,
     create_random_date_from_globals,
     extract_date_range,
     extract_search_term_obscatalogmasteritem_displayname,
@@ -1267,7 +1272,6 @@ from .util.get_best_gpu import (
     set_best_gpu,
 )
 from .util.get_dummy_data_cohort_searcher import (
-    assert_test_cluster,
     dummy_CAT,
     generate_ascribe_translog_data,
     generate_height_data,
@@ -1453,6 +1457,11 @@ from .util.path_safety import (
     safe_file_read,
     safe_file_write,
     safe_path_join,
+)
+from .util.paths import (
+    DEPRIVATION_PATH,
+    ensure_directories,
+    MEDCAT_MODEL_PATH,
 )
 from .util.patient_identifier_conversion import (
     convert_client_idcode_to_nhs_number,
@@ -1675,6 +1684,7 @@ __all__ = [
     "BatchProfileResult",
     "BatchProgressManager",
     "BenchmarkMetrics",
+    "CACHE_DIR",
     "CLINICALBERT_EMBED_DIM",
     "CLINICAL_INDICATIONS",
     "CLINICAL_INDICATIONS_BY_AGE",
@@ -1720,6 +1730,7 @@ __all__ = [
     "DEPARTMENT_MAJOR_CATEGORIES",
     "DEPARTMENT_SERVICE_MAP",
     "DEPRIVATION_FIELDS",
+    "DEPRIVATION_PATH",
     "DIAGNOSTICS_FIELDS",
     "DIAGNOSTIC_ORDER_CATEGORIES",
     "DIAGNOSTIC_TEST_NAMES",
@@ -1797,6 +1808,7 @@ __all__ = [
     "HybridSearch",
     "IMD_FILENAME",
     "IMD_FILENAMES",
+    "INDEX_CACHE_DIR",
     "IndexConfig",
     "IndexingConfig",
     "JointDistributionGenerator",
@@ -1813,6 +1825,7 @@ __all__ = [
     "MAPPINGS",
     "MAX_NEWS_COMPONENTS",
     "MEDBED_SMALL_V1_DIM",
+    "MEDCAT_MODEL_PATH",
     "MEDICAL_CONDITIONS",
     "MINILM_EMBED_DIM",
     "MODEL_NAME",
@@ -1835,6 +1848,7 @@ __all__ = [
     "OBS_FIELDS",
     "ORDER_CONTENT_TEMPLATES",
     "ORDER_STATUS_DISTRIBUTION",
+    "OUTPUT_DIR",
     "OXYGEN_DELIVERY_METHODS",
     "OXYGEN_DELIVERY_VALUES",
     "OXYGEN_DELIVERY_WEIGHTS",
@@ -1882,6 +1896,7 @@ __all__ = [
     "SPECIALTY_CODES",
     "SPECIALTY_DISTRIBUTION",
     "STANDARD_QUERIES",
+    "STATUS_DB_PATH",
     "SUBTYPE_FUNCTIONS",
     "SUPPLEMENTAL_OXYGEN_VALUES",
     "SUPPLEMENTAL_OXYGEN_WEIGHTS",
