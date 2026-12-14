@@ -1,5 +1,4 @@
 # This workflow builds and deploys the Sphinx documentation to GitHub Pages.
-# Docs are built on every push (to validate them), but only deployed from main.
 
 name: Build and Deploy Docs
 
@@ -13,7 +12,6 @@ permissions:
   pages: write
   id-token: write
 
-# One group per ref: a dev build never queues behind (or cancels) a main deploy.
 concurrency:
   group: "pages-${{ github.ref }}"
   cancel-in-progress: false
@@ -34,22 +32,16 @@ jobs:
         id: detect_env
         run: |
           IS_SELF_HOSTED=false
-          IS_ACT=false
-          IS_GITEA=false
           if [ -n "$ACT" ]; then
             echo "Runner environment: local act"
-            IS_ACT=true
             IS_SELF_HOSTED=true
           elif [ "${{ github.server_url }}" != "https://github.com" ]; then
             echo "Runner environment: Gitea"
-            IS_GITEA=true
             IS_SELF_HOSTED=true
           else
             echo "Runner environment: GitHub.com"
           fi
 
-          # Deploy only from main on github.com (the github-pages environment
-          # rejects other branches, which would show up as a failed run).
           SHOULD_DEPLOY=false
           if [ "$IS_SELF_HOSTED" = "false" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
             SHOULD_DEPLOY=true
@@ -57,8 +49,6 @@ jobs:
             echo "Docs will be built but not deployed (ref: ${{ github.ref }})"
           fi
 
-          echo "is_act=$IS_ACT" >> $GITHUB_OUTPUT
-          echo "is_gitea=$IS_GITEA" >> $GITHUB_OUTPUT
           echo "is_self_hosted=$IS_SELF_HOSTED" >> $GITHUB_OUTPUT
           echo "should_deploy=$SHOULD_DEPLOY" >> $GITHUB_OUTPUT
 
@@ -68,32 +58,50 @@ jobs:
         uses: ./.github/actions/local-setup
         with:
           gitea-token: ${{ secrets.GITEA_TOKEN }}
+          python-mirror-url: ${{ vars.PYTHON_MIRROR_URL }}
+          python-version: 3.10
+          python-full-version: ${{ vars.PYTHON_FULL_VERSION || '3.10.18' }}
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Use pre-installed Python or Set up Python
+        id: python_setup
+        run: |
+          PYTHON_PATH="${{ steps.local_setup.outputs.python-path }}"
+          if [[ -n "$PYTHON_PATH" && -x "${PYTHON_PATH}/python3" ]]; then
+            echo "Using pre-installed Python"
+            echo "using_local_python=true" >> $GITHUB_OUTPUT
+          else
+            echo "No local python, will use setup-python"
+            echo "using_local_python=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Set up Python (fallback)
+        if: steps.python_setup.outputs.using_local_python == 'false'
+        uses: actions/setup-python@v4
         with:
           python-version: '3.10'
-          check-latest: true
-
-      - name: Fix pip installation
-        if: steps.detect_env.outputs.is_self_hosted == 'true'
-        run: |
-          curl -sS https://bootstrap.pypa.io/get-pip.py | python3 - --ignore-installed
-          python3 -m pip install --upgrade --ignore-installed pip setuptools wheel
 
       - name: Install dependencies
         env:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          PYTHON_BIN: ${{ steps.local_setup.outputs.python-path }}
         run: |
+          if [[ "${{ steps.python_setup.outputs.using_local_python }}" == "true" && -n "$PYTHON_BIN" ]]; then
+            PY_CMD="${PYTHON_BIN}/python3"
+          else
+            PY_CMD="python3"
+          fi
+
+          echo "Using Python: $($PY_CMD --version)"
+
           pip_install_args=()
-          if [[ "${{ steps.local_setup.outputs.on-corp-network }}" == "true" ]]; then
-              echo " On corporate network - using local mirror and removing hash requirements"
+          if [[ "${{ steps.local_setup.outputs.on-corp-network }}" == "true" && -n "$INTERNAL_PYPI_MIRROR" ]]; then
+              echo "On corporate network - using local mirror"
               find . -name "requirements*.txt" -type f -exec sed -i 's/ --hash=sha256:[a-f0-9]*//g' {} \;
               pip_install_args+=("--trusted-host" "$INTERNAL_PROXY_HOST" "-i" "$INTERNAL_PYPI_MIRROR")
           fi
 
           echo "Installing project dependencies for docs..."
-          python3 -m pip install "${pip_install_args[@]}" -e ".[all,dev]"
+          $PY_CMD -m pip install "${pip_install_args[@]}" -e ".[all,dev]"
 
       - name: Build Sphinx documentation
         run: |
