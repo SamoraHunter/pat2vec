@@ -120,6 +120,8 @@ def validate_deprivation_index_paths(
             "MAIN_OPTIONS['deprivation_index'] is ENABLED but deprivation index module not available. "
             "Proceeding without validation.",
         )
+        # Return empty errors so validation passes, but log the warning
+        # The runtime will fail with a clearer error if the module is truly missing
         return errors
 
     deprivation_path = _get_config_value(config, "deprivation_path")
