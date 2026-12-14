@@ -529,6 +529,7 @@ def cohort_searcher_with_terms_and_search(
     term_name: str,
     entered_list: list[str],
     search_string: str,
+    config_obj=None,
 ) -> pd.DataFrame:
     """Searches a cohort using a term filter and a query string.
 
@@ -560,7 +561,7 @@ def cohort_searcher_with_terms_and_search(
 
     """
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     if cs is None:
         _logger.error("CogStack client is not initialized. Returning empty DataFrame.")
@@ -568,7 +569,9 @@ def cohort_searcher_with_terms_and_search(
     if len(entered_list) >= 10000:
         results = []
         chunked_list = list_chunker(entered_list)
-        for mini_list in chunked_list:
+        _logger.info(f"Querying {len(entered_list)} patients in chunks of ~10000...")
+
+        for mini_list in tqdm(chunked_list, desc="Elasticsearch query"):
             query = {
                 "from": 0,
                 "size": 10000,
@@ -713,7 +716,7 @@ def cohort_searcher_with_terms_no_search(
 
     """
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     if cs is None:
         _logger.error("CogStack client is not initialized. Returning empty DataFrame.")
@@ -721,7 +724,9 @@ def cohort_searcher_with_terms_no_search(
     if len(entered_list) >= 10000:
         results = []
         chunked_list = list_chunker(entered_list)
-        for mini_list in chunked_list:
+        _logger.info(f"Querying {len(entered_list)} patients in chunks of ~10000...")
+
+        for mini_list in tqdm(chunked_list, desc="Elasticsearch query"):
             query = {
                 "from": 0,
                 "size": 10000,
@@ -748,6 +753,7 @@ def cohort_searcher_no_terms(
     index_name: str,
     fields_list: list[str],
     search_string: str,
+    config_obj=None,
 ) -> pd.DataFrame:
     """Searches an index using only a query string.
 
@@ -766,7 +772,7 @@ def cohort_searcher_no_terms(
 
     """
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     if cs is None:
         _logger.error("CogStack client is not initialized. Returning empty DataFrame.")
@@ -818,7 +824,7 @@ def cohort_searcher_no_terms_fuzzy(
 
     """
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     if cs is None:
         _logger.error("CogStack client is not initialized. Returning empty DataFrame.")
@@ -1541,7 +1547,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_imaging_reports(
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
@@ -1723,7 +1729,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_medical_history(
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
@@ -1907,7 +1913,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes(
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
@@ -2090,7 +2096,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes_appo
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
@@ -2246,7 +2252,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_drugs(
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
@@ -2385,7 +2391,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_diagnostics(
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
@@ -2524,7 +2530,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_reports(
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
@@ -2661,7 +2667,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_encounters(
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
@@ -2806,7 +2812,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_orders(
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
@@ -2961,7 +2967,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_lab_results(
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
@@ -3105,7 +3111,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_obs(
         return pd.DataFrame()
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
 
     all_docs = []
@@ -3498,7 +3504,7 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_textual_obs(
         )  # Ensure it returns an empty DataFrame if terms_list is empty
 
     global cs
-    if cs is None:
+    if cs is None and config_obj is not None:
         initialize_cogstack_client(config_obj)
     file_exists = exists(treatment_doc_filename) if treatment_doc_filename else False
 
