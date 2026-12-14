@@ -135,7 +135,13 @@ class DistributionFitter:
             shape, loc, scale = (params + (0,) * 3)[:3]
             if shape <= 0:
                 return np.full(n_samples, np.exp(loc))
-            return loc + rng.lognormal(np.log(scale), shape, n_samples)
+            return stats.lognorm.rvs(
+                shape,
+                loc=loc,
+                scale=scale,
+                size=n_samples,
+                random_state=rng,
+            )
         if dist_name == "beta":
             a, b = params[0], params[1]
             return rng.beta(a, b, n_samples)
