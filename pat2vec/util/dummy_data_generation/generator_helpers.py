@@ -215,3 +215,30 @@ def extract_search_term_obscatalogmasteritem_displayname(
         search_term = match.group(1).replace('"', "").replace("'", "").strip()
         return search_term.split("AND", 1)[0].split("OR", 1)[0].strip()
     return search_string
+
+
+def assert_test_cluster(es_client) -> None:
+    """Verify that the Elasticsearch client is connected to a pat2vec test cluster.
+
+    Uses exact UUID-based container name matching for security against
+    production clusters that might share the same prefix.
+
+    Args:
+    ----
+        es_client: An Elasticsearch client instance.
+
+    Raises:
+    ------
+        RuntimeError: If the cluster name does not match a known test container pattern.
+
+    """
+    try:
+        cluster_info = es_client.info()
+        # Use .get() which works for both dict and ObjectApiResponse
+        cluster_name = cluster_info.get("cluster_name", "")
+    except Exception:
+        logger.debug("Could not retrieve cluster info for verification.")
+        cluster_name = ""
+    if not TEST_CONTAINER_RE.fullmatch(cluster_name):
+        msg = f"Refusing to modify cluster {cluster_name!r}: not a pat2vec test container."
+        raise RuntimeError(msg)
