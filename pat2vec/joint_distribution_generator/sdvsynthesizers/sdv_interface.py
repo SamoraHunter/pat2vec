@@ -225,8 +225,16 @@ class TemporalSynthesizer:
         self.synthesizer.fit(data)
         logger.info(f"TemporalSynthesizer fitted on {len(data)} records")
 
-    def sample(self, num_rows: int) -> "DataFrame":
-        """Generate synthetic temporal data."""
+    def sample(self, num_rows: int) -> "pd.DataFrame":
+        """Generate synthetic temporal data.
+
+        Args:
+            num_rows: Number of rows to generate
+
+        Returns:
+            pd.DataFrame: Synthetic data DataFrame
+
+        """
         if self.synthesizer is None:
             msg = "Must call fit() first"
             raise RuntimeError(msg)

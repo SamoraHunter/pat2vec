@@ -177,7 +177,7 @@ PAT2VEC_TABLE_SCHEMA = {
         ],
     ),
     "annotations_ann_textual_obs": (
-        "basicobs_entered",
+        "updatetime",
         [
             "pretty_name",
             "cui",

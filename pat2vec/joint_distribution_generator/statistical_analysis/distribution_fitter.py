@@ -4,6 +4,7 @@ import logging
 from typing import Any
 
 import numpy as np
+import pandas as pd
 from scipy import stats
 
 logger = logging.getLogger(__name__)
@@ -134,7 +135,7 @@ class DistributionFitter:
             shape, loc, scale = (params + (0,) * 3)[:3]
             if shape <= 0:
                 return np.full(n_samples, np.exp(loc))
-            return rng.lognormal(loc=loc, s=shape, size=n_samples)
+            return loc + rng.lognormal(np.log(scale), shape, n_samples)
         if dist_name == "beta":
             a, b = params[0], params[1]
             return rng.beta(a, b, n_samples)
