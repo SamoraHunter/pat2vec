@@ -13,23 +13,14 @@ config_class-style initialization with sensible defaults.
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
-try:
-    from pat2vec.util.paths import CACHE_DIR, OUTPUT_DIR
-except ImportError:
-
-    def _fallback_cache_dir() -> str:
-        return "pat2vec/cache"
-
-    def _fallback_output_dir() -> str:
-        return "pat2vec/output"
-
-    CACHE_DIR = _fallback_cache_dir()
-    OUTPUT_DIR = _fallback_output_dir()
+CACHE_DIR = os.environ.get("CACHE_DIR", "pat2vec/cache")
+OUTPUT_DIR = os.environ.get("OUTPUT_DIR", "pat2vec/output")
 
 
 @dataclass

@@ -12,6 +12,7 @@ enabling fast retrieval by semantic similarity.
 
 import hashlib
 import logging
+import os
 import pickle
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -20,10 +21,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
-try:
-    from pat2vec.util.paths import INDEX_CACHE_DIR
-except ImportError:
-    INDEX_CACHE_DIR = "pat2vec/cache/index"
+INDEX_CACHE_DIR = os.environ.get("INDEX_CACHE_DIR", "pat2vec/cache/index")
 
 try:
     import faiss
