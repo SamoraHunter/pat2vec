@@ -130,6 +130,9 @@ class TestElasticsearchMethods(unittest.TestCase):
         mock_es_instance = MagicMock()
         mock_es_cls.return_value = mock_es_instance
         mock_es_instance.ping.return_value = True
+        mock_es_instance.info.return_value = {
+            "cluster_name": "pat2vec-test-elastic-abcd1234"
+        }
 
         # Index exists initially, then does not exist after deletion
         mock_es_instance.indices.exists.side_effect = [True, False]
