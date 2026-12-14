@@ -10,6 +10,7 @@ Requirements:
 """
 
 from datetime import datetime, timedelta
+from os import environ
 from pathlib import Path
 
 import pandas as pd
@@ -222,16 +223,16 @@ def create_pat2vec_dag():
         """
 
         send_email(
-            to=os.environ.get("EMAIL_RECIPIENTS", "data-team@example.com").split(","),
+            to=environ.get("EMAIL_RECIPIENTS", "data-team@example.com").split(","),
             subject=subject,
             html_content=body,
         )
 
     config = load_config(
-        config_path=os.environ.get("PAT2VEC_CONFIG_PATH", "pat2vec_config.yaml"),
+        config_path=environ.get("PAT2VEC_CONFIG_PATH", "pat2vec_config.yaml"),
     )
     patient_ids = get_patient_list(
-        db_connection_str=os.environ.get(
+        db_connection_str=environ.get(
             "DB_CONNECTION_STRING",
             "postgres://user:pass@localhost:5432/cohorts",
         ),
@@ -239,7 +240,7 @@ def create_pat2vec_dag():
             "SELECT patient_id FROM treatment_documents "
             "WHERE extraction_date IS NULL LIMIT 1000"
         ),
-        already_processed_path=os.environ.get(
+        already_processed_path=environ.get(
             "ALREADY_PROCESSED_PATH",
             "processed_patients.csv",
         ),
@@ -249,7 +250,7 @@ def create_pat2vec_dag():
         patient_ids=batches,
         config=[config] * len(batches),
         batch_index=list(range(len(batches))),
-        output_dir=[os.environ.get("PAT2VEC_OUTPUT_DIR", "./pat2vec_output")]
+        output_dir=[environ.get("PAT2VEC_OUTPUT_DIR", "./pat2vec_output")]
         * len(batches),
     )
     summary = aggregate_results(batch_results=results)
