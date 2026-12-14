@@ -154,7 +154,7 @@ results = cohort_searcher_with_terms_and_search(
 
 **MedCAT NLP Integration**
 
-![MedCAT Annotation Flow](#)
+The MedCAT annotation workflow involves:
 
 ```python
 # MedCAT annotation workflow:

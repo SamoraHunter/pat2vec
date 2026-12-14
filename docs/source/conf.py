@@ -48,6 +48,23 @@ source_suffix = {
     ".md": "markdown",
 }
 
+myst_enable_extensions = [
+    "amsmath",
+    "attrs_inline",
+    "attrs_block",
+    "colon_fence",
+    "deflist",
+    "dollarmath",
+    "fieldlist",
+    "html_admonition",
+    "html_image",
+    "replacements",
+    "smartquotes",
+    "strikethrough",
+    "substitution",
+    "tasklist",
+]
+
 templates_path = ["_templates"]
 exclude_patterns = ["_Sidebar.md"]
 
