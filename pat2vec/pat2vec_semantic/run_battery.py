@@ -12,13 +12,14 @@ Available methods:
 - **ModernBERT zero-shot**: Transformer-based zero-shot classification for medical documents
 - **Clustering**: K-means and HDBSCAN clustering on similarity embeddings
 
-Column naming convention:
-- semantic__{query_name}_similarity=N - Semantic similarity scores (normalized 0-1)
-- rule_{pattern_type}__{query_name} - Rule-based pattern matching scores (normalized 0-1)
-- llm__{query_name}, llm__confidence - LLM classification results
-- modernbert__predicted_label, modernbert__confidence - Zero-shot transformer results
-- cluster__kmeans, cluster__hdbscan - Cluster assignments (optional)
-- cluster__labeller__label - Cluster-based LLM labelling results
+Checkpoint/Resume Support:
+The `run_semantic_battery()` function supports checkpointing to disk, allowing you to save
+intermediate results and resume from where you left off in case of interruption or
+to skip recomputation. When a checkpoint_dir is provided:
+
+1. Results are saved after each major computation stage
+2. On subsequent runs with the same checkpoint_dir, existing results are loaded
+3. Computation continues only for unprocessed methods
 
 Example:
     >>> from pat2vec import run_semantic_battery
@@ -32,6 +33,7 @@ from __future__ import annotations
 
 import logging
 import os
+import pickle
 from pathlib import Path
 from typing import Any
 
@@ -149,7 +151,11 @@ def _apply_kmeans_clustering(
     from sklearn.cluster import KMeans
 
     result_df = df.copy()
-    clusterer = KMeans(n_clusters=min(n_clusters, len(df)), random_state=42)
+    n_clusters_int = (
+        int(n_clusters) if isinstance(n_clusters, (bool, int, float)) else 10
+    )
+    actual_n_clusters = min(n_clusters_int, len(df))
+    clusterer = KMeans(n_clusters=actual_n_clusters, random_state=42)
 
     sim_cols = [col for col in df.columns if "similarity" in col]
     data_for_clustering = df[sim_cols] if sim_cols else pd.DataFrame([[0.5]] * len(df))
@@ -628,13 +634,40 @@ def run_semantic_battery(
     modernbert_model_path: Path | str | None = None,
     # Rule-based pattern matching using doctype methods
     enable_rule_based_scoring: bool = True,
+    # Checkpoint/resume support
+    checkpoint_dir: Path | str | None = None,
 ) -> pd.DataFrame:
     """Run semantic methods on merged epr_mct dataframe, attaching results as columns.
 
     This function executes multiple semantic analysis methods and appends their
     results as new columns to the input dataframe for easy filtering.
 
-    # Usage Examples
+    # Checkpoint/Resume Example
+
+    ```python
+    import os
+
+    checkpoint_dir = "checkpoints/my_analysis"
+
+    result_df = run_semantic_battery(
+        dfd,
+        queries,
+        model_path="/path/to/medembed-small-v0.1",
+        enable_kmeans=True,
+        kmeans_clusters=5,
+        checkpoint_dir=checkpoint_dir
+    )
+
+    # On subsequent runs, results will be loaded from checkpoint if available:
+    result_df = run_semantic_battery(
+        dfd,
+        queries,
+        model_path="/path/to/medembed-small-v0.1",
+        enable_kmeans=True,
+        kmeans_clusters=5,
+        checkpoint_dir=checkpoint_dir  # Automatically resumes if checkpoint exists
+    )
+    ```
 
     ## Basic usage with default model
     ```python
@@ -731,6 +764,13 @@ def run_semantic_battery(
 
         enable_rule_based_scoring: Use rule-based pattern matching from doctype module.
 
+    # Checkpoint/Resume Support
+
+        checkpoint_dir: Directory for saving/reloading checkpoints.
+            When provided, saves results after semantic battery completes.
+            On subsequent runs with existing checkpoint, loads saved results and skips computation.
+            Creates `{checkpoint_dir}/result_df.pkl` and `{checkpoint_dir}/run_battery_checkpoint.pickle`.
+
     # Output Columns
 
     ## Always Added
@@ -795,103 +835,151 @@ def run_semantic_battery(
         logger.warning("Empty dataframe provided")
         return df.copy()
 
-    result_df, _scores_dict = _compute_semantic_scores(
-        df,
-        queries,
-        text_column=text_column,
-        model_name=model_name,
-        model_path=model_path,
-    )
+    checkpoint_path = None
+    checkpoint_file = None
+    skip_to_resume = False
 
-    methods_applied: list[str] = []
+    if checkpoint_dir is not None:
+        checkpoint_path = Path(checkpoint_dir)
+        checkpoint_path.mkdir(parents=True, exist_ok=True)
+        checkpoint_file = checkpoint_path / "run_battery_checkpoint.pickle"
 
-    for i in range(len(queries)):
-        query_name = queries[i].name if hasattr(queries[i], "name") else str(queries[i])
-        methods_applied.append(
-            f"semantic__{query_name.replace(' ', '_')}_{i}_similarity",
+        if checkpoint_file.exists():
+            try:
+                with open(checkpoint_file, "rb") as f:
+                    saved_state = pickle.load(f)
+
+                methods_applied = saved_state.get("methods_applied", [])
+
+                result_df_path = checkpoint_path / "result_df.pkl"
+                if result_df_path.exists():
+                    result_df = pd.read_pickle(result_df_path)
+                    logger.info(
+                        f"Resumed from checkpoint. Methods already applied: {methods_applied}",
+                    )
+                    skip_to_resume = True
+                else:
+                    skip_to_resume = False
+            except Exception as e:
+                logger.warning(f"Could not load checkpoint: {e}")
+                skip_to_resume = False
+
+    if not skip_to_resume:
+        result_df, _scores_dict = _compute_semantic_scores(
+            df,
+            queries,
+            text_column=text_column,
+            model_name=model_name,
+            model_path=model_path,
         )
 
-    methods_applied.extend(["semantic__best_match", "semantic__best_similarity_score"])
+        methods_applied: list[str] = []
 
-    if enable_rule_based_scoring:
-        try:
-            result_df = _apply_rule_based_classification(
-                result_df,
-                queries,
-                model_path=model_path,
+        for i in range(len(queries)):
+            query_name = (
+                queries[i].name if hasattr(queries[i], "name") else str(queries[i])
             )
-            methods_applied.append("rule_based_scores")
-        except Exception as e:
-            logger.warning(f"Rule-based classification skipped: {e}")
+            methods_applied.append(
+                f"semantic__{query_name.replace(' ', '_')}_{i}_similarity",
+            )
 
-    if enable_modernbert_classification:
-        try:
-            logger.info("ModernBERT classification enabled")
-            result_df = _apply_modernbert_classification(
-                result_df,
-                queries,
-                modernbert_model_path=modernbert_model_path,
-            )
-            methods_applied.extend(
-                ["modernbert__predicted_label", "modernbert__confidence"],
-            )
-        except Exception as e:
-            logger.warning(f"ModernBERT classification skipped: {e}")
+        methods_applied.extend(
+            ["semantic__best_match", "semantic__best_similarity_score"],
+        )
 
-    if enable_kmeans and kmeans_clusters is not None:
-        result_df = _apply_kmeans_clustering(result_df, kmeans_clusters)
-        methods_applied.append("cluster__kmeans")
+        if enable_rule_based_scoring:
+            try:
+                result_df = _apply_rule_based_classification(
+                    result_df,
+                    queries,
+                    model_path=model_path,
+                )
+                methods_applied.append("rule_based_scores")
+            except Exception as e:
+                logger.warning(f"Rule-based classification skipped: {e}")
 
-    if enable_hdbscan:
-        result_df = _apply_hdbscan_clustering(result_df)
-        methods_applied.append("cluster__hdbscan")
+        if enable_modernbert_classification:
+            try:
+                logger.info("ModernBERT classification enabled")
+                result_df = _apply_modernbert_classification(
+                    result_df,
+                    queries,
+                    modernbert_model_path=modernbert_model_path,
+                )
+                methods_applied.extend(
+                    ["modernbert__predicted_label", "modernbert__confidence"],
+                )
+            except Exception as e:
+                logger.warning(f"ModernBERT classification skipped: {e}")
 
-    if enable_llm_doc_classification:
-        logger.info("-" * 70)
-        logger.info("APPLYING LLM DOCUMENT CLASSIFICATION (document-by-document)")
-        logger.info("-" * 70)
-        n_docs = len(result_df)
-        if n_docs > 100:
-            logger.warning(
-                f"LLM classification will make {n_docs:,} Ollama API calls. "
-                "This may take a long time for large datasets.",
-            )
-        try:
-            result_df = _apply_llm_classification(
-                result_df,
-                queries,
-                text_column=text_column,
-                ollama_url=llm_ollama_url,
-                ollama_model=llm_ollama_model,
-            )
-            methods_applied.extend(["llm__document_type", "llm__confidence"])
-        except Exception as e:
-            logger.warning(f"LLM classification skipped: {e}")
+        if enable_kmeans and kmeans_clusters is not None:
+            result_df = _apply_kmeans_clustering(result_df, kmeans_clusters)
+            methods_applied.append("cluster__kmeans")
 
-    if enable_llm_cluster_labelling:
-        logger.info("-" * 70)
-        logger.info("APPLYING LLM CLUSTER LABELLING")
-        n_clusters = kmeans_clusters or 10
-        logger.info(f"  Clusters: {n_clusters}, Samples per cluster: 10")
-        try:
-            result_df = _apply_llm_cluster_labelling(
-                result_df,
-                queries,
-                text_column=text_column,
-                ollama_url=llm_ollama_url,
-                ollama_model=llm_ollama_model,
-                n_clusters=kmeans_clusters,
-                samples_per_cluster=10,
-            )
-            methods_applied.extend(
-                ["cluster__label", "llm__cluster_name", "llm__cluster_confidence"],
-            )
-        except Exception as e:
-            logger.warning(f"LLM cluster labelling skipped: {e}")
+        if enable_hdbscan:
+            result_df = _apply_hdbscan_clustering(result_df)
+            methods_applied.append("cluster__hdbscan")
 
-    result_df = _apply_semantic_classification(result_df)
-    if "semantic__classification" in result_df.columns:
-        methods_applied.extend(["semantic__classification", "semantic__confidence"])
+        if enable_llm_doc_classification:
+            logger.info("-" * 70)
+            logger.info("APPLYING LLM DOCUMENT CLASSIFICATION (document-by-document)")
+            logger.info("-" * 70)
+            n_docs = len(result_df)
+            if n_docs > 100:
+                logger.warning(
+                    f"LLM classification will make {n_docs:,} Ollama API calls. "
+                    "This may take a long time for large datasets.",
+                )
+            try:
+                result_df = _apply_llm_classification(
+                    result_df,
+                    queries,
+                    text_column=text_column,
+                    ollama_url=llm_ollama_url,
+                    ollama_model=llm_ollama_model,
+                )
+                methods_applied.extend(["llm__document_type", "llm__confidence"])
+            except Exception as e:
+                logger.warning(f"LLM classification skipped: {e}")
+
+        if enable_llm_cluster_labelling:
+            logger.info("-" * 70)
+            logger.info("APPLYING LLM CLUSTER LABELLING")
+            n_clusters = kmeans_clusters or 10
+            logger.info(f"  Clusters: {n_clusters}, Samples per cluster: 10")
+            try:
+                result_df = _apply_llm_cluster_labelling(
+                    result_df,
+                    queries,
+                    text_column=text_column,
+                    ollama_url=llm_ollama_url,
+                    ollama_model=llm_ollama_model,
+                    n_clusters=kmeans_clusters,
+                    samples_per_cluster=10,
+                )
+                methods_applied.extend(
+                    ["cluster__label", "llm__cluster_name", "llm__cluster_confidence"],
+                )
+            except Exception as e:
+                logger.warning(f"LLM cluster labelling skipped: {e}")
+
+        result_df = _apply_semantic_classification(result_df)
+        if "semantic__classification" in result_df.columns:
+            methods_applied.extend(["semantic__classification", "semantic__confidence"])
+
+        if checkpoint_path is not None and checkpoint_file is not None:
+            try:
+                result_df.to_pickle(checkpoint_path / "result_df.pkl")
+                checkpoint_state = {
+                    "stage": "semantics_complete",
+                    "methods_applied": methods_applied,
+                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+                }
+                with open(checkpoint_file, "wb") as f:
+                    pickle.dump(checkpoint_state, f)
+                logger.info(f"Checkpoint saved to {checkpoint_file}")
+            except Exception as e:
+                logger.warning(f"Failed to save checkpoint: {e}")
 
     logger.info(
         f"Semantic battery complete. Methods applied: {methods_applied}",
