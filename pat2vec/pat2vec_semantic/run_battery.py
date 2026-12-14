@@ -675,7 +675,8 @@ def run_semantic_battery(
     result_df = run_semantic_battery(
         dfd,
         queries,
-        model_path="/home/user/models/medembed-small-v0.1",
+        # Example: Set model_path="/path/to/your/model" for specific MedCAT/transformer models
+        # model_path="/home/user/models/medembed-small-v0.1",
 
         # Clustering (no Ollama needed)
         enable_kmeans=True,           # Enable K-means clustering

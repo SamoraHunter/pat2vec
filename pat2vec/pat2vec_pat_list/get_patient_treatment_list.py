@@ -243,7 +243,7 @@ def generate_control_list(
     # Get control docs default 1:1
 
     all_idcodes = pd.read_csv(all_epr_patient_list_path)["client_idcode"]
-    # all_idcodes = pd.read_csv('/home/cogstack/samora/_data/gloabl_files/all_client_idcodes_epr_unique.csv')['client_idcode']
+    # all_idcodes = pd.read_csv('/path/to/your/all_client_idcodes.csv')['client_idcode']
 
     full_control_client_id_list = list(set(all_idcodes) - set(treatment_client_id_list))
     full_control_client_id_list.sort()  # ensure sort for repeatability

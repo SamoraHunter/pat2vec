@@ -1,5 +1,7 @@
 """Chunk-level semantic retrieval for evidence extraction from long documents."""
 
+import os
+from pathlib import Path
 from typing import Any
 
 import numpy as np
