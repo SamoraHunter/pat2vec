@@ -39,7 +39,6 @@ Patient Data Retrieval
    pat2vec.get_appointments
    pat2vec.get_bed
    pat2vec.get_current_pat_bloods
-   pat2vec.get_smoking
    pat2vec.get_demographics3
    pat2vec.get_demo
    pat2vec.get_covid
