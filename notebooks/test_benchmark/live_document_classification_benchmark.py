@@ -8,7 +8,7 @@ Usage: Run in a Jupyter notebook or Python script
 
 import os
 
-os.chdir("/workspaces/pat2vec")
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 print(f"Working directory: {os.getcwd()}")
 
 # =============================================================================

@@ -13,7 +13,7 @@ Run with:
     pytest -c /dev/null benchmark/test_document_classification_benchmark.py -v
 
 Or from project root (pat2vec/):
-    PYTHONPATH=/workspaces/pat2vec pytest benchmark/test_document_classification_benchmark.py -v
+    PYTHONPATH=. pytest benchmark/test_document_classification_benchmark.py -v
 """
 
 import sys

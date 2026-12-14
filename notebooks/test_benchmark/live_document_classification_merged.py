@@ -9,7 +9,7 @@ batch processing pipeline.
 
 import os
 
-os.chdir("/workspaces/pat2vec")
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 import pandas as pd
 
