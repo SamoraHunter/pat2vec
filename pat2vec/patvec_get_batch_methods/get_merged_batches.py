@@ -193,9 +193,19 @@ def split_and_save_csv(
     # Create a partial function to fix the save_folder argument
     worker = partial(save_group, save_folder=save_folder)
 
-    # Process groups in parallel
+    _logger.info(
+        f"Splitting {len(groups)} patient files using {num_processes} processes...",
+    )
+
+    # Process groups in parallel with progress bar
     with Pool(processes=num_processes) as pool:
-        pool.map(worker, groups)
+        list(
+            tqdm.tqdm(
+                pool.imap(worker, groups),
+                total=len(groups),
+                desc="Saving patient CSVs",
+            ),
+        )
 
 
 # Example usage:
