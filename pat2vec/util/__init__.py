@@ -5,6 +5,7 @@ from pat2vec.util.batch_factory import (
     create_empty_reports_batch,
     create_empty_textual_obs_batch,
 )
+from pat2vec.util.database_exporter import DatabaseExporter, ExportConfig
 from pat2vec.util.database_migrations import MigrationManager, run_migrations
 from pat2vec.util.health_check import (
     DatabaseHealthChecker,
@@ -40,8 +41,10 @@ from pat2vec.util.time_series import (
 )
 
 __all__ = [
+    "DatabaseExporter",
     "DatabaseHealthChecker",
     "ElasticsearchHealthChecker",
+    "ExportConfig",
     "HealthCheckManager",
     "HealthCheckResult",
     "HealthStatus",
