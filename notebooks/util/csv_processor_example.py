@@ -6,6 +6,7 @@ This script processes sample data and demonstrates all features.
 
 import sys
 from pathlib import Path
+
 import pandas as pd
 
 # Add parent directory to path for imports

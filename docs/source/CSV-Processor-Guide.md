@@ -102,7 +102,7 @@ pat2vec csv-processor input/ --strategy-file config.json
 ### schema.sql
 SQL DDL for creating tables with all column types and constraints.
 
-### schema.json  
+### schema.json
 Detailed metadata including row counts, duplicate counts, and column definitions.
 
 ## Implementation Summary
