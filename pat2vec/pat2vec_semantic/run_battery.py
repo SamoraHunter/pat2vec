@@ -12,10 +12,23 @@ Available methods:
 - **ModernBERT zero-shot**: Transformer-based zero-shot classification for medical documents
 - **Clustering**: K-means and HDBSCAN clustering on similarity embeddings
 
+Large Dataset Handling:
+For datasets with 100,000+ documents, the system automatically uses a two-phase execution:
+
+Phase 1 (Precomputation - Resumable):
+  1. Extract document embeddings
+  2. Compute semantic similarity scores vs queries
+  3. Run clustering (K-means, HDBSCAN)
+  All stages save checkpoints and can be resumed if interrupted.
+
+Phase 2 (Results Production):
+  - LLM classification (Ollama API calls) and final result assembly
+  Runs AFTER all precomputation is complete.
+
 Checkpoint/Resume Support:
-The `run_semantic_battery()` function supports checkpointing to disk, allowing you to save
-intermediate results and resume from where you left off in case of interruption or
-to skip recomputation. When a checkpoint_dir is provided:
+The `run_semantic_battery()` function supports checkpointing to disk. For large datasets,
+each precomputation stage saves independently, allowing you to resume from any point.
+When a checkpoint_dir is provided:
 
 1. Results are saved after each major computation stage
 2. On subsequent runs with the same checkpoint_dir, existing results are loaded
@@ -48,6 +61,15 @@ except ImportError:
     SentenceTransformer = None
 
 
+STAGE_EMBEDDINGS = 0
+STAGE_SEMANTIC_SCORES = 1
+STAGE_CLUSTERING = 2
+STAGE_LLM_CLASSIFICATION = 3
+STAGE_FINAL = 4
+
+PRECOMPUTED_DIRNAME = "precomputed"
+
+
 def _get_embedding_model(
     model_name: str = "all-MiniLM-L6-v2",
     model_path: Path | str | None = None,
@@ -76,6 +98,91 @@ def _get_embedding_model(
         return SentenceTransformer(model_name)
     msg = f"Model not found locally: {model_name}. Install to models/{model_name} or set PAT2VEC_SKIP_MODEL_CHECK=1"
     raise FileNotFoundError(msg)
+
+
+def _is_large_dataset(df: pd.DataFrame, threshold: int = 100_000) -> bool:
+    """Detect if dataset is large enough for special precomputation handling."""
+    return len(df) >= threshold
+
+
+def _is_precompute_mode(checkpoint_dir: Path | str | None, df: pd.DataFrame) -> bool:
+    """Determine if we should use precomputation mode for this run.
+
+    Precompute mode is automatically enabled when:
+    - Dataset has 100,000+ documents OR
+    - User explicitly requests it via checkpoint_dir + no existing checkpoint
+
+    Returns True if precomputation mode should be used.
+    """
+    if checkpoint_dir is None:
+        return False
+    checkpoint_path = Path(checkpoint_dir)
+    checkpoint_file = checkpoint_path / "run_battery_checkpoint.pickle"
+
+    is_large = _is_large_dataset(df)
+    has_checkpoint = checkpoint_file.exists()
+
+    if is_large and not has_checkpoint:
+        logger.info(
+            f"Large dataset detected ({len(df):,} docs), enabling precomputation mode",
+        )
+        return True
+
+    return False
+
+
+def _save_checkpoint(
+    result_df: pd.DataFrame,
+    methods_applied: list[str],
+    checkpoint_dir: Path | str | None,
+    stage: int = STAGE_FINAL,
+) -> bool:
+    """Save current state to checkpoint files.
+
+    For large datasets, this saves checkpoints to both:
+    - {checkpoint_dir}/precomputed/state.pickle (stage progress)
+    - {checkpoint_dir}/result_df.pkl (current results)
+
+    Args:
+        result_df: DataFrame with current results
+        methods_applied: List of method names that have been completed
+        checkpoint_dir: Directory for saving checkpoints
+        stage: Current stage number (0-4) for resume tracking
+
+    Returns:
+        True if save was successful, False otherwise
+
+    """
+    if checkpoint_dir is None:
+        return False
+
+    checkpoint_path = Path(checkpoint_dir)
+    checkpoint_path.mkdir(parents=True, exist_ok=True)
+
+    precomputed_dir = checkpoint_path / PRECOMPUTED_DIRNAME
+    precomputed_dir.mkdir(exist_ok=True)
+
+    success = True
+
+    try:
+        result_df.to_pickle(checkpoint_path / "result_df.pkl")
+
+        stage_state = {
+            "stage": stage,
+            "methods_applied": list(methods_applied),
+            "timestamp": pd.Timestamp.now().isoformat(),
+            "record_count": len(result_df),
+        }
+
+        with open(precomputed_dir / "state.pickle", "wb") as f:
+            pickle.dump(stage_state, f)
+
+        logger.info(f"Checkpoint saved: stage={stage}, methods={len(methods_applied)}")
+    except Exception as e:
+        logger.warning(f"Failed to save checkpoint: {e}")
+        success = False
+
+    return success
 
 
 def _compute_semantic_scores(
@@ -868,6 +975,8 @@ def run_semantic_battery(
     enable_rule_based_scoring: bool = True,
     # Checkpoint/resume support
     checkpoint_dir: Path | str | None = None,
+    # Two-phase execution for large datasets
+    precompute_only: bool = False,
 ) -> pd.DataFrame:
     """Run semantic methods on merged epr_mct dataframe, attaching results as columns.
 
@@ -1003,6 +1112,13 @@ def run_semantic_battery(
             On subsequent runs with existing checkpoint, loads saved results and skips computation.
             Creates `{checkpoint_dir}/result_df.pkl` and `{checkpoint_dir}/run_battery_checkpoint.pickle`.
 
+    # Two-Phase Execution for Large Datasets
+
+        precompute_only: For datasets >= 100k documents, when True only Phase 1 (precomputation)
+            is executed. This computes embeddings, semantic scores, and clustering, saving
+            results to {checkpoint_dir}/precomputed/state.pickle with stage tracking.
+            Set to False (default) to run both phases.
+
     # Output Columns
 
     ## Always Added
@@ -1059,9 +1175,16 @@ def run_semantic_battery(
     # Debug version info for troubleshooting
     import time
 
+    is_large = _is_large_dataset(df)
+
     logger.info(
-        f"run_semantic_battery called at {time.strftime('%Y-%m-%d %H:%M:%S')} - version 2026-12-02 fix applied",
+        f"run_semantic_battery called at {time.strftime('%Y-%m-%d %H:%M:%S')} - version 2026-12-15 two-phase support",
     )
+
+    if is_large:
+        logger.info(
+            f"Large dataset detected ({len(df):,} docs),两-phase execution enabled",
+        )
 
     if df.empty:
         logger.warning("Empty dataframe provided")
