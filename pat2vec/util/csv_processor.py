@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from typing import ClassVar
 
 import pandas as pd
 
@@ -285,7 +286,7 @@ def detect_strategy(df: pd.DataFrame, filename: str) -> PKStrategy:
 class SchemaGenerator:
     """Generate SQL DDL and JSON schema from DataFrames."""
 
-    TYPE_MAP = {
+    TYPE_MAP: ClassVar[dict[str, str]] = {
         "int64": "BIGINT",
         "int32": "INTEGER",
         "float64": "DOUBLE PRECISION",
@@ -295,7 +296,7 @@ class SchemaGenerator:
         "datetime64[ns]": "TIMESTAMP",
     }
 
-    TIMESTAMP_COLS = {
+    TIMESTAMP_COLS: ClassVar[set[str]] = {
         "updatetime",
         "updatetime_x",
         "updatetime_y",
@@ -309,7 +310,7 @@ class SchemaGenerator:
         "dt",
     }
 
-    GUID_COLS = {
+    GUID_COLS: ClassVar[set[str]] = {
         "document_guid",
         "observation_guid",
         "basicobs_guid",
@@ -320,7 +321,7 @@ class SchemaGenerator:
         "visit_guid",
     }
 
-    STRATEGY_TYPE_MAP = {
+    STRATEGY_TYPE_MAP: ClassVar[dict[type, str]] = {
         DirectPKStrategy: "direct",
         ConcatHashStrategy: "concat_hash",
         GUIDHashStrategy: "guid_hash",
