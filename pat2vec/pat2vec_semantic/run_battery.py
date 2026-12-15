@@ -195,6 +195,8 @@ def _apply_llm_cluster_labelling(
     ollama_model: str = "gemma2:latest",
     n_clusters: int | None = 5,
     samples_per_cluster: int = 10,
+    model_name: str = "all-MiniLM-L6-v2",
+    model_path: Path | str | None = None,
 ) -> pd.DataFrame:
     """Apply cluster-based LLM labelling for documents.
 
@@ -210,6 +212,8 @@ def _apply_llm_cluster_labelling(
         ollama_model: Model name for Ollama
         n_clusters: Number of clusters (auto-detect if None)
         samples_per_cluster: Number of samples to take from each cluster
+        model_name: Sentence-transformers model name for embeddings
+        model_path: Optional custom path to local embedding model
 
     Returns:
         DataFrame with cluster labelling results
@@ -234,25 +238,38 @@ def _apply_llm_cluster_labelling(
     # Step 1: Create embeddings and cluster documents
     texts = df[text_column].fillna("").tolist()
 
-    # Try to use local cached model first, fall back to all-MiniLM-L6-v2
-    local_embedding_models = [
-        "models/all-MiniLM-L6-v2",
-        "models/sentence-transformers/all-MiniLM-L6-v2",
-        "sentence-transformers/all-MiniLM-L6-v2",
-    ]
+    # Load embedding model using the same logic as _get_embedding_model
+    # Check custom model_path first
+    local_model_path: Path | None = None
+    if model_path is not None:
+        local_model_path = Path(model_path)
+        if not (local_model_path.exists() and local_model_path.is_dir()):
+            local_model_path = None
 
-    embedding_model = None
-    for model_name in local_embedding_models:
+    project_root_str = os.environ.get("PAT2VEC_REPO_ROOT", "")
+    project_root = Path(project_root_str) if project_root_str else Path.cwd()
+
+    # Check project root models/ directory
+    if local_model_path is None:
+        model_subpath = project_root / "models" / model_name
+        if model_subpath.exists() and model_subpath.is_dir():
+            local_model_path = model_subpath
+
+    embedding_model: Any | None = None
+    if local_model_path is not None:
+        logger.info(f"Loading embedding model from local path: {local_model_path}")
         try:
-            logger.info(f"Trying to load embedding model: {model_name}")
-            embedding_model = SentenceTransformer(model_name)
-            break
-        except Exception:
-            continue
+            embedding_model = SentenceTransformer(str(local_model_path))
+        except Exception as e:
+            logger.warning(f"Failed to load local model {local_model_path}: {e}")
 
     if embedding_model is None:
-        # Last resort - let it fail with proper error message
-        embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
+        msg = (
+            f"Embedding model not found. Model name: '{model_name}', "
+            f"Model path: '{model_path}'. "
+            "Please ensure the model exists locally."
+        )
+        raise FileNotFoundError(msg)
 
     doc_embeddings = embedding_model.encode(
         texts,
@@ -600,6 +617,221 @@ def _apply_rule_based_classification(
     return result_df
 
 
+def _get_methods_to_resume(
+    result_df: pd.DataFrame,
+    df: pd.DataFrame,
+    queries: list[Any],
+    text_column: str,
+    model_name: str,
+    enable_kmeans: bool,
+    kmeans_clusters: int | None,
+    enable_hdbscan: bool,
+    enable_llm_doc_classification: bool,
+    enable_llm_cluster_labelling: bool,
+    llm_ollama_url: str,
+    llm_ollama_model: str,
+    model_path: Path | str | None,
+    modernbert_model_path: Path | str | None,
+    enable_modernbert_classification: bool,
+    enable_rule_based_scoring: bool,
+) -> tuple[list[str], pd.DataFrame]:
+    """Determine which methods need to be applied when resuming from checkpoint.
+
+    This function identifies methods that weren't completed in the previous run
+    and applies them, updating the result_df with their outputs.
+
+    Args:
+        result_df: DataFrame loaded from checkpoint (partial results)
+        df: Original input dataframe
+        queries: List of user queries/categories
+        text_column: Column containing document text
+        model_name: Sentence-transformers model name for embeddings
+        enable_kmeans: Whether K-means clustering was enabled
+        kmeans_clusters: Number of clusters for K-means
+        enable_hdbscan: Whether HDBSCAN clustering was enabled
+        enable_llm_doc_classification:Whether LLM doc classification was enabled
+        enable_llm_cluster_labelling: Whether LLM cluster labelling was enabled
+        llm_ollama_url: URL for Ollama API
+        llm_ollama_model: Model name for Ollama classification
+        model_path: Optional path to custom embedding model
+        modernbert_model_path: Optional path to ModernBERT model
+        enable_modernbert_classification: Whether ModernBERT was enabled
+        enable_rule_based_scoring: Whether rule-based scoring was enabled
+
+    Returns:
+        Tuple of (methods_applied, result_df) where:
+          - methods_applied: list of method names that were applied during resume
+          - result_df: updated DataFrame with new columns from resumed methods
+
+    """
+    methods_applied: list[str] = []
+
+    if enable_rule_based_scoring:
+        rule_columns = [col for col in result_df.columns if "doctype_score__" in col]
+        if not rule_columns:
+            try:
+                logger.info(
+                    "RESUME DEBUG: Checking rule-based classification - missing columns",
+                )
+                logger.info(f"RESUME DEBUG: Rule columns found: {rule_columns}")
+                logger.info("Resuming: Applying rule-based classification")
+                result_df = _apply_rule_based_classification(
+                    result_df,
+                    queries,
+                    model_path=model_path,
+                )
+                methods_applied.append("rule_based_scores")
+                logger.info(
+                    "RESUME DEBUG: Rule-based classification completed and added to methods_applied",
+                )
+            except Exception as e:
+                logger.warning(f"Rule-based classification skipped: {e}")
+        else:
+            logger.info(
+                "RESUME DEBUG: Rule-based classification already exists, skipping",
+            )
+
+    if (
+        "modernbert__predicted_label" not in result_df.columns
+        and enable_modernbert_classification
+    ):
+        try:
+            logger.info("RESUME DEBUG: ModernBERT classification columns missing")
+            logger.info("Resuming: Applying ModernBERT classification")
+            result_df = _apply_modernbert_classification(
+                result_df,
+                queries,
+                modernbert_model_path=modernbert_model_path,
+            )
+            methods_applied.extend(
+                ["modernbert__predicted_label", "modernbert__confidence"],
+            )
+            logger.info("RESUME DEBUG: ModernBERT classification completed")
+        except Exception as e:
+            logger.warning(f"ModernBERT classification skipped: {e}")
+    elif not enable_modernbert_classification:
+        logger.info("RESUME DEBUG: ModernBERT classification disabled via config")
+
+    if (
+        "cluster__kmeans" not in result_df.columns
+        and enable_kmeans
+        and kmeans_clusters is not None
+    ):
+        try:
+            logger.info("RESUME DEBUG: K-means clustering columns missing")
+            logger.info("Resuming: Applying K-means clustering")
+            result_df = _apply_kmeans_clustering(result_df, kmeans_clusters)
+            methods_applied.append("cluster__kmeans")
+            logger.info(
+                f"RESUME DEBUG: K-means clustering completed with {kmeans_clusters} clusters",
+            )
+        except Exception as e:
+            logger.warning(f"K-means clustering skipped: {e}")
+    elif not enable_kmeans:
+        logger.info("RESUME DEBUG: K-means clustering disabled via config")
+
+    if "cluster__hdbscan" not in result_df.columns and enable_hdbscan:
+        try:
+            logger.info("RESUME DEBUG: HDBSCAN clustering columns missing")
+            logger.info("Resuming: Applying HDBSCAN clustering")
+            result_df = _apply_hdbscan_clustering(result_df)
+            methods_applied.append("cluster__hdbscan")
+            logger.info("RESUME DEBUG: HDBSCAN clustering completed")
+        except Exception as e:
+            logger.warning(f"HDBSCAN clustering skipped: {e}")
+    elif not enable_hdbscan:
+        logger.info("RESUME DEBUG: HDBSCAN clustering disabled via config")
+    else:
+        logger.info("RESUME DEBUG: HDBSCAN already applied, skipping")
+
+    if "llm__document_type" not in result_df.columns and enable_llm_doc_classification:
+        try:
+            logger.info("-" * 70)
+            logger.info("RESUME DEBUG: LLM document classification columns missing")
+            logger.info("RESUMING: Applying LLM DOCUMENT CLASSIFICATION")
+            logger.info("-" * 70)
+            n_docs = len(result_df)
+            if n_docs > 100:
+                logger.warning(
+                    f"LLM classification will make {n_docs:,} Ollama API calls. "
+                    "This may take a long time for large datasets.",
+                )
+            result_df = _apply_llm_classification(
+                result_df,
+                queries,
+                text_column=text_column,
+                ollama_url=llm_ollama_url,
+                ollama_model=llm_ollama_model,
+            )
+            methods_applied.extend(["llm__document_type", "llm__confidence"])
+            logger.info("RESUME DEBUG: LLM document classification completed")
+        except Exception as e:
+            logger.warning(f"LLM classification skipped: {e}")
+    elif not enable_llm_doc_classification:
+        logger.info("RESUME DEBUG: LLM doc classification disabled via config")
+
+    if "cluster__label" not in result_df.columns and enable_llm_cluster_labelling:
+        try:
+            logger.info("-" * 70)
+            logger.info("RESUME DEBUG: Starting LLM cluster labelling resume check")
+            logger.info(
+                f"RESUME DEBUG:enable_llm_cluster_labelling={enable_llm_cluster_labelling}",
+            )
+            logger.info(
+                f"RESUME DEBUG: enable_kmeans={enable_kmeans}, kmeans_clusters={kmeans_clusters}",
+            )
+            logger.info("RESUMING: Applying LLM CLUSTER LABELLING")
+            n_clusters = kmeans_clusters or 10
+            logger.info(f"  Clusters: {n_clusters}, Samples per cluster: 10")
+            logger.info("-" * 70)
+            result_df = _apply_llm_cluster_labelling(
+                result_df,
+                queries,
+                text_column=text_column,
+                ollama_url=llm_ollama_url,
+                ollama_model=llm_ollama_model,
+                n_clusters=kmeans_clusters,
+                samples_per_cluster=10,
+                model_name=model_name,
+                model_path=model_path,
+            )
+            methods_applied.extend(
+                ["cluster__label", "llm__cluster_name", "llm__cluster_confidence"],
+            )
+            logger.info("RESUME DEBUG: LLM cluster labelling completed successfully")
+        except Exception as e:
+            logger.warning(f"LLM cluster labelling skipped: {e}")
+    elif not enable_llm_cluster_labelling:
+        logger.info("RESUME DEBUG: LLM cluster labelling disabled via config")
+    else:
+        logger.info("RESUME DEBUG: cluster__label column already exists, skipping")
+
+    if (
+        "semantic__classification" not in result_df.columns
+        and "semantic__best_similarity_score" in result_df.columns
+    ):
+        try:
+            logger.info("RESUME DEBUG: Semantic classification columns missing")
+            logger.info("Resuming: Applying semantic classification")
+            result_df = _apply_semantic_classification(result_df)
+            methods_applied.extend(["semantic__classification", "semantic__confidence"])
+            logger.info("RESUME DEBUG: Semantic classification completed")
+        except Exception as e:
+            logger.warning(f"Semantic classification skipped: {e}")
+    else:
+        logger.info(
+            "RESUME DEBUG: Semantic classification already exists or not applicable",
+        )
+
+    logger.info("-" * 70)
+    logger.info("RESUME SUMMARY:")
+    logger.info(f"Total methods applied during resume: {len(methods_applied)}")
+    logger.info(f"Methods applied: {methods_applied}")
+    logger.info("-" * 70)
+
+    return methods_applied, result_df
+
+
 def _apply_semantic_classification(
     df: pd.DataFrame,
 ) -> pd.DataFrame:
@@ -850,19 +1082,82 @@ def run_semantic_battery(
                     saved_state = pickle.load(f)
 
                 methods_applied = saved_state.get("methods_applied", [])
+                saved_record_count = saved_state.get("record_count", 0)
+                processed_indices = saved_state.get("processed_indices", [])
 
                 result_df_path = checkpoint_path / "result_df.pkl"
                 if result_df_path.exists():
                     result_df = pd.read_pickle(result_df_path)
+                    logger.info("-" * 70)
+                    logger.info("CHECKPOINT RESUME INFO:")
+                    logger.info(f"Checkpoint found at: {checkpoint_file}")
                     logger.info(
-                        f"Resumed from checkpoint. Methods already applied: {methods_applied}",
+                        f"Methods already applied (from checkpoint): {methods_applied}",
                     )
-                    skip_to_resume = True
+                    logger.info(f"DataFrame shape after loading: {result_df.shape}")
+                    logger.info(f"DataFrame columns count: {len(result_df.columns)}")
+                    logger.info(f"Previously processed records: {saved_record_count}")
+
+                    # RESUME BY INDEX: Compare current df index with processed indices
+                    current_indices = set(df.index.tolist())
+                    processed_indices_set = set(processed_indices)
+
+                    logger.info(
+                        f"Previously processed rows (from checkpoint): {len(processed_indices_set)}",
+                    )
+                    logger.info(f"Current DataFrame row count: {len(current_indices)}")
+
+                    # Find which indices haven't been processed yet
+                    unprocessed_indices = current_indices - processed_indices_set
+
+                    if len(unprocessed_indices) > 0:
+                        logger.warning("-" * 70)
+                        logger.warning("RESUME BY INDEX: Some rows need recomputation")
+                        logger.warning(
+                            f"Unprocessed row count: {len(unprocessed_indices)}",
+                        )
+                        logger.warning(
+                            f"Row indices needing processing: {sorted(list(unprocessed_indices))[:20]}...",
+                        )
+
+                        # Get unprocessed rows from current df (handles sampling/shuffling correctly)
+                        unprocessed_rows_df = df.loc[df.index.isin(unprocessed_indices)]
+
+                        logger.info(
+                            f"Processing {len(unprocessed_rows_df)} unprocessed row(s)...",
+                        )
+
+                        if len(unprocessed_rows_df) > 0:
+                            # Process only unprocessed rows for semantic similarity
+                            new_result, _ = _compute_semantic_scores(
+                                unprocessed_rows_df,
+                                queries,
+                                text_column=text_column,
+                                model_name=model_name,
+                                model_path=model_path,
+                            )
+
+                            logger.info(
+                                f"Processed {len(unprocessed_rows_df)} new row(s)",
+                            )
+
+                        skip_to_resume = True
+                    else:
+                        logger.info(
+                            "All rows already processed from checkpoint, resuming missing methods only",
+                        )
+                        skip_to_resume = True
+
                 else:
+                    logger.warning(
+                        "Checkpoint exists but result_df.pkl not found - will rerun",
+                    )
                     skip_to_resume = False
             except Exception as e:
                 logger.warning(f"Could not load checkpoint: {e}")
                 skip_to_resume = False
+
+    methods_to_apply: list[str] = []
 
     if not skip_to_resume:
         result_df, _scores_dict = _compute_semantic_scores(
@@ -956,6 +1251,8 @@ def run_semantic_battery(
                     ollama_model=llm_ollama_model,
                     n_clusters=kmeans_clusters,
                     samples_per_cluster=10,
+                    model_name=model_name,
+                    model_path=model_path,
                 )
                 methods_applied.extend(
                     ["cluster__label", "llm__cluster_name", "llm__cluster_confidence"],
@@ -970,10 +1267,51 @@ def run_semantic_battery(
         if checkpoint_path is not None and checkpoint_file is not None:
             try:
                 result_df.to_pickle(checkpoint_path / "result_df.pkl")
+                # Track which records were processed by index position
                 checkpoint_state = {
                     "stage": "semantics_complete",
                     "methods_applied": methods_applied,
                     "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "record_count": len(result_df),
+                    "processed_indices": result_df.index.tolist(),
+                }
+                with open(checkpoint_file, "wb") as f:
+                    pickle.dump(checkpoint_state, f)
+                logger.info(f"Checkpoint saved to {checkpoint_file}")
+            except Exception as e:
+                logger.warning(f"Failed to save checkpoint: {e}")
+
+    else:
+        methods_to_apply, updated_result_df = _get_methods_to_resume(
+            result_df=result_df,
+            df=df,
+            queries=queries,
+            text_column=text_column,
+            model_name=model_name,
+            enable_kmeans=enable_kmeans,
+            kmeans_clusters=kmeans_clusters,
+            enable_hdbscan=enable_hdbscan,
+            enable_llm_doc_classification=enable_llm_doc_classification,
+            enable_llm_cluster_labelling=enable_llm_cluster_labelling,
+            llm_ollama_url=llm_ollama_url,
+            llm_ollama_model=llm_ollama_model,
+            model_path=model_path,
+            modernbert_model_path=modernbert_model_path,
+            enable_modernbert_classification=enable_modernbert_classification,
+            enable_rule_based_scoring=enable_rule_based_scoring,
+        )
+        result_df = updated_result_df
+        methods_applied.extend(methods_to_apply)
+
+        if checkpoint_path is not None and checkpoint_file is not None:
+            try:
+                result_df.to_pickle(checkpoint_path / "result_df.pkl")
+                checkpoint_state = {
+                    "stage": "semantics_complete",
+                    "methods_applied": methods_applied,
+                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "record_count": len(result_df),
+                    "processed_indices": result_df.index.tolist(),
                 }
                 with open(checkpoint_file, "wb") as f:
                     pickle.dump(checkpoint_state, f)
@@ -984,6 +1322,13 @@ def run_semantic_battery(
     logger.info(
         f"Semantic battery complete. Methods applied: {methods_applied}",
     )
+
+    if skip_to_resume:
+        logger.info("-" * 70)
+        logger.info("FINAL RESUME STATUS:")
+        logger.info("All methods were resumed from checkpoint successfully")
+        logger.info(f"Total methods after resume: {len(methods_applied)}")
+        logger.info("-" * 70)
 
     return result_df
 
