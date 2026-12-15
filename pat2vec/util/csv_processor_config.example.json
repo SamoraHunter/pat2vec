@@ -1,0 +1,58 @@
+{
+    "configuration": {
+        "description": "CSV Processor Configuration File",
+        "version": "1.0.0",
+    },
+    "input_settings": {
+        "input_folder": "/path/to/input/folder",
+        "output_folder": "/path/to/output/folder",
+        "drop_full_duplicates": true,
+        "max_rows_sample": 5000,
+    },
+    "pk_strategies": {
+        "bloods_batches.csv": {
+            "type": "concat_hash",
+            "columns": ["clientvisit_serviceguid", "basicobs_itemname_analysed"],
+            "delimiter": "|",
+        },
+        "covid_search_results.csv": {
+            "type": "direct",
+            "column": "clientvisit_visitidcode",
+        },
+        "documents_search_results_anonymized.csv": {
+            "type": "guid_hash",
+            "columns": [
+                "document_guid",
+                "observation_guid",
+                "basicobs_guid",
+                "clientvisit_serviceguid",
+            ],
+            "group_by": "document_guid",
+        },
+        "ascribe_translog_mapped.csv": {
+            "type": "patient_time",
+            "patient_column": "client_idcode",
+            "time_column": "logdatetime",
+        },
+    },
+    "time_column_overrides": {"covid_search_results.csv": "basicobs_entered"},
+    "output_settings": {"generate_sql": true, "generate_json": true},
+    "column_type_mappings": {
+        "timestamp_columns": [
+            "updatetime",
+            "updatetime_x",
+            "updatetime_y",
+            "basicobs_entered",
+            "observationdocument_recordeddtm",
+            "logdatetime",
+        ],
+        "guid_columns": [
+            "document_guid",
+            "observation_guid",
+            "basicobs_guid",
+            "clientvisit_serviceguid",
+            "client_universalnumber",
+            "client_idcode",
+        ],
+    },
+}

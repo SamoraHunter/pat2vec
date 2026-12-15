@@ -1071,6 +1071,12 @@ def run_semantic_battery(
     checkpoint_file = None
     skip_to_resume = False
 
+    resume_stats = {
+        "skipped": [],
+        "recomputed": [],
+        "cost_estimate": 0,
+    }
+
     if checkpoint_dir is not None:
         checkpoint_path = Path(checkpoint_dir)
         checkpoint_path.mkdir(parents=True, exist_ok=True)
@@ -1098,55 +1104,99 @@ def run_semantic_battery(
                     logger.info(f"DataFrame columns count: {len(result_df.columns)}")
                     logger.info(f"Previously processed records: {saved_record_count}")
 
-                    # RESUME BY INDEX: Compare current df index with processed indices
-                    current_indices = set(df.index.tolist())
-                    processed_indices_set = set(processed_indices)
+                    resume_stats["skipped"] = methods_applied.copy()
 
-                    logger.info(
-                        f"Previously processed rows (from checkpoint): {len(processed_indices_set)}",
-                    )
-                    logger.info(f"Current DataFrame row count: {len(current_indices)}")
-
-                    # Find which indices haven't been processed yet
-                    unprocessed_indices = current_indices - processed_indices_set
-
-                    if len(unprocessed_indices) > 0:
-                        logger.warning("-" * 70)
-                        logger.warning("RESUME BY INDEX: Some rows need recomputation")
+                    # Validate DataFrame compatibility
+                    if len(df) != len(result_df):
                         logger.warning(
-                            f"Unprocessed row count: {len(unprocessed_indices)}",
+                            f"DataFrame size changed! Original: {len(result_df)}, New: {len(df)}",
                         )
+                        logger.info(
+                            "Recomputing all methods due to incompatible dataframe",
+                        )
+                        skip_to_resume = False
+                    elif not set(result_df.index).issubset(set(df.index)):
                         logger.warning(
-                            f"Row indices needing processing: {sorted(list(unprocessed_indices))[:20]}...",
+                            "Current DataFrame doesn't contain all previous indices. Will recompute.",
                         )
-
-                        # Get unprocessed rows from current df (handles sampling/shuffling correctly)
-                        unprocessed_rows_df = df.loc[df.index.isin(unprocessed_indices)]
+                        skip_to_resume = False
+                    else:
+                        # RESUME BY INDEX: Compare current df index with processed indices
+                        current_indices = set(df.index.tolist())
+                        processed_indices_set = set(processed_indices)
 
                         logger.info(
-                            f"Processing {len(unprocessed_rows_df)} unprocessed row(s)...",
+                            f"Previously processed rows (from checkpoint): {len(processed_indices_set)}",
+                        )
+                        logger.info(
+                            f"Current DataFrame row count: {len(current_indices)}",
                         )
 
-                        if len(unprocessed_rows_df) > 0:
-                            # Process only unprocessed rows for semantic similarity
-                            new_result, _ = _compute_semantic_scores(
-                                unprocessed_rows_df,
-                                queries,
-                                text_column=text_column,
-                                model_name=model_name,
-                                model_path=model_path,
+                        # Find which indices haven't been processed yet
+                        unprocessed_indices = current_indices - processed_indices_set
+
+                        if len(unprocessed_indices) > 0:
+                            logger.warning("-" * 70)
+                            logger.warning(
+                                "RESUME BY INDEX: Some rows need recomputation",
                             )
+                            logger.warning(
+                                f"Unprocessed row count: {len(unprocessed_indices)}",
+                            )
+                            logger.warning(
+                                f"Row indices needing processing: {sorted(unprocessed_indices)[:20]}...",
+                            )
+
+                            # Get unprocessed rows from current df (handles sampling/shuffling correctly)
+                            unprocessed_rows_df = df.loc[
+                                df.index.isin(unprocessed_indices)
+                            ]
 
                             logger.info(
-                                f"Processed {len(unprocessed_rows_df)} new row(s)",
+                                f"Processing {len(unprocessed_rows_df)} unprocessed row(s)...",
                             )
 
-                        skip_to_resume = True
-                    else:
-                        logger.info(
-                            "All rows already processed from checkpoint, resuming missing methods only",
-                        )
-                        skip_to_resume = True
+                            if len(unprocessed_rows_df) > 0:
+                                # Process only unprocessed rows for semantic similarity
+                                new_result, _ = _compute_semantic_scores(
+                                    unprocessed_rows_df,
+                                    queries,
+                                    text_column=text_column,
+                                    model_name=model_name,
+                                    model_path=model_path,
+                                )
+
+                                logger.info(
+                                    f"Processed {len(unprocessed_rows_df)} new row(s)",
+                                )
+                                resume_stats["recomputed"] = [
+                                    col
+                                    for col in result_df.columns
+                                    if "semantic__" in col and "_similarity" in col
+                                ]
+
+                                # Estimate Ollama cost if LLM methods enabled
+                                if enable_llm_doc_classification:
+                                    # Cost: 1 API call per row (both old and new)
+                                    resume_stats["cost_estimate"] += len(df)
+                                    logger.warning(
+                                        f"LLM document classification will require {len(df):,} Ollama API calls",
+                                    )
+                                elif enable_llm_cluster_labelling:
+                                    # Cost: ~10 samples/cluster * num_clusters
+                                    n_clusters = min(kmeans_clusters or 10, len(df))
+                                    approx_api_calls = n_clusters * 10
+                                    resume_stats["cost_estimate"] += approx_api_calls
+                                    logger.info(
+                                        f"LLM cluster labelling will require ~{approx_api_calls} Ollama API calls",
+                                    )
+
+                            skip_to_resume = True
+                        else:
+                            logger.info(
+                                "All rows already processed from checkpoint, resuming missing methods only",
+                            )
+                            skip_to_resume = True
 
                 else:
                     logger.warning(
@@ -1157,9 +1207,16 @@ def run_semantic_battery(
                 logger.warning(f"Could not load checkpoint: {e}")
                 skip_to_resume = False
 
+    if skip_to_resume and len(unprocessed_indices) > 0:
+        # Merge new semantic results back into result_df for unprocessed rows
+        result_df.update(new_result)
+        skip_to_resume_full = True
+    else:
+        skip_to_resume_full = skip_to_resume
+
     methods_to_apply: list[str] = []
 
-    if not skip_to_resume:
+    if not skip_to_resume_full:
         result_df, _scores_dict = _compute_semantic_scores(
             df,
             queries,
@@ -1323,10 +1380,20 @@ def run_semantic_battery(
         f"Semantic battery complete. Methods applied: {methods_applied}",
     )
 
-    if skip_to_resume:
+    if skip_to_resume_full:
         logger.info("-" * 70)
         logger.info("FINAL RESUME STATUS:")
-        logger.info("All methods were resumed from checkpoint successfully")
+        if len(resume_stats["recomputed"]) > 0:
+            logger.info(
+                f"Skipped methods (from checkpoint): {len(resume_stats['skipped'])}",
+            )
+            logger.info(f"Recomputed columns: {len(resume_stats['recomputed'])}")
+        else:
+            logger.info("All methods resumed from checkpoint successfully")
+        if resume_stats["cost_estimate"] > 0:
+            logger.info(
+                f"Estimated Ollama API calls required: {resume_stats['cost_estimate']:,}",
+            )
         logger.info(f"Total methods after resume: {len(methods_applied)}")
         logger.info("-" * 70)
 

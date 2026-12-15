@@ -68,7 +68,8 @@ all = [
     "pyodbc",
     "python-tds",
     "umls-api",
-    "sdv>=1.9.0"
+    "sdv>=1.9.0",
+    "hdbscan"
 ]
 
 # Development and testing tools

@@ -637,6 +637,152 @@ config = {{
 
 
 @cli.command()
+@click.option(
+    "--input-folder",
+    "-i",
+    required=True,
+    help="Input folder containing CSV files",
+)
+@click.option(
+    "--output-folder",
+    "-o",
+    default=None,
+    help="Output folder for processed files (default: input_folder/with_pks)",
+)
+@click.option(
+    "--strategy-file",
+    "-s",
+    default=None,
+    help="JSON file mapping filenames to PK strategies",
+)
+@click.option(
+    "--time-overrides",
+    "-t",
+    default=None,
+    help="JSON file mapping filenames to time column names",
+)
+@click.option(
+    "-f",
+    "--files",
+    multiple=True,
+    help="Specific files to process (defaults to all .csv)",
+)
+@click.option("-v", "--verbose", is_flag=True, help="Print detailed progress")
+def csv_processor(
+    input_folder: str,
+    output_folder: str | None,
+    strategy_file: str | None,
+    time_overrides: str | None,
+    files: list[str],
+    verbose: bool,
+) -> None:
+    """Process CSV files: add primary keys and generate schema."""
+    console.print(
+        Panel(
+            "[bold blue]pat2vec[/bold blue] - CSV Primary Key Generator",
+            title="CSV Processor",
+            border_style="blue",
+        ),
+    )
+
+    try:
+        import json
+        from pathlib import Path
+
+        from pat2vec.util.csv_processor import (
+            ConcatHashStrategy,
+            CSVProcessor,
+            DirectPKStrategy,
+        )
+
+        # Load strategy overrides if provided
+        pk_strategies = {}
+        if strategy_file:
+            with open(strategy_file) as f:
+                strategies_json = json.load(f)
+
+            for filename, strategy_config in strategies_json.items():
+                strategy_type = strategy_config.get("type")
+
+                if strategy_type == "direct":
+                    pk_strategies[filename] = DirectPKStrategy(
+                        strategy_config["column"],
+                    )
+                elif strategy_type == "concat_hash":
+                    pk_strategies[filename] = ConcatHashStrategy(
+                        strategy_config["columns"],
+                        delimiter=strategy_config.get("delimiter", "|"),
+                    )
+
+        # Load time column overrides
+        time_overrides_dict = {}
+        if time_overrides:
+            with open(time_overrides) as f:
+                time_overrides_dict = json.load(f)
+
+        processor = CSVProcessor(
+            input_folder=input_folder,
+            output_folder=output_folder,
+            pk_strategies=pk_strategies or None,
+            time_column_overrides=time_overrides_dict,
+            drop_full_duplicates=True,
+        )
+
+        # Process files
+        console.print(f"[bold]Input folder:[/bold] {input_folder}")
+        if files:
+            console.print(f"[bold]Files to process:[/bold] {', '.join(files)}")
+        else:
+            console.print(
+                "[bold]Files to process:[/bold] All .csv files in input folder",
+            )
+
+        schema_info = processor.process_all(
+            filenames=list(files) if files else None,
+            verbose=verbose,
+        )
+
+        # Display summary
+        table = Table(title="Processing Summary")
+        table.add_column("Table", style="cyan")
+        table.add_column("Rows", style="green")
+        table.add_column("PK Strategy", style="magenta")
+
+        for table_name, info in schema_info.items():
+            table.add_row(
+                table_name,
+                f"{info['row_count']:,}",
+                info["pk_strategy"],
+            )
+
+        console.print(table)
+
+        console.print(
+            Panel(
+                "[green]✓ CSV processing completed successfully![/green]\n"
+                f"  Tables processed: {len(schema_info)}\n"
+                "  Output files:\n"
+                f"    - Processed CSVs: {processor.output_folder}/\n"
+                f"    - SQL schema: {Path(input_folder) / 'schema.sql'}\n"
+                f"    - JSON schema: {Path(input_folder) / 'schema.json'}",
+                title="Success",
+                border_style="green",
+            ),
+        )
+
+    except Exception as e:
+        console.print(
+            Panel(
+                f"[red]✗ Processing failed:[/red]\n\n{type(e).__name__}: {e!s}\n\n"
+                "See https://samorahunter.github.io/pat2vec/CSV-Processor.html for help",
+                title="Error",
+                border_style="red",
+            ),
+        )
+        sys.exit(2)
+
+
+@cli.command()
 @click.option("--path", "-p", default=".", help="Project directory path")
 def cli_validate_config(path: str) -> None:
     """Validate pat2vec configuration without running processing."""
