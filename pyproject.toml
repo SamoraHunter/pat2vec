@@ -41,6 +41,7 @@ dependencies = [
     "click>=8.1.0", # CLI framework
     "rich>=13.5.0", # Terminal formatting
     "python-pptx>=1.0.0", # For PowerPoint presentation generation (presentation_methods.py)
+    "ipykernel"
 ]
 
 
@@ -53,7 +54,6 @@ Changelog = "https://github.com/SamoraHunter/pat2vec/releases"
 [project.optional-dependencies]
 # Additional packages for the 'all' installation, derived from the full requirements.txt.
 all = [
-    "ipykernel",
     "jupyterlab",
     "lifelines",
     "bokeh",
