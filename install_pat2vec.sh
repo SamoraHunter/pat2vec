@@ -15,24 +15,33 @@ PYPI_MIRROR_URL="${PYPI_MIRROR_URL:-}"
 
 show_help() {
     echo "Usage: ./install_pat2vec.sh [OPTIONS]"
+    echo ""
     echo "Options:"
     echo "  -h, --help                    Show this help message"
-    echo "  -p, --proxy                   Install with proxy support"
-    echo "  --no-clone                    Skip git clone operations"
+    echo "  -p, --proxy                   Install with proxy support (requires INTERNAL_PROXY_HOST and PYPI_MIRROR_URL)"
+    echo "  --no-clone                    Skip git clone operations (snomed_methods repository)"
     echo "  -f, --force                   Remove existing files and perform fresh install"
     echo "  --rebuild                     Rebuild virtual environment even if it exists (requires different Python version)"
     echo "  -a, --all                     Install all components (overrides default lite installation)"
-    echo "  --dev                         Install development dependencies"
+    echo "  --dev                         Install development dependencies (pytest, sphinx, etc.)"
     echo "  --name <name>                 Name for the virtual environment (default: pat2vec_env)"
-    echo "  --global-files-dir <path>     Override the global files directory (default: parent of pat2vec)"
+    echo "  --global-files-dir <path>     Override the global files directory (default: parent of pat2vec repo)"
     echo "  --python <path>               Explicit path to Python interpreter to use"
     echo ""
-    echo "Environment variables:"
+    echo "Environment Variables:"
     echo "  PYTHON_ENV                    Explicit path to Python interpreter (takes precedence over --name, overridden by --python)"
-    echo "  PYPI_MIRROR_URL               Override PyPI mirror URL (default: official PyPI)"
+    echo "  PYPI_MIRROR_URL               PyPI mirror URL for private repositories"
+    echo "  INTERNAL_PROXY_HOST           Proxy host for corporate networks (with -p/--proxy flag)"
+    echo "  INTERNAL_PYPI_MIRROR          Internal PyPI mirror URL (for proxy mode)"
     echo ""
-    echo "Dev container example:"
-    echo "  bash install_pat2vec.sh --dev --name pat2vec_devcontainer --global-files-dir \"\$HOME/.pat2vec_global\""
+    echo "Quick Start Examples:"
+    echo "  Basic install:              bash install_pat2vec.sh"
+    echo "  With proxy support:         export PYPI_MIRROR_URL=https://pypi.company.com/simple && bash install_pat2vec.sh --proxy"
+    echo "  With .env file:             Create .env with PYPI_MIRROR_URL and run: bash install_pat2vec.sh"
+    echo "  Development setup:          bash install_pat2vec.sh --dev"
+    echo "  Full installation:          bash install_pat2vec.sh --all"
+    echo ""
+    echo "For more details, see INSTALL.md in the pat2vec repository."
 }
 
 setup_medcat_models() {
@@ -52,24 +61,23 @@ setup_medcat_models() {
 
 
 copy_credentials() {
-    echo "Starting credentials copy process..."
+    echo "Starting credentials setup process..."
     echo "Target directory: $GLOBAL_FILES_DIR"
 
-    # Always source credentials from within the pat2vec repo itself (SCRIPT_DIR),
-    # not from GLOBAL_FILES_DIR, which may be a custom/separate location.
-    local source_file="$SCRIPT_DIR/pat2vec/util/credentials.py"
+    # Source template from config/credentials_template.py in the pat2vec repo
+    local source_file="$SCRIPT_DIR/config/credentials_template.py"
     local target_file="$GLOBAL_FILES_DIR/credentials.py"
 
-    echo "Looking for credentials at: $source_file"
+    echo "Looking for credentials template at: $source_file"
 
     # Check if source file exists
     if [ ! -f "$source_file" ]; then
-        echo "WARNING: Source credentials file not found at: $source_file"
-        echo "Skipping credentials copy — create $target_file manually if needed."
+        echo "WARNING: Source credentials template not found at: $source_file"
+        echo "Skipping credentials copy — create $target_file manually from the template."
         return 0
     fi
 
-    echo "Source file found at: $source_file"
+    echo "Source template found at: $source_file"
 
     # Check if target file already exists
     if [ -f "$target_file" ]; then
@@ -83,16 +91,17 @@ copy_credentials() {
         fi
     fi
 
-    # Attempt to copy the file
-    echo "Copying credentials file..."
+    # Attempt to copy the template file
+    echo "Copying credentials template..."
     cp "$source_file" "$target_file"
 
     if [ $? -eq 0 ]; then
-        echo "Credentials file copied successfully to: $target_file"
-        echo "IMPORTANT: Make sure to populate the credentials file with your actual credentials!"
+        echo "Credentials template copied successfully to: $target_file"
+        echo ""
+        echo "IMPORTANT: Please edit $target_file and populate it with your actual Elasticsearch credentials!"
         ls -l "$target_file"  # Verify the file exists and show its details
     else
-        echo "ERROR: Failed to copy credentials file"
+        echo "ERROR: Failed to copy credentials template file"
         return 1
     fi
 }
@@ -174,11 +183,26 @@ main() {
 
 (
     # Run in a subshell with -e to exit immediately on error without killing the parent shell.
-    # Source .env file if it exists (for environment variables like INTERNAL_PYPI_MIRROR)
+    #
+    # .env file is loaded FIRST (before argument parsing) using:
+    #   set -a  : Enables "automatic export" of all variables defined in sourced files
+    #   source ./.env : Loads environment variables from the .env file
+    #   set +a  : Disables automatic export after sourcing
+    #
+    # This allows users to define variables WITHOUT using 'export' keyword in their .env file.
+    # Example .env content:
+    #   PYPI_MIRROR_URL=https://pypi.company.com/simple  (no 'export' needed!)
+    #   INTERNAL_PROXY_HOST=proxy.company.com:8080
+    #
     if [ -f ".env" ]; then
+        set -a  # Enable automatic export of new variables defined in sourced file
         source ./.env 2>/dev/null || true
+        set +a  # Disable automatic export after sourcing is complete
     fi
-    set -e
+
+    # Now process command line arguments (.Proxy mode requires env vars to be already loaded)
+
+    set -e  # Exit immediately on error
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
