@@ -7,7 +7,10 @@ name: JupyterHub Simulation
 #   - kernel:  ipykernel registered as "pat2vec_env" for the user
 # The hub itself has no Docker, so Docker-dependent tests are skipped here.
 #
-# Works on GitHub runners, Gitea runners and local `act` (repo is copied in with
+# Skipped on Gitea runners: they have no Docker socket, and the same install/test flow
+# is already exercised directly on the runner by notebook-test.yml (test-github job).
+#
+# Runs on GitHub runners and local `act` (repo is copied in with
 # `docker cp`, so no bind mounts that depend on host paths).
 #
 # act example:
@@ -33,6 +36,7 @@ env:
 
 jobs:
   test-jupyterhub:
+    if: github.server_url == 'https://github.com' || github.server_url == 'https://github'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -97,6 +101,7 @@ jobs:
           export JUPYTER_PORT=8888
           export no_proxy=cogstack-jupyter-hub
           export NO_PROXY=cogstack-jupyter-hub
+          # No proxy in the container, as on the hub
           unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy || true
 
           # The hub has no Docker daemon: mirror what local-setup exports when Docker is unavailable
