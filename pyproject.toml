@@ -53,6 +53,7 @@ Changelog = "https://github.com/SamoraHunter/pat2vec/releases"
 [project.optional-dependencies]
 # Additional packages for the 'all' installation, derived from the full requirements.txt.
 all = [
+    "ipykernel",
     "jupyterlab",
     "lifelines",
     "bokeh",
