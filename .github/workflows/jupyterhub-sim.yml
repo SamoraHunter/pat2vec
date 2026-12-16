@@ -1,0 +1,282 @@
+name: JupyterHub Simulation
+
+# Simulates the CogStack JupyterHub single-user environment:
+#   - image:   cogstacksystems/jupyter-singleuser (Ubuntu 24.04, JupyterLab 4.1.x, system Python 3.11)
+#   - layout:  repo at /home/jovyan/work/gloabl_files/pat2vec, venv named pat2vec_env inside it
+#   - env:     JUPYTERHUB_* variables (dummy values), no_proxy=cogstack-jupyter-hub, no HTTP proxy
+#   - kernel:  ipykernel registered as "pat2vec_env" for the user
+# The hub itself has no Docker, so Docker-dependent tests are skipped here.
+#
+# Works on GitHub runners, Gitea runners and local `act` (repo is copied in with
+# `docker cp`, so no bind mounts that depend on host paths).
+#
+# act example:
+#   act push -W .github/workflows/jupyterhub-sim.yml --job test-jupyterhub \
+#     -P ubuntu-latest=<runner-image> \
+#     --var PYTHON_MIRROR_URL=... --var INTERNAL_PYPI_MIRROR=... --var INTERNAL_DOMAIN=... \
+#     --var INTERNAL_PROXY_HOST=... --var INTERNAL_PROXY_PORT=... -s GITEA_TOKEN
+
+on:
+  push:
+    branches: [main, master, dev]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  JUPYTERHUB_IMAGE: ${{ vars.JUPYTERHUB_IMAGE || 'cogstacksystems/jupyter-singleuser:2.1.0' }}
+  HUB_PROJECT_DIR: /home/jovyan/work/gloabl_files/pat2vec
+  PYTHON_VERSION: ${{ vars.PYTHON_VERSION || '3.10' }}
+
+jobs:
+  test-jupyterhub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      # Same setup the other jobs use: proxy, corp certs, and Python 3.10 from the internal mirror
+      # (downloaded to the runner's toolcache; copied into the hub container below).
+      - name: Run local runner setup
+        id: setup
+        uses: ./.github/actions/local-setup
+        with:
+          gitea-token: ${{ secrets.GITEA_TOKEN }}
+          python-mirror-url: ${{ vars.PYTHON_MIRROR_URL || env.PYTHON_MIRROR_URL }}
+          python-version: ${{ vars.PYTHON_VERSION || env.PYTHON_VERSION }}
+          python-full-version: ${{ vars.PYTHON_FULL_VERSION || '3.10.18' }}
+          internal-proxy-host: ${{ vars.INTERNAL_PROXY_HOST || env.INTERNAL_PROXY_HOST }}
+          internal-proxy-port: ${{ vars.INTERNAL_PROXY_PORT || env.INTERNAL_PROXY_PORT }}
+          internal-domain: ${{ vars.INTERNAL_DOMAIN || env.INTERNAL_DOMAIN }}
+          internal-cert-name: ${{ vars.INTERNAL_CERT_NAME || env.INTERNAL_CERT_NAME }}
+
+      - name: Write in-container script
+        shell: bash
+        run: |
+          cat > "${RUNNER_TEMP}/hub_inner.sh" <<'INNER'
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          # ---- Place repo where it lives on the hub ----
+          mkdir -p "${HUB_PROJECT_DIR}"
+          cp -a /tmp/repo_src/. "${HUB_PROJECT_DIR}/"
+          cd "${HUB_PROJECT_DIR}"
+
+          # ---- CI-network only: trust corporate CA certs if the runner provided any ----
+          # (not part of the hub itself; needed when the CI network intercepts TLS)
+          if [ -d /tmp/corp_certs ] && [ -n "$(ls -A /tmp/corp_certs 2>/dev/null)" ]; then
+            echo "Installing $(ls /tmp/corp_certs | wc -l) corporate cert file(s) into trust store"
+            for f in /tmp/corp_certs/*; do
+              [ -f "$f" ] || continue
+              case "$f" in *.crt|*.pem|*.cer) ;; *) continue ;; esac
+              cp "$f" "/usr/local/share/ca-certificates/corp-$(basename "${f%.*}").crt"
+            done
+            update-ca-certificates >/dev/null
+            export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+            export REQUESTS_CA_BUNDLE=$SSL_CERT_FILE CURL_CA_BUNDLE=$SSL_CERT_FILE PIP_CERT=$SSL_CERT_FILE
+            export NODE_EXTRA_CA_CERTS=$SSL_CERT_FILE
+          else
+            echo "No corporate certs provided; using image trust store"
+          fi
+
+          # ---- Simulated JupyterHub environment (dummy values only) ----
+          export HOME=/home/jovyan
+          export JUPYTERHUB_USER=ci-user
+          export JUPYTERHUB_API_TOKEN=dummy-token-not-a-secret
+          export JUPYTERHUB_API_URL=http://cogstack-jupyter-hub:8081/hub/api
+          export JUPYTERHUB_BASE_URL=/
+          export JUPYTERHUB_SERVICE_PREFIX=/user/ci-user/
+          export JUPYTERHUB_SERVICE_URL=http://0.0.0.0:8888/user/ci-user/
+          export JUPYTERHUB_ROOT_DIR=/home/jovyan/work
+          export JUPYTERHUB_DEFAULT_URL=/lab/
+          export JUPYTER_SERVER_ROOT=/home/jovyan/work
+          export JUPYTER_PORT=8888
+          export no_proxy=cogstack-jupyter-hub
+          export NO_PROXY=cogstack-jupyter-hub
+          unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy || true
+
+          # The hub has no Docker daemon: mirror what local-setup exports when Docker is unavailable
+          export DOCKER_AVAILABLE=false
+
+          git config --global --add safe.directory '*'
+
+          echo "=== Environment ==="
+          . /etc/os-release && echo "$PRETTY_NAME"
+          echo "whoami: $(whoami)  pwd: $(pwd)"
+          env | grep -E '^(JUPYTER|no_proxy|NO_PROXY)' | grep -v TOKEN | sort
+          echo "system python3: $(python3 --version 2>&1)"
+
+          # ---- Obtain Python 3.10 (image ships 3.11, hub venv is 3.10.18) ----
+          WANT_MINOR=$(echo "${PYTHON_VERSION:-3.10}" | cut -d. -f1,2)
+          PY_BIN=""
+          if command -v "python${WANT_MINOR}" >/dev/null 2>&1; then
+            PY_BIN=$(command -v "python${WANT_MINOR}")
+          elif python3 --version 2>&1 | grep -q "Python ${WANT_MINOR}"; then
+            PY_BIN=$(command -v python3)
+          fi
+
+          # 1) Python 3.10 staged from the internal mirror by local-setup (copied in at the same path)
+          if [ -z "$PY_BIN" ] && [ -n "${PY_MIRROR_ROOT:-}" ] && [ -d /tmp/py_mirror ]; then
+            echo "Using mirror-provided Python staged at ${PY_MIRROR_ROOT}"
+            mkdir -p "$(dirname "${PY_MIRROR_ROOT}")"
+            rm -rf "${PY_MIRROR_ROOT}"
+            mv /tmp/py_mirror "${PY_MIRROR_ROOT}"
+            if [ -d "${PY_MIRROR_ROOT}/lib" ]; then
+              export LD_LIBRARY_PATH="${PY_MIRROR_ROOT}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+            fi
+            PY_BIN="${PY_MIRROR_ROOT}/bin/python3"
+          fi
+
+          # 2) fallback only when no mirror is configured: uv (python-build-standalone from GitHub)
+          if [ -z "$PY_BIN" ]; then
+            echo "Python ${WANT_MINOR} not available locally; installing with uv..."
+            export UV_NATIVE_TLS=1
+            python3 -m pip install --quiet --user uv \
+              || python3 -m pip install --quiet --break-system-packages --user uv
+            export PATH="$HOME/.local/bin:$PATH"
+            uv python install "${WANT_MINOR}"
+            PY_BIN=$(uv python find "${WANT_MINOR}")
+          fi
+
+          if ! "$PY_BIN" --version 2>&1 | grep -q "Python ${WANT_MINOR}"; then
+            echo "::error::Could not obtain Python ${WANT_MINOR}"
+            exit 1
+          fi
+          echo "Using interpreter: ${PY_BIN} ($("$PY_BIN" --version))"
+
+          # ---- Venv named like the hub's (pat2vec_env) ----
+          rm -rf pat2vec_env
+          "$PY_BIN" -m venv pat2vec_env
+          # shellcheck disable=SC1091
+          source pat2vec_env/bin/activate
+          echo "venv python: $(command -v python)  ($(python --version))"
+
+          pip_args=()
+          if [ -n "${INTERNAL_PYPI_MIRROR:-}" ]; then
+            echo "Using PyPI mirror"
+            find . -name "requirements*.txt" -not -path "./pat2vec_env/*" -type f \
+              -exec sed -i 's/ --hash=sha256:[a-f0-9]*//g' {} +
+            mirror_host=$(echo "$INTERNAL_PYPI_MIRROR" | awk -F/ '{print $3}' | sed 's/:[0-9]*//g')
+            pip_args+=(--index-url "$INTERNAL_PYPI_MIRROR" --trusted-host "$mirror_host")
+          fi
+
+          pip install "${pip_args[@]}" --upgrade pip setuptools wheel
+          pip install "${pip_args[@]}" -e ".[all,dev]" "elasticsearch>=8,<9" ipykernel nbformat nbconvert
+
+          # ---- Register kernel exactly as a hub user would ----
+          python -m ipykernel install --user --name=pat2vec_env --display-name "Python (pat2vec_env)"
+          jupyter kernelspec list
+          jupyter kernelspec list | grep -q pat2vec_env
+
+          echo "=== pip check ==="
+          pip check || echo "::warning::pip check reported conflicts (see above)"
+
+          # ---- Capabilities index ----
+          export PYTHONPATH="${PWD}:${PYTHONPATH:-}"
+          python scripts/generate_capabilities_index.py
+          test -f pat2vec/capabilities.json
+          python - <<'PY'
+          import json
+          d = json.load(open("pat2vec/capabilities.json"))
+          assert d.get("capabilities"), "No capabilities found"
+          print("Loaded", len(d["capabilities"]), "capabilities")
+          PY
+          test -f CAPABILITIES.md
+
+          # ---- Unit tests (Docker-marked tests skip: DOCKER_AVAILABLE=false, no Docker CLI) ----
+          pytest pat2vec/tests --ignore=notebooks/test/ -rs
+
+          # ---- Kernel smoke test: run a notebook through the pat2vec_env kernel ----
+          python - <<'PY'
+          import nbformat
+          nb = nbformat.v4.new_notebook()
+          nb.metadata["kernelspec"] = {
+              "name": "pat2vec_env",
+              "display_name": "Python (pat2vec_env)",
+              "language": "python",
+          }
+          nb.cells = [
+              nbformat.v4.new_code_cell(
+                  "import sys, pat2vec\n"
+                  "print(sys.executable)\n"
+                  "assert 'pat2vec_env' in sys.executable"
+              )
+          ]
+          nbformat.write(nb, "hub_smoke.ipynb")
+          PY
+          jupyter nbconvert --to notebook --execute hub_smoke.ipynb \
+            --ExecutePreprocessor.kernel_name=pat2vec_env \
+            --ExecutePreprocessor.timeout=300 --output hub_smoke_out.ipynb
+          rm -f hub_smoke.ipynb hub_smoke_out.ipynb
+
+          # Full notebook test (nbmake) is intentionally NOT run: it needs Docker/Elasticsearch,
+          # which the hub does not have. It stays covered by the test-github / test-gitea jobs.
+
+          echo "✅ JupyterHub simulation passed"
+          INNER
+
+      - name: Pull hub image
+        shell: bash
+        run: docker pull "${JUPYTERHUB_IMAGE}"
+
+      - name: Run install and tests inside simulated hub
+        shell: bash
+        env:
+          INTERNAL_PYPI_MIRROR: ${{ vars.INTERNAL_PYPI_MIRROR }}
+          PY_BIN_DIR: ${{ steps.setup.outputs.python-path }}
+        run: |
+          # No bind mounts: create the container, copy the repo (and any CA certs) in, then start it.
+          # This works on GitHub, Gitea and under act (where host paths are not visible to the daemon).
+          # Mirror-provided Python from local-setup (…/Python/<ver>/<arch>/bin -> install root)
+          PY_MIRROR_ROOT=""
+          if [ -n "${PY_BIN_DIR:-}" ] && [ -x "${PY_BIN_DIR}/python3" ]; then
+            PY_MIRROR_ROOT="$(dirname "${PY_BIN_DIR}")"
+            export PY_MIRROR_ROOT
+          fi
+
+          CID=$(docker create \
+            --user root \
+            --hostname jupyterhub-sim \
+            --entrypoint bash \
+            -e HUB_PROJECT_DIR \
+            -e PYTHON_VERSION \
+            -e INTERNAL_PYPI_MIRROR \
+            -e PY_MIRROR_ROOT \
+            "${JUPYTERHUB_IMAGE}" -c "$(cat "${RUNNER_TEMP}/hub_inner.sh")")
+          trap 'docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+
+          # Repo (skip local venvs and caches)
+          tar -C "$PWD" \
+            --exclude=./.venv --exclude=./pat2vec_env --exclude=./node_modules \
+            --exclude=__pycache__ --exclude=./bin \
+            --transform 's,^\.,repo_src,' -cf - . | docker cp - "${CID}:/tmp"
+
+          # Corporate CA certs, if this runner has them (act/Gitea mounts, or .devcontainer/certs)
+          CERT_STAGE=$(mktemp -d)
+          for d in /usr/local/share/ca-certificates "$PWD/.devcontainer/certs"; do
+            if [ -d "$d" ]; then
+              find "$d" -maxdepth 2 -type f \( -name '*.crt' -o -name '*.pem' -o -name '*.cer' \) \
+                -exec cp {} "$CERT_STAGE"/ \; 2>/dev/null || true
+            fi
+          done
+          if [ -n "$(ls -A "$CERT_STAGE")" ]; then
+            docker cp "$CERT_STAGE" "${CID}:/tmp/corp_certs"
+          fi
+          rm -rf "$CERT_STAGE"
+
+          if [ -n "$PY_MIRROR_ROOT" ]; then
+            docker cp "$PY_MIRROR_ROOT" "${CID}:/tmp/py_mirror"
+          else
+            echo "::warning::No mirror-provided Python (PYTHON_MIRROR_URL unset?); container will fall back to uv"
+          fi
+
+          docker start -a "$CID"
+
+      - name: Restore workspace ownership
+        if: always()
+        shell: bash
+        run: sudo chown -R "$(id -u):$(id -g)" . 2>/dev/null || true
