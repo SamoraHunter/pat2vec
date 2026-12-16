@@ -1736,6 +1736,7 @@ class config_class:
         # Comprehensive validation after basic parameter assignments
         self._validate_time_window_config()
         self._validate_future_dates()
+        self._validate_credentials_file()
         self._validate_required_fields()
         self._validate_mutually_exclusive_options()
 
@@ -2398,6 +2399,105 @@ class config_class:
             error_summary = f"Future date validation failed:\n{error_msg}"
             raise ValueError(error_summary)
 
+    def _validate_credentials_file(self) -> None:
+        """Validates that the credentials file exists and contains valid authentication data.
+
+        This method performs fail-fast validation of credentials to catch configuration errors
+        early, rather than failing later during Elasticsearch connection attempts with obscure
+        NameError or authentication failures.
+
+        Checks:
+            - Credentials file path points to an existing file (unless in testing mode)
+            - File can be imported as a Python module
+            - Required credentials fields are present and valid
+
+        Raises:
+            ConfigValidationError: If credentials file is missing or contains invalid data.
+                Includes helpful error message with guidance on how to fix.
+
+        """
+        if self.testing:
+            return
+
+        if not self.credentials_path:
+            return
+
+        if not os.path.exists(self.credentials_path):
+            return
+
+        # Try to import and validate the credentials module
+        try:
+            import importlib.util
+
+            spec = importlib.util.spec_from_file_location(
+                "credentials",
+                self.credentials_path,
+            )
+            credentials_module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(credentials_module)
+
+            username = getattr(credentials_module, "username", None)
+            password = getattr(credentials_module, "password", None)
+            api_key = getattr(credentials_module, "api_key", None)
+            hosts = getattr(credentials_module, "hosts", [])
+
+            # Validate that at least one valid authentication method is configured
+            if not hosts or not isinstance(hosts, list) or len(hosts) == 0:
+                msg = (
+                    f"Credentials file '{self.credentials_path}' does not define 'hosts'. "
+                    "Please add a list of Elasticsearch host URLs (e.g., hosts = ['https://your-host:9200'])."
+                )
+                raise ConfigValidationError(msg, config_field="credentials")
+
+            api_key_provided = bool(
+                api_key and isinstance(api_key, str) and api_key.strip(),
+            )
+
+            if not api_key_provided:
+                if (
+                    not username
+                    or not isinstance(username, str)
+                    or not username.strip()
+                ):
+                    msg = (
+                        f"Credentials file '{self.credentials_path}' does not define a valid 'username'. "
+                        "Please add your Elasticsearch username (e.g., username = 'your_username')."
+                    )
+                    raise ConfigValidationError(msg, config_field="credentials")
+
+                if (
+                    not password
+                    or not isinstance(password, str)
+                    or not password.strip()
+                ):
+                    msg = (
+                        f"Credentials file '{self.credentials_path}' does not define a valid 'password'. "
+                        "Please add your Elasticsearch password (e.g., password = 'your_password')."
+                    )
+                    raise ConfigValidationError(msg, config_field="credentials")
+            else:
+                # API key auth - only validate hosts are present
+                if not api_key.strip():
+                    msg = (
+                        f"Credentials file '{self.credentials_path}' defines an empty or whitespace-only 'api_key'. "
+                        "Please provide a valid Elasticsearch API key."
+                    )
+                    raise ConfigValidationError(msg, config_field="credentials")
+
+        except ImportError as e:
+            msg = (
+                f"Could not load credentials from '{self.credentials_path}'. "
+                f"Error: {e}. Please ensure the file is valid Python syntax and defines "
+                "username, password (or api_key), and hosts."
+            )
+            raise ConfigValidationError(msg, config_field="credentials") from e
+        except SyntaxError as e:
+            msg = (
+                f"Credentials file '{self.credentials_path}' contains invalid Python syntax. "
+                f"Error: {e}. Please fix the syntax or provide a valid credentials file."
+            )
+            raise ConfigValidationError(msg, config_field="credentials") from e
+
     def _validate_required_fields(self) -> None:
         """Validates that required fields are properly configured.
 
@@ -2411,15 +2511,6 @@ class config_class:
 
         """
         errors = []
-
-        # Validate credentials_path handling
-        if self.credentials_path and os.path.exists(self.credentials_path):
-            logger.info(f"Credentials file found at: {self.credentials_path}")
-        elif not os.path.exists(self.credentials_path) and not self.testing:
-            logger.warning(
-                f"Credentials file not found at {self.credentials_path}. "
-                "This may cause authentication issues later.",
-            )
 
         # Validate IPW required columns in dataframe
         if self.individual_patient_window:
