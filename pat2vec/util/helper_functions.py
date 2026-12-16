@@ -1442,7 +1442,7 @@ def get_df_from_db(
             else:
                 columns_to_use = None
 
-            chunk_size = 900
+            chunk_size = 500
             all_data = []
 
             if patient_ids is None:
@@ -1536,7 +1536,7 @@ def get_df_from_db_with_temporal_filter(
 
         with engine.connect() as connection:
             # Chunking for SQLite parameter limits
-            chunk_size = 900
+            chunk_size = 500
             all_data = []
 
             if patient_ids is None or len(patient_ids) == 0:
