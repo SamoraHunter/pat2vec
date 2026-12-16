@@ -177,7 +177,9 @@ class GUIDHashStrategy(PKStrategy):
         if "_row_rank" in df.columns:
             parts += "rank:" + df["_row_rank"].astype(str)
 
-        result = parts.apply(lambda s: hashlib.md5(s.encode()).hexdigest())
+        result = parts.apply(
+            lambda s: hashlib.md5(s.encode()).hexdigest(),
+        )
 
         # Cleanup temporary column
         if "_row_rank" in df.columns:
@@ -210,7 +212,9 @@ class PatientTimeStrategy(PKStrategy):
             + df["_row_rank"].astype(str)
         )
 
-        result = parts.apply(lambda s: hashlib.md5(s.encode()).hexdigest())
+        result = parts.apply(
+            lambda s: hashlib.md5(s.encode()).hexdigest(),
+        )
         df = df.drop(columns=["_row_rank"])
 
         return result

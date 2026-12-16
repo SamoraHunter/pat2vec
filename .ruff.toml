@@ -141,6 +141,7 @@ ignore = [
     "G003",  # Logging f-string
     "PLW0127",  # Shadowing name
     "DTZ011",  # Naive datetime
+    "S324",  # MD5 usage for non-security purposes (data deduplication, key generation)
 ]
 
 exclude = [
