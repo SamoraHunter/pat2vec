@@ -144,8 +144,8 @@ print(f"Manual MD5:     {manual_hash}")
 print(f"Match: {pk_values[0] == manual_hash}")
 
 # Output:
-# Auto-generated: 2f7a9e3b4c1d8e5f6a7b8c9d0e1f2a3b
-# Manual MD5:     2f7a9e3b4c1d8e5f6a7b8c9d0e1f2a3b
+# Auto-generated: 6805b2abbc18e019d1eeaf88d9c83356
+# Manual MD5:     6805b2abbc18e019d1eeaf88d9c83356
 # Match: True
 ```
 
@@ -288,7 +288,7 @@ def detect_strategy(df, filename):
         return DirectPKStrategy(cols_lower['clientvisit_visitidcode'])
 
     # 3. Documents: GUID columns with rank
-    elif any(guid_col in cols_lower for guid_col inguid_cols]):
+    elif any(guid_col in cols_lower for guid_col in guid_cols):
         return GUIDHashStrategy([...], group_by='document_guid')
 
     # 4. Translog: patient + timestamp
@@ -352,7 +352,7 @@ translog_df = pd.DataFrame({
 })
 translog_df.to_csv(input_dir / "ascribe_translog_mapped.csv", index=False)
 
-print(f"Created {len(list(input_dir.glob('*.csv')))}} CSV files")
+print(f"Created {len(list(input_dir.glob('*.csv')))} CSV files")
 
 # Process all files automatically
 output_dir = input_dir / "with_pks"
