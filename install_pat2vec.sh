@@ -37,7 +37,7 @@ show_help() {
     echo "Quick Start Examples:"
     echo "  Basic install:              bash install_pat2vec.sh"
     echo "  With proxy support:         export PYPI_MIRROR_URL=https://pypi.company.com/simple && bash install_pat2vec.sh --proxy"
-    echo "  With .env file:             Create .env with PYPI_MIRROR_URL and run: bash install_pat2vec.sh"
+    echo "  With env file:              Create env (or legacy .env) with PYPI_MIRROR_URL and run: bash install_pat2vec.sh"
     echo "  Development setup:          bash install_pat2vec.sh --dev"
     echo "  Full installation:          bash install_pat2vec.sh --all"
     echo ""
@@ -184,21 +184,28 @@ main() {
 (
     # Run in a subshell with -e to exit immediately on error without killing the parent shell.
     #
-    # .env file is loaded FIRST (before argument parsing) using:
-    #   set -a  : Enables "automatic export" of all variables defined in sourced files
-    #   source ./.env : Loads environment variables from the .env file
-    #   set +a  : Disables automatic export after sourcing
+    # Environment files are loaded FIRST (before argument parsing), in this order:
+    #   1. ./.env  - legacy name, still supported
+    #   2. ./env   - current name (documented in INSTALL.md; see env.example)
+    # Later files override variables from earlier ones.
     #
-    # This allows users to define variables WITHOUT using 'export' keyword in their .env file.
-    # Example .env content:
+    # Loading uses:
+    #   set -a    : Enables "automatic export" of all variables defined in sourced files
+    #   source    : Loads environment variables from the file
+    #   set +a    : Disables automatic export after sourcing
+    #
+    # This allows users to define variables WITHOUT using the 'export' keyword.
+    # Example env file content:
     #   PYPI_MIRROR_URL=https://pypi.company.com/simple  (no 'export' needed!)
     #   INTERNAL_PROXY_HOST=proxy.company.com:8080
     #
-    if [ -f ".env" ]; then
-        set -a  # Enable automatic export of new variables defined in sourced file
-        source ./.env 2>/dev/null || true
-        set +a  # Disable automatic export after sourcing is complete
-    fi
+    for env_file in "./.env" "./env"; do
+        if [ -f "$env_file" ]; then
+            set -a  # Enable automatic export of new variables defined in sourced file
+            source "$env_file" 2>/dev/null || true
+            set +a  # Disable automatic export after sourcing is complete
+        fi
+    done
 
     # Now process command line arguments (.Proxy mode requires env vars to be already loaded)
 
