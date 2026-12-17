@@ -1305,12 +1305,13 @@ from .util.get_method_default_fields_map import (
     get_default_fields_for_method,
 )
 from .util.get_method_index_map import (
-    GET_METHOD_INDEX_MAP,
     get_all_method_indices,
+    get_canonical_index_name,
     get_index_for_method,
+    refresh_index_mapping,
+    resolve_index_name,
 )
 from .util.get_method_param_config import (
-    SEARCH_METHOD_CONFIGS,
     SearchMethodConfig,
     get_all_method_configs,
     get_method_config,
@@ -1745,7 +1746,6 @@ __all__ = [
     "EXPONENTIAL_DECAY_K",
     "GEO_ZONES",
     "GET_METHOD_DEFAULT_FIELDS_MAP",
-    "GET_METHOD_INDEX_MAP",
     "HEIGHT_DB_TABLE",
     "HEIGHT_OBS_NAME",
     "HEIGHT_SCHEMA_NAME",
@@ -2321,6 +2321,10 @@ __all__ = [
     "get_all_method_configs",
     "get_all_method_default_fields",
     "get_all_method_indices",
+    "get_canonical_index_name",
+    "get_index_for_method",
+    "refresh_index_mapping",
+    "resolve_index_name",
     "get_all_patient_list",
     "get_all_patients_list",
     "get_all_standard_queries",

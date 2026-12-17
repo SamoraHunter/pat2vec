@@ -31,7 +31,7 @@ def create_search_function(
         A configured search function with correct defaults.
 
     """
-    from pat2vec.util.elasticsearch_index_config import get_default_fields_for_method
+    from pat2vec.util.get_method_default_fields_map import get_default_fields_for_method
     from pat2vec.util.parse_date import validate_input_dates
 
     def search_function(

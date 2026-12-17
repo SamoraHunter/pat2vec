@@ -1,47 +1,39 @@
-"""Provides a mapping from pat2vec's `get` methods to the default Elasticsearch
-indices they query. This helps users understand the data sources for each
-feature extraction function.
+"""Provides a mapping from pat2vec's `get` methods to the Elasticsearch
+indices they query, honouring user configuration (YAML file or environment
+variable overrides).
+
+The mapping is resolved lazily on first use, so configuration created after
+``import pat2vec`` is picked up. Call :func:`refresh_index_mapping` to force
+a re-read of the configuration sources at runtime.
 """
 
-# This dictionary maps the name of the 'get' function to the default
-# Elasticsearch index it queries. For methods that operate on pre-fetched
-# data (like annotations), the index is the one from which the raw data
-# was originally sourced.
-GET_METHOD_INDEX_MAP: dict[str, str] = {
-    "get_appointments": "pims_apps*",
-    "get_deprivation_index": "",
-    "get_bed": "observations",
-    "get_current_pat_bloods": "basic_observations",
-    "get_bmi_features": "observations",
-    "get_core_02": "observations",
-    "get_core_resus": "observations",
-    "get_demographics3": "epr_documents",
-    "get_demo": "epr_documents",
-    "get_current_pat_diagnostics": "order",
-    "get_current_pat_drugs": "order",
-    "get_hosp_site": "observations",
-    "get_news": "observations",
-    "get_smoking": "observations",
-    "get_vte_status": "observations",
-    "get_current_pat_annotations": "epr_documents",
-    "get_current_pat_annotations_mrc_cs": "observations",
-    "get_current_pat_textual_obs_annotations": "basic_observations",
-    "get_current_pat_report_annotations": "reports",
-    "get_current_pat_epic_orders_annotations": "epic_orders",
-    "get_covid": "basic_observations",
-    "get_epic_encounters": "epic_encounters",
-    "get_epic_imaging_reports": "epic_imaging_reports",
-    "get_epic_patients": "epic_patients",
-    "get_epic_lab_results": "epic_lab_results",
-    "get_epic_orders": "epic_orders",
-    "get_epic_medical_history": "epic_medical_history",
-    "get_epic_clinical_notes": "epic_clinical_notes",
-    "get_epic_clinical_notes_appointments": "epic_clinical_notes_appointments",
-}
+from .elasticsearch_index_mapping import (
+    IndexMapping,
+    _get_shared_mapping,
+    get_canonical_index_name,
+    get_default_index_mapping,
+    refresh_index_mapping,
+    resolve_index_name,
+)
+
+
+def _get_mapping() -> IndexMapping:
+    """Return the shared mapping, initialized lazily from config sources."""
+    return _get_shared_mapping()
 
 
 def get_index_for_method(method_name: str) -> str | None:
-    """Retrieves the default Elasticsearch index for a given `get` method.
+    """Retrieves the configured Elasticsearch index for a given `get` method.
+
+    This function uses the centralized IndexMapping system which supports:
+
+    - Default built-in index names
+    - Environment variable overrides (PAT2VEC_ELASTIC_INDEX_MAP; the legacy
+      PAT2VECELERLASTICINDEXMAP name is also accepted)
+    - YAML configuration files (index_mappings.yaml)
+    - Environment variable PAT2VEC_INDEX_MAPPINGS_FILE for an explicit YAML path
+
+    The mapping is (re)evaluated lazily; see refresh_index_mapping to reload.
 
     Args:
     ----
@@ -49,19 +41,42 @@ def get_index_for_method(method_name: str) -> str | None:
 
     Returns:
     -------
-        The name of the default index as a string, or None if the method
+        The name of the index (or alias) as a string, or None if the method
         is not found in the map.
 
+    Example:
+    -------
+        >>> from pat2vec.util.get_method_index_map import get_index_for_method
+        >>> get_index_for_method("get_current_pat_bloods")
+        'basic_observations'
+
     """
-    return GET_METHOD_INDEX_MAP.get(method_name)
+    return _get_mapping().get_index_for_method(method_name)
 
 
 def get_all_method_indices() -> dict[str, str]:
-    """Retrieves a dictionary of all `get` methods and their default indices.
+    """Retrieves a dictionary of all `get` methods and their configured indices.
 
-    Returns
+    Returns:
     -------
-        A dictionary mapping method names to their default index names.
+        A dictionary mapping method names to their index names or aliases.
+
+    Example:
+    -------
+        >>> from pat2vec.util.get_method_index_map import get_all_method_indices
+        >>> mappings = get_all_method_indices()
+        >>> print(mappings["get_appointments"])
+        'pims_apps*'  # or custom alias if set
 
     """
-    return GET_METHOD_INDEX_MAP.copy()
+    return _get_mapping().get_all_mappings()
+
+
+__all__ = [
+    "get_all_method_indices",
+    "get_canonical_index_name",
+    "get_default_index_mapping",
+    "get_index_for_method",
+    "refresh_index_mapping",
+    "resolve_index_name",
+]

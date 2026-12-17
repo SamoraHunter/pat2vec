@@ -217,6 +217,48 @@ def get_method_config(method_name: str) -> SearchMethodConfig | None:
     return SEARCH_METHOD_CONFIGS.get(method_name)
 
 
+#: Maps short search-method names (SEARCH_METHOD_CONFIGS keys) to the
+#: canonical index-mapping keys in elasticsearch_index_mapping.DEFAULT_INDEX_MAP,
+#: so index names resolved through this config honour user overrides.
+SHORT_NAME_INDEX_KEY_MAP: dict[str, str] = {
+    "appointments": "get_appointments",
+    "deprivation_index": "get_deprivation_index",
+    "ascribe_translog": "get_ascribe_translog",
+    "bed": "get_bed",
+    "bloods": "get_current_pat_bloods",
+    "bmi": "get_bmi_features",
+    "core02": "get_core_02",
+    "core_resus": "get_core_resus",
+    "covid": "get_covid",
+    "demographics": "get_demo",
+    "diagnostics": "get_current_pat_diagnostics",
+    "drugs": "get_current_pat_drugs",
+    "epic_clinical_notes": "get_epic_clinical_notes",
+    "epic_clinical_notes_appointments": "get_epic_clinical_notes_appointments",
+    "epic_encounters": "get_epic_encounters",
+    "epic_imaging_reports": "get_epic_imaging_reports",
+    "epic_lab_results": "get_epic_lab_results",
+    "epic_medical_history": "get_epic_medical_history",
+    "epic_orders": "get_epic_orders",
+    "epic_patients": "get_epic_patients",
+    "height": "get_current_pat_height",
+    "hosp_site": "get_hosp_site",
+    "news": "get_news",
+    "smoking": "get_smoking",
+    "vte_status": "get_vte_status",
+    "weight": "get_current_pat_weight",
+}
+
+
+def resolve_index_key_for_short_name(method_name: str) -> str:
+    """Return the canonical index-mapping key for a short search-method name.
+
+    Unknown names are returned unchanged so callers can fall back to their
+    own defaults.
+    """
+    return SHORT_NAME_INDEX_KEY_MAP.get(method_name, method_name)
+
+
 def get_all_method_configs() -> dict[str, SearchMethodConfig]:
     """Retrieves all method configurations.
 

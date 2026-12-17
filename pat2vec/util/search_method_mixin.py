@@ -15,7 +15,11 @@ def get_search_defaults(
     client_idcode_term_name_override: str | None = None,
 ) -> dict[str, Any]:
     """Gets default parameter values for a search method."""
-    from pat2vec.util.get_method_param_config import get_method_config
+    from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
+    from pat2vec.util.get_method_param_config import (
+        get_method_config,
+        resolve_index_key_for_short_name,
+    )
 
     config = get_method_config(method_name)
     if config is None:
@@ -24,7 +28,11 @@ def get_search_defaults(
 
     defaults = {
         "time_field": time_field_override or config["time_field_name"],
-        "index_name": index_name_override or config["index_name"],
+        "index_name": index_name_override
+        or resolve_index_name(
+            resolve_index_key_for_short_name(method_name),
+            fallback=config["index_name"],
+        ),
         "search_term": config.get("searchable_term"),
         "client_idcode_term_name": client_idcode_term_name_override
         or config["client_idcode_term_name"]
@@ -73,7 +81,7 @@ class SearchMethodMixin:
 
         import pandas as pd
 
-        from pat2vec.util.elasticsearch_index_config import (
+        from pat2vec.util.get_method_default_fields_map import (
             get_default_fields_for_method,
         )
         from pat2vec.util.parse_date import validate_input_dates
@@ -88,7 +96,11 @@ class SearchMethodMixin:
             msg = "Either client_id_codes or patient_durable_keys must be provided"
             raise ValueError(msg)
 
-        from pat2vec.util.get_method_param_config import get_method_config
+        from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
+        from pat2vec.util.get_method_param_config import (
+            get_method_config,
+            resolve_index_key_for_short_name,
+        )
 
         config = get_method_config(method_name)
         if config is None:
@@ -96,7 +108,10 @@ class SearchMethodMixin:
             raise ValueError(msg)
 
         if not index_name:
-            index_name = config["index_name"]
+            index_name = resolve_index_name(
+                resolve_index_key_for_short_name(method_name),
+                fallback=config["index_name"],
+            )
 
         effective_time_field = time_field or config.get("time_field_name")
         effective_search_term = search_term or config.get("searchable_term")

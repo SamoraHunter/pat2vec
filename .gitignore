@@ -275,6 +275,9 @@ test_elastic_credentials.py
 # Centralized Elasticsearch configuration (auto-generated for review)
 ELASTICSEARCH_INDEX_CONFIG.json
 
+# User-local Elasticsearch index name overrides (copy index_mappings.yaml.example)
+index_mappings.yaml
+
 # simulation testing artifacts
 user_issues/
 
