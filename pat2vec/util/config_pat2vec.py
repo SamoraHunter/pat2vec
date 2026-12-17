@@ -2413,13 +2413,15 @@ class config_class:
         NameError or authentication failures.
 
         Checks:
-            - Credentials file path points to an existing file (unless in testing mode)
-            - File can be imported as a Python module
+            - If the credentials file exists, it can be imported as a Python module
             - Required credentials fields are present and valid
+        A missing credentials file logs a warning and skips validation, so flows
+        that do not use Elasticsearch are not blocked.
 
         Raises:
-            ConfigValidationError: If credentials file is missing or contains invalid data.
-                Includes helpful error message with guidance on how to fix.
+            ConfigValidationError: If the credentials file exists but contains
+                invalid or missing authentication data. Includes helpful error
+                message with guidance on how to fix.
 
         """
         if self.testing:
@@ -2429,6 +2431,10 @@ class config_class:
             return
 
         if not os.path.exists(self.credentials_path):
+            logger.warning(
+                f"Credentials file not found at {self.credentials_path}. "
+                "This may cause authentication issues later.",
+            )
             return
 
         # Try to import and validate the credentials module
@@ -2479,14 +2485,6 @@ class config_class:
                     msg = (
                         f"Credentials file '{self.credentials_path}' does not define a valid 'password'. "
                         "Please add your Elasticsearch password (e.g., password = 'your_password')."
-                    )
-                    raise ConfigValidationError(msg, config_field="credentials")
-            else:
-                # API key auth - only validate hosts are present
-                if not api_key.strip():
-                    msg = (
-                        f"Credentials file '{self.credentials_path}' defines an empty or whitespace-only 'api_key'. "
-                        "Please provide a valid Elasticsearch API key."
                     )
                     raise ConfigValidationError(msg, config_field="credentials")
 
