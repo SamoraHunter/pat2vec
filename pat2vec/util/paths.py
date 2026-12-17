@@ -11,7 +11,7 @@
     - DEPRIVATION_PATH (default: global_files/pat2vec_util_files)
     - MEDCAT_MODEL_PATH (default: util/medcat_models)
 
-The .env.example file provides sample values.
+The env.example file provides sample values.
 """
 
 import os
