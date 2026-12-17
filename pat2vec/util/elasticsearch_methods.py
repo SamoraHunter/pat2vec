@@ -6,6 +6,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
+
 try:
     from .credentials import api_key, host_name, password, port, scheme, username
 except ImportError:
@@ -426,7 +428,7 @@ def get_guess_datetime_column(df: pd.DataFrame, threshold: float = 0.2) -> str |
 
 def check_patients_existence(
     patient_ids: list[str],
-    index_name: str | list[tuple[str, str]] = "epr_documents",
+    index_name: str | list[tuple[str, str]] | None = None,
     id_field: str = "client_idcode.keyword",
     config_obj: Any | None = None,
 ) -> list[str]:
@@ -446,6 +448,9 @@ def check_patients_existence(
         A list of patient IDs that were found in the index.
 
     """
+    if index_name is None:
+        index_name = resolve_index_name("get_demo", fallback="epr_documents")
+
     if (
         config_obj
         and getattr(config_obj, "testing", False)

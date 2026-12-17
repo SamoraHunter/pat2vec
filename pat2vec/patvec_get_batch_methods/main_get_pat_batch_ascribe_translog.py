@@ -8,6 +8,7 @@ import pandas as pd
 from sqlalchemy import inspect, text
 
 from pat2vec.util.elasticsearch_index_config import ASCRIBE_TRANSGLOG_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.helper_functions import get_df_from_db
 from pat2vec.util.methods_get import exist_check
 
@@ -93,7 +94,10 @@ def get_pat_batch_ascribe_translog(
     try:
         if should_fetch:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="ascribe_translog",
+                index_name=resolve_index_name(
+                    "get_ascribe_translog",
+                    fallback="ascribe_translog",
+                ),
                 fields_list=ASCRIBE_TRANSGLOG_FIELDS,
                 term_name="nhsnumber",
                 entered_list=[current_pat_client_id_code],
@@ -102,7 +106,10 @@ def get_pat_batch_ascribe_translog(
             # If no data found with nhsnumber, try casenumber for backward compatibility
             if batch_target.empty:
                 batch_target = cohort_searcher_with_terms_and_search(
-                    index_name="ascribe_translog",
+                    index_name=resolve_index_name(
+                        "get_ascribe_translog",
+                        fallback="ascribe_translog",
+                    ),
                     fields_list=ASCRIBE_TRANSGLOG_FIELDS,
                     term_name="casenumber",
                     entered_list=[current_pat_client_id_code],

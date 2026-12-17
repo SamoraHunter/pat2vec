@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 
 from pat2vec.util.elasticsearch_index_config import CORE_RESUS_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
@@ -45,7 +46,7 @@ def search_core_resus_observations(
     end_month: int | str | None = None,
     end_day: int | str | None = None,
     additional_custom_search_string: str | None = None,
-    index_name: str = "observations",
+    index_name: str | None = None,
     output_filename: str | None = None,
     overwrite: bool = False,
     config_obj: Any | None = None,
@@ -89,6 +90,12 @@ def search_core_resus_observations(
         AttributeError: If `config_obj` is missing required attributes.
 
     """
+    if index_name is None:
+        index_name = resolve_index_name(
+            "get_core_resus",
+            fallback="observations",
+        )
+
     now = pd.Timestamp.now(tz="UTC").normalize()
 
     if end_year is None and end_month is None and end_day is None:

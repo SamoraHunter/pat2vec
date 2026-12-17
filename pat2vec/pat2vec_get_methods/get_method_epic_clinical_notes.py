@@ -6,6 +6,7 @@ from typing import Any
 import pandas as pd
 
 from pat2vec.util.elasticsearch_index_config import EPIC_CLINICAL_NOTES_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.parse_date import validate_input_dates
@@ -27,7 +28,7 @@ def search_epic_clinical_notes(
     end_month: int | str = 12,
     end_day: int | str = 12,
     additional_custom_search_string=None,
-    index_name: str = "epic_clinical_notes",
+    index_name: str | None = None,
     output_filename: str | None = "epic_clinical_notes_results.csv",
     overwrite: bool = False,
     config_obj: object | None = None,
@@ -77,6 +78,12 @@ def search_epic_clinical_notes(
         ValueError: If `patient_durable_keys` is None.
 
     """
+    if index_name is None:
+        index_name = resolve_index_name(
+            "get_epic_clinical_notes",
+            fallback="epic_clinical_notes",
+        )
+
     start_year, start_month, start_day, end_year, end_month, end_day = (
         validate_input_dates(
             int(start_year),

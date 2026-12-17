@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from pat2vec.util.elasticsearch_index_config import SMOKING_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.methods_get import ProgressBarPhase, update_pbar
@@ -132,7 +133,7 @@ def search_smoking(
     end_day: int | str | None = None,
     additional_custom_search_string: str | None = None,
     client_idcode_term_name: str = "client_idcode.keyword",
-    index_name: str = "observations",
+    index_name: str | None = None,
     output_filename: str | None = None,
     overwrite: bool = False,
     config_obj: Any = None,
@@ -168,6 +169,12 @@ def search_smoking(
             date components are only partially provided.
 
     """
+    if index_name is None:
+        index_name = resolve_index_name(
+            "get_smoking",
+            fallback="observations",
+        )
+
     end_parts = (end_year, end_month, end_day)
     if all(part is None for part in end_parts):
         today = pd.Timestamp.now(tz="UTC")

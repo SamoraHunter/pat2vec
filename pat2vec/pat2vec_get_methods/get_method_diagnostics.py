@@ -26,6 +26,7 @@ import pandas as pd
 
 from pat2vec.pat2vec_get_methods.get_method_epic_orders import search_epic_orders
 from pat2vec.util.elasticsearch_index_config import DIAGNOSTICS_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.parse_date import validate_input_dates
@@ -52,7 +53,7 @@ def search_diagnostic_orders(
     end_month: int | str | None = None,
     end_day: int | str | None = None,
     additional_custom_search_string: str | None = None,
-    index_name: str = "order",
+    index_name: str | None = None,
     output_filename: str | None = None,
     overwrite: bool = False,
     config_obj: Any = None,
@@ -87,6 +88,12 @@ def search_diagnostic_orders(
             date components are only partially provided.
 
     """
+    if index_name is None:
+        index_name = resolve_index_name(
+            "get_current_pat_diagnostics",
+            fallback="order",
+        )
+
     end_parts = (end_year, end_month, end_day)
     if all(part is None for part in end_parts):
         today = pd.Timestamp.now(tz="UTC")
@@ -187,7 +194,7 @@ def _load_epic_diagnostic_orders(
         end_month=end_month,
         end_day=end_day,
         additional_custom_search_string=_EPIC_ORDER_CLASS_FILTER,
-        index_name="epic_orders",
+        index_name=resolve_index_name("get_epic_orders", fallback="epic_orders"),
         output_filename=None,
         config_obj=config_obj,
     )

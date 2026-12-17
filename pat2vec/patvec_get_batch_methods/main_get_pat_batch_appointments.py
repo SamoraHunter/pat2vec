@@ -9,6 +9,7 @@ import pandas as pd
 from sqlalchemy import inspect, text
 
 from pat2vec.util.elasticsearch_index_config import APPOINTMENT_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.helper_functions import get_df_from_db
 from pat2vec.util.methods_get import exist_check
 
@@ -95,7 +96,10 @@ def get_pat_batch_appointments(
     try:
         if should_fetch:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="pims_apps*",
+                index_name=resolve_index_name(
+                    "get_appointments",
+                    fallback="pims_apps*",
+                ),
                 fields_list=[
                     "Popular",
                     "AppointmentType",

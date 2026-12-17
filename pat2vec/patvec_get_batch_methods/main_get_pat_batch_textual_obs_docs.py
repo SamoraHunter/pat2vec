@@ -8,6 +8,7 @@ _logger = logging.getLogger(__name__)
 import pandas as pd
 
 from pat2vec.util.elasticsearch_index_config import TEXTUAL_OBS_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.helper_functions import (
     get_df_from_db,
     save_raw_patient_batch,
@@ -149,7 +150,10 @@ def get_pat_batch_textual_obs_docs(
     try:
         if should_fetch:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_textual_obs_annotations",
+                    fallback="basic_observations",
+                ),
                 fields_list=TEXTUAL_OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=[current_pat_client_id_code],

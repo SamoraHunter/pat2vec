@@ -14,6 +14,8 @@ from sqlalchemy import inspect, text
 from sqlalchemy.schema import CreateSchema
 from tqdm import tqdm
 
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
+
 # Moved from pat2vec.util.post_processing_build_methods to break circular import
 logger = logging.getLogger(__name__)  # Ensure logger is defined at module level
 
@@ -200,7 +202,7 @@ def get_search_client_idcode_list_from_nhs_number_list(
     """
     # Perform cohort search
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="pims_apps*",
+        index_name=resolve_index_name("get_appointments", fallback="pims_apps*"),
         fields_list=["PatNHSNo", "HospitalID"],
         term_name="PatNHSNo",
         entered_list=nhs_numbers,

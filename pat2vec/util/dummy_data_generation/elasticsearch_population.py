@@ -44,6 +44,47 @@ from .orders import generate_diagnostic_orders_data, generate_drug_orders_data
 logger = logging.getLogger(__name__)
 
 
+def _create_override_aliases(es_client: Any, canonical_indices: list[str]) -> None:
+    """Create ES aliases for user-overridden index names.
+
+    Dummy data is always ingested into the canonical indices. When a user
+    remaps indices via ``index_mappings.yaml`` (or the
+    ``PAT2VECELERLASTICINDEXMAP`` env var), queries use the overridden names.
+    Creating aliases for those names ensures such queries still hit the dummy
+    data. Wildcard defaults (e.g. ``pims_apps*``) are matched against the
+    concrete index name with the wildcard stripped.
+    """
+    from pat2vec.util.elasticsearch_index_mapping import (
+        IndexMapping,
+        _get_shared_mapping,
+    )
+
+    defaults = IndexMapping.DEFAULT_INDEX_MAP
+    alias_targets: dict[str, str] = {}
+    for method, value in sorted(_get_shared_mapping().get_all_mappings().items()):
+        default_value = defaults.get(method)
+        if not value or not default_value or value == default_value:
+            continue
+        target = default_value
+        if target not in canonical_indices and target.endswith("*"):
+            stripped = target.rstrip("*")
+            if stripped in canonical_indices:
+                target = stripped
+            else:
+                continue
+        if target in canonical_indices:
+            alias_targets[value] = target
+
+    for alias, target in alias_targets.items():
+        try:
+            if es_client.indices.exists_alias(name=alias):
+                continue
+            es_client.indices.put_alias(index=target, name=alias)
+            logger.info(f"Created alias '{alias}' -> '{target}' for dummy data")
+        except Exception as e:
+            logger.warning(f"Failed to create alias '{alias}' -> '{target}': {e}")
+
+
 def populate_elastic_with_dummy_data(
     config_obj: Any,
     n_patients: int = 10,
@@ -580,6 +621,24 @@ def populate_elastic_with_dummy_data(
         es_client=cs.elastic,
     )
     cs.elastic.indices.refresh(index="epic_lab_results")
+
+    _create_override_aliases(
+        cs.elastic,
+        [
+            "epr_documents",
+            "basic_observations",
+            "observations",
+            "order",
+            "pims_apps",
+            "epic_imaging_reports",
+            "epic_orders",
+            "epic_patients",
+            "epic_encounters",
+            "epic_clinical_notes",
+            "epic_medical_history",
+            "epic_lab_results",
+        ],
+    )
 
     logger.info("Successfully populated Elasticsearch with dummy data.")
     return patient_ids

@@ -9,6 +9,7 @@ import pandas as pd
 from sqlalchemy import inspect, text
 
 from pat2vec.util.elasticsearch_index_config import BLOODS_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_methods import (
     apply_bloods_data_type_filter,
     filter_dataframe_by_fuzzy_terms,
@@ -140,7 +141,10 @@ def get_pat_batch_bloods(
     try:
         if should_fetch:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_bloods",
+                    fallback="basic_observations",
+                ),
                 fields_list=BLOODS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=[current_pat_client_id_code],

@@ -8,6 +8,7 @@ from fuzzywuzzy import fuzz
 from pat2vec.pat2vec_search.cogstack_search_methods import (
     cohort_searcher_no_terms_fuzzy,
 )
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.get_dummy_data_cohort_searcher import (
     cohort_searcher_with_terms_and_search_dummy,
     generate_uuid_list,
@@ -247,14 +248,14 @@ def get_treatment_records_by_drug_order_name(
     if not pat2vec_obj.config_obj.testing:
         # Perform search in the 'order' index
         drug_treatment_docs = cohort_searcher_no_terms_fuzzy(
-            index_name="order",
+            index_name=resolve_index_name("get_current_pat_drugs", fallback="order"),
             fields_list=all_fields_list if all_fields else field_list,
             search_string=f'order_typecode:"medication" AND "{term}" '
             f"AND {drug_time_field}:[{start_date} TO {end_date}]",
         )
     else:
         drug_treatment_docs = cohort_searcher_with_terms_and_search_dummy(
-            index_name="order",
+            index_name=resolve_index_name("get_current_pat_drugs", fallback="order"),
             fields_list=field_list,
             term_name=pat2vec_obj.config_obj.client_idcode_term_name,
             entered_list=generate_uuid_list(
@@ -352,7 +353,7 @@ def get_treatment_records_by_drug_order_name_epic(
             f"AND document_UpdatedWhen:[{start_date} TO {end_date}]"
         )
         drug_treatment_docs = cohort_searcher_no_terms_fuzzy(
-            index_name="epic_orders",
+            index_name=resolve_index_name("get_epic_orders", fallback="epic_orders"),
             fields_list=field_list,
             search_string=search_string,
         )
@@ -362,7 +363,7 @@ def get_treatment_records_by_drug_order_name_epic(
             f"AND document_UpdatedWhen:[{start_date} TO {end_date}]"
         )
         drug_treatment_docs = cohort_searcher_with_terms_and_search_dummy(
-            index_name="epic_orders",
+            index_name=resolve_index_name("get_epic_orders", fallback="epic_orders"),
             fields_list=field_list,
             term_name="document_PatientDurableKey",
             entered_list=generate_uuid_list(

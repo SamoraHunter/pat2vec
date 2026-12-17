@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from pat2vec.util.elasticsearch_index_config import BED_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.parse_date import validate_input_dates
@@ -36,7 +37,7 @@ def search_bed_data(
     end_day: int | str | None = None,
     search_term: str = BED_SEARCH_TERM,
     additional_custom_search_string: str | None = None,
-    index_name: str = "observations",
+    index_name: str | None = None,
     output_filename: str | None = None,
     overwrite: bool = False,
     config_obj: Any = None,
@@ -76,6 +77,12 @@ def search_bed_data(
             date components are only partially provided.
 
     """
+    if index_name is None:
+        index_name = resolve_index_name(
+            "get_bed",
+            fallback="observations",
+        )
+
     end_parts = (end_year, end_month, end_day)
     if all(part is None for part in end_parts):
         today = pd.Timestamp.now(tz="UTC")

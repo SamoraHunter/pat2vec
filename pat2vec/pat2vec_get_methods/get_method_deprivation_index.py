@@ -25,6 +25,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.shared_search_impl import build_search_string
@@ -602,7 +603,9 @@ def get_deprivation_index(
     batch_mode = bool(getattr(config_obj, "batch_mode", False))
     verbosity = getattr(config_obj, "verbosity", 0)
     time_field = getattr(config_obj, "appointments_time_field", "AppointmentDateTime")
-    index_name = getattr(config_obj, "deprivation_index_name", "pims_apps*")
+    index_name = getattr(config_obj, "deprivation_index_name", None) or (
+        resolve_index_name("get_deprivation_index", fallback="pims_apps*")
+    )
     id_only = pd.DataFrame({"client_idcode": [current_pat_client_id_code]})
 
     deprivation_dir = _resolve_deprivation_path(None, config_obj)

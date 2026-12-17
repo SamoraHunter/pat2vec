@@ -15,6 +15,7 @@ from pat2vec.util.elasticsearch_index_config import (
     BLOODS_FIELDS,
     DRUG_FIELDS,
 )
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 
 
 def add_all_patients_methods_to_main(main_class):
@@ -62,7 +63,10 @@ def add_all_patients_methods_to_main(main_class):
         try:
             return self.cs.cogstack2df(
                 query=query,
-                index="basic_observations",
+                index=resolve_index_name(
+                    "get_current_pat_bloods",
+                    fallback="basic_observations",
+                ),
                 column_headers=None,
             )
 
@@ -159,7 +163,10 @@ def add_all_patients_methods_to_main(main_class):
         try:
             return self.cs.cogstack2df(
                 query=query,
-                index="basic_observations",
+                index=resolve_index_name(
+                    "get_current_pat_bloods",
+                    fallback="basic_observations",
+                ),
                 column_headers=None,
             )
 
@@ -202,7 +209,11 @@ def add_all_patients_methods_to_main(main_class):
         }
 
         try:
-            return self.cs.cogstack2df(query=query, index="order", column_headers=None)
+            return self.cs.cogstack2df(
+                query=query,
+                index=resolve_index_name("get_current_pat_drugs", fallback="order"),
+                column_headers=None,
+            )
 
         except Exception as e:
             logger.error(f"Error searching drug data: {e}")
@@ -262,7 +273,10 @@ def add_all_patients_methods_to_main(main_class):
         try:
             return self.cs.cogstack2df(
                 query=query,
-                index="order",
+                index=resolve_index_name(
+                    "get_current_pat_drugs",
+                    fallback="order",
+                ),
                 column_headers=None,
             )
 
@@ -344,7 +358,10 @@ def add_all_patients_methods_to_main(main_class):
             return pd.DataFrame(generate_appointments_data(5))
 
         return self.search_all_patients_generic(
-            index_name="pims_apps*",
+            index_name=resolve_index_name(
+                "get_appointments",
+                fallback="pims_apps*",
+            ),
             additional_search_string=additional_search_string,
         )
 
@@ -379,7 +396,10 @@ def add_all_patients_methods_to_main(main_class):
             return df
 
         return self.search_all_patients_generic(
-            index_name="observations",
+            index_name=resolve_index_name(
+                "get_bmi_features",
+                fallback="observations",
+            ),
             fields=fields,
         )
 
@@ -413,7 +433,10 @@ def add_all_patients_methods_to_main(main_class):
             return df
 
         return self.search_all_patients_generic(
-            index_name="epr_documents",
+            index_name=resolve_index_name(
+                "get_demo",
+                fallback="epr_documents",
+            ),
             fields=fields,
         )
 
@@ -431,7 +454,10 @@ def add_all_patients_methods_to_main(main_class):
 
         """
         return self.search_all_patients_generic(
-            index_name="order",
+            index_name=resolve_index_name(
+                "get_current_pat_diagnostics",
+                fallback="order",
+            ),
             additional_search_string=additional_search_string,
         )
 
@@ -460,7 +486,10 @@ def add_all_patients_methods_to_main(main_class):
             return pd.DataFrame(generate_epic_encounters_data(5))
 
         return self.search_all_patients_generic(
-            index_name="epic_encounters",
+            index_name=resolve_index_name(
+                "get_epic_encounters",
+                fallback="epic_encounters",
+            ),
             additional_search_string=additional_search_string,
         )
 
@@ -489,7 +518,10 @@ def add_all_patients_methods_to_main(main_class):
             return pd.DataFrame(generate_epic_lab_results_data(5))
 
         return self.search_all_patients_generic(
-            index_name="epic_lab_results",
+            index_name=resolve_index_name(
+                "get_epic_lab_results",
+                fallback="epic_lab_results",
+            ),
             additional_search_string=additional_search_string,
         )
 
@@ -518,7 +550,10 @@ def add_all_patients_methods_to_main(main_class):
             return pd.DataFrame(generate_epic_clinical_notes_data(5))
 
         return self.search_all_patients_generic(
-            index_name="epic_clinical_notes",
+            index_name=resolve_index_name(
+                "get_epic_clinical_notes",
+                fallback="epic_clinical_notes",
+            ),
             additional_search_string=additional_search_string,
         )
 
@@ -547,7 +582,10 @@ def add_all_patients_methods_to_main(main_class):
             return pd.DataFrame(generate_epic_medical_history_data(5))
 
         return self.search_all_patients_generic(
-            index_name="epic_medical_history",
+            index_name=resolve_index_name(
+                "get_epic_medical_history",
+                fallback="epic_medical_history",
+            ),
             additional_search_string=additional_search_string,
         )
 
@@ -576,7 +614,10 @@ def add_all_patients_methods_to_main(main_class):
             return pd.DataFrame(generate_epic_imaging_reports_data(5))
 
         return self.search_all_patients_generic(
-            index_name="epic_imaging_reports",
+            index_name=resolve_index_name(
+                "get_epic_imaging_reports",
+                fallback="epic_imaging_reports",
+            ),
             additional_search_string=additional_search_string,
         )
 

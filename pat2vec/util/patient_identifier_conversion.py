@@ -2,6 +2,8 @@ import re
 
 import pandas as pd
 
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
+
 
 def _get_column_case_insensitive(df: pd.DataFrame, column_name: str) -> pd.Series:
     """Get a DataFrame column in a case-insensitive manner.
@@ -126,7 +128,7 @@ def convert_hospital_number_to_durable_key(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_HospitalNumber", "patient_DurableKey"],
         term_name="patient_HospitalNumber",
         entered_list=hospital_numbers,
@@ -173,7 +175,7 @@ def convert_hospital_numbers_to_durable_keys(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_HospitalNumber", "patient_DurableKey"],
         term_name="patient_HospitalNumber",
         entered_list=hospital_numbers,
@@ -216,7 +218,7 @@ def convert_durable_key_to_hospital_numbers(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_HospitalNumber", "patient_DurableKey"],
         term_name="patient_DurableKey",
         entered_list=[durable_key],
@@ -261,7 +263,7 @@ def convert_nhs_number_to_durable_key(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_NhsNumber", "patient_DurableKey"],
         term_name="patient_NhsNumber",
         entered_list=nhs_numbers,
@@ -308,7 +310,7 @@ def convert_durable_key_to_nhs_numbers(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_NhsNumber", "patient_DurableKey"],
         term_name="patient_DurableKey",
         entered_list=[durable_key],
@@ -351,7 +353,7 @@ def convert_mrn_to_durable_key(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_MRN", "patient_DurableKey"],
         term_name="patient_MRN",
         entered_list=mrns,
@@ -398,7 +400,7 @@ def convert_durable_key_to_mrn(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_MRN", "patient_DurableKey"],
         term_name="patient_DurableKey",
         entered_list=[durable_key],
@@ -472,7 +474,7 @@ def convert_nhs_numbers_to_durable_keys(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_NhsNumber", "patient_DurableKey"],
         term_name="patient_NhsNumber",
         entered_list=nhs_numbers,
@@ -544,7 +546,7 @@ def convert_mrns_to_durable_keys(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_MRN", "patient_DurableKey"],
         term_name="patient_MRN",
         entered_list=mrns,
@@ -640,7 +642,7 @@ def convert_source_id_to_durable_key(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_SourceId", "patient_DurableKey"],
         term_name="patient_SourceId",
         entered_list=source_ids,
@@ -685,7 +687,7 @@ def convert_durable_key_to_source_id(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_SourceId", "patient_DurableKey"],
         term_name="patient_DurableKey",
         entered_list=[durable_key],
@@ -729,7 +731,7 @@ def convert_source_ids_to_durable_keys(
 
     """
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epic_patients",
+        index_name=resolve_index_name("get_epic_patients", fallback="epic_patients"),
         fields_list=["patient_SourceId", "patient_DurableKey"],
         term_name="patient_SourceId",
         entered_list=source_ids,
@@ -819,7 +821,7 @@ def convert_client_idcode_to_nhs_number(
         fields_to_use.insert(0, "client_idcode")
 
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epr_documents",
+        index_name=resolve_index_name("get_demo", fallback="epr_documents"),
         fields_list=fields_to_use,
         term_name=pat2vec_obj.config_obj.client_idcode_term_name,
         entered_list=client_idcodes,
@@ -894,7 +896,7 @@ def convert_nhs_number_to_client_idcode(
         fields_to_use.insert(0, "client_idcode")
 
     df = pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epr_documents",
+        index_name=resolve_index_name("get_demo", fallback="epr_documents"),
         fields_list=fields_to_use,
         term_name="client_universalnumber",
         entered_list=nhs_numbers,

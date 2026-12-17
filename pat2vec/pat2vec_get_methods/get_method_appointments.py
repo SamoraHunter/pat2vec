@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 from pat2vec.util.elasticsearch_index_config import APPOINTMENT_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.parse_date import validate_input_dates
@@ -43,7 +44,7 @@ def search_appointments(
     end_month: int | str | None = None,
     end_day: int | str | None = None,
     additional_custom_search_string=None,
-    index_name: str = "pims_apps*",
+    index_name: str | None = None,
     output_filename: str | None = None,
     overwrite: bool = False,
     config_obj: object | None = None,
@@ -91,6 +92,12 @@ def search_appointments(
             `appointments_time_field`, or date components are None.
 
     """
+    if index_name is None:
+        index_name = resolve_index_name(
+            "get_appointments",
+            fallback="pims_apps*",
+        )
+
     now = pd.Timestamp.now(tz="UTC").normalize()
 
     if end_year is None and end_month is None and end_day is None:

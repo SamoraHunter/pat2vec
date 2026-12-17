@@ -25,6 +25,7 @@ from pat2vec.pat2vec_search.cogstack_search_methods import (
     iterative_multi_term_cohort_searcher_no_terms_fuzzy_reports,
     iterative_multi_term_cohort_searcher_no_terms_fuzzy_textual_obs,
 )
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.get_dummy_data_cohort_searcher import (
     cohort_searcher_with_terms_and_search_dummy,
 )
@@ -588,7 +589,7 @@ def search_cohort(
     logger.info(f"search_string: {search_string}")
 
     return pat2vec_obj.cohort_searcher_with_terms_and_search(
-        index_name="epr_documents",
+        index_name=resolve_index_name("get_demo", fallback="epr_documents"),
         fields_list=[
             "client_idcode",
             "client_firstname",

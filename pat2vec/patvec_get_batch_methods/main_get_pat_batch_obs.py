@@ -8,6 +8,7 @@ _logger = logging.getLogger(__name__)
 import pandas as pd
 
 from pat2vec.util.elasticsearch_index_config import OBS_COVID_FIELDS, OBS_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.helper_functions import (
     get_df_from_db,
     sanitize_for_path,
@@ -128,7 +129,11 @@ def get_pat_batch_obs(
         # Check if this is a COVID query - use basic_observations index for that
         is_covid_query = "sars" in search_term.lower() or "covid" in search_term.lower()
 
-        query_index_name = "basic_observations" if is_covid_query else "observations"
+        query_index_name = (
+            resolve_index_name("get_covid", fallback="basic_observations")
+            if is_covid_query
+            else resolve_index_name("get_current_pat_obs", fallback="observations")
+        )
 
         query_fields_list = OBS_FIELDS.copy()
         if is_covid_query:

@@ -8,6 +8,7 @@ import pandas as pd
 
 from pat2vec.util.clinical_note_splitter import split_and_append_chunks
 from pat2vec.util.elasticsearch_index_config import OBS_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_methods import apply_data_type_mct_docs_filters
 from pat2vec.util.helper_functions import (
     get_df_from_db,
@@ -145,7 +146,10 @@ def get_pat_batch_mct_docs(
 
         if should_fetch:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_obs",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=[current_pat_client_id_code],

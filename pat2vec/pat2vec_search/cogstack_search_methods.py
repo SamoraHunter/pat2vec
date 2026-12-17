@@ -19,6 +19,7 @@ import pandas as pd
 import urllib3.exceptions
 from tqdm.notebook import tqdm
 
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.get_dummy_data_cohort_searcher import (
     cohort_searcher_with_terms_and_search_dummy,
     generate_uuid_list,
@@ -688,6 +689,7 @@ def cohort_searcher_with_terms_no_search(
     fields_list: list[str],
     term_name: str,
     entered_list: list[str],
+    config_obj=None,
 ) -> pd.DataFrame:
     """Searches a cohort using only a term-level filter.
 
@@ -701,6 +703,8 @@ def cohort_searcher_with_terms_no_search(
         fields_list: A list of fields to return from each document.
         term_name: The field to filter on with exact value matching.
         entered_list: The list of values to search for in the `term_name` field.
+        config_obj: Optional configuration object used to initialize the
+            CogStack client when it has not been initialized yet.
 
     Returns:
     -------
@@ -790,6 +794,7 @@ def cohort_searcher_no_terms_fuzzy(
     index_name: str,
     fields_list: list[str],
     search_string: str,
+    config_obj=None,
     method: str = "fuzzy",
     fuzzy: int = 2,
     slop: int = 1,
@@ -805,6 +810,8 @@ def cohort_searcher_no_terms_fuzzy(
         index_name: The name of the Elasticsearch index to search.
         fields_list: List of fields to retrieve from each document.
         search_string: The search string to query.
+        config_obj: Optional configuration object used to initialize the
+            CogStack client when it has not been initialized yet.
         method: The search method. Options are 'fuzzy' (default), 'exact',
             or 'phrase'.
         fuzzy: The fuzziness level for fuzzy matching. Only applies when
@@ -977,7 +984,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy(
 
             search_string = f"updatetime:[{start_year}-{start_month}-{start_day} TO {end_year}-{end_month}-{end_day}]"
             return cohort_searcher_with_terms_and_search_dummy(
-                index_name="epr_documents",
+                index_name=resolve_index_name(
+                    "get_demo",
+                    fallback="epr_documents",
+                ),
                 fields_list=[
                     "client_idcode",
                     "updatetime",
@@ -1100,7 +1110,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy(
         # method="fuzzy", fuzzy=2, slop=1
         # Perform the search
         term_docs = cohort_searcher_no_terms_fuzzy(
-            index_name="epr_documents",
+            index_name=resolve_index_name(
+                "get_demo",
+                fallback="epr_documents",
+            ),
             fields_list=field_list,
             search_string=search_string,
             config_obj=config_obj,
@@ -1238,7 +1251,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_mct(
 
             search_string = f"updatetime:[{start_year}-{start_month}-{start_day} TO {end_year}-{end_month}-{end_day}]"
             return cohort_searcher_with_terms_and_search_dummy(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_obs",
+                    fallback="observations",
+                ),
                 fields_list=[
                     "client_idcode",
                     "updatetime",
@@ -1391,7 +1407,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_mct(
 
         if testing and not testing_elastic:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_obs",
+                    fallback="observations",
+                ),
                 fields_list=field_list,
                 term_name="client_idcode",
                 entered_list=generate_uuid_list(
@@ -1404,7 +1423,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_mct(
         else:
             # Perform the search
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_obs",
+                    fallback="observations",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -1587,7 +1609,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_imaging_reports(
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="epic_imaging_reports",
+                index_name=resolve_index_name(
+                    "get_epic_imaging_reports",
+                    fallback="epic_imaging_reports",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -1597,7 +1622,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_imaging_reports(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="epic_imaging_reports",
+                index_name=resolve_index_name(
+                    "get_epic_imaging_reports",
+                    fallback="epic_imaging_reports",
+                ),
                 fields_list=field_list,
                 term_name="document_PatientDurableKey",
                 entered_list=terms_list,  # Use actual patient IDs instead of random UUIDs
@@ -1770,7 +1798,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_medical_history(
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="epic_medical_history",
+                index_name=resolve_index_name(
+                    "get_epic_medical_history",
+                    fallback="epic_medical_history",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -1780,7 +1811,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_medical_history(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="epic_medical_history",
+                index_name=resolve_index_name(
+                    "get_epic_medical_history",
+                    fallback="epic_medical_history",
+                ),
                 fields_list=field_list,
                 term_name="document_PatientDurableKey",
                 entered_list=terms_list,  # Use actual patient IDs instead of random UUIDs
@@ -1955,7 +1989,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes(
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="epic_clinical_notes",
+                index_name=resolve_index_name(
+                    "get_epic_clinical_notes",
+                    fallback="epic_clinical_notes",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -1965,7 +2002,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="epic_clinical_notes",
+                index_name=resolve_index_name(
+                    "get_epic_clinical_notes",
+                    fallback="epic_clinical_notes",
+                ),
                 fields_list=field_list,
                 term_name="document_PatientDurableKey",
                 entered_list=terms_list,  # Use actual patient IDs instead of random UUIDs
@@ -2139,7 +2179,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes_appo
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="epic_clinical_notes_appointments",
+                index_name=resolve_index_name(
+                    "get_epic_clinical_notes_appointments",
+                    fallback="epic_clinical_notes_appointments",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -2149,7 +2192,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_clinical_notes_appo
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="epic_clinical_notes_appointments",
+                index_name=resolve_index_name(
+                    "get_epic_clinical_notes_appointments",
+                    fallback="epic_clinical_notes_appointments",
+                ),
                 fields_list=field_list,
                 term_name="document_PatientDurableKey",
                 entered_list=terms_list,  # Use actual patient IDs instead of random UUIDs
@@ -2294,7 +2340,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_drugs(
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="order",
+                index_name=resolve_index_name(
+                    "get_current_pat_drugs",
+                    fallback="order",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 method=method,
@@ -2303,7 +2352,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_drugs(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="order",
+                index_name=resolve_index_name(
+                    "get_current_pat_drugs",
+                    fallback="order",
+                ),
                 fields_list=field_list,
                 term_name="client_idcode",
                 entered_list=generate_uuid_list(
@@ -2433,7 +2485,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_diagnostics(
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="order",
+                index_name=resolve_index_name(
+                    "get_current_pat_diagnostics",
+                    fallback="order",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 method=method,
@@ -2442,7 +2497,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_diagnostics(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="order",
+                index_name=resolve_index_name(
+                    "get_current_pat_diagnostics",
+                    fallback="order",
+                ),
                 fields_list=field_list,
                 term_name="client_idcode",
                 entered_list=generate_uuid_list(
@@ -2570,7 +2628,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_reports(
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="order",
+                index_name=resolve_index_name(
+                    "get_current_pat_report_annotations",
+                    fallback="basic_observations",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -2580,7 +2641,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_reports(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="reports",
+                index_name=resolve_index_name(
+                    "get_current_pat_report_annotations",
+                    fallback="basic_observations",
+                ),
                 fields_list=field_list,
                 term_name="client_idcode",
                 entered_list=generate_uuid_list(
@@ -2710,7 +2774,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_encounters(
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="epic_encounters",
+                index_name=resolve_index_name(
+                    "get_epic_encounters",
+                    fallback="epic_encounters",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -2720,7 +2787,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_encounters(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="epic_encounters",
+                index_name=resolve_index_name(
+                    "get_epic_encounters",
+                    fallback="epic_encounters",
+                ),
                 fields_list=field_list,
                 term_name="activity_PatientDurableKey",
                 entered_list=terms_list,  # Use actual patient IDs instead of random UUIDs
@@ -2857,7 +2927,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_orders(
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="epic_orders",
+                index_name=resolve_index_name(
+                    "get_epic_orders",
+                    fallback="epic_orders",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -2867,7 +2940,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_orders(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="epic_orders",
+                index_name=resolve_index_name(
+                    "get_epic_orders",
+                    fallback="epic_orders",
+                ),
                 fields_list=field_list,
                 term_name="document_PatientDurableKey",
                 entered_list=generate_uuid_list(
@@ -3014,7 +3090,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_lab_results(
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="epic_lab_results",
+                index_name=resolve_index_name(
+                    "get_epic_lab_results",
+                    fallback="epic_lab_results",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -3024,7 +3103,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_epic_lab_results(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="epic_lab_results",
+                index_name=resolve_index_name(
+                    "get_epic_lab_results",
+                    fallback="epic_lab_results",
+                ),
                 fields_list=field_list,
                 term_name="document_PatientDurableKey",
                 entered_list=terms_list,  # Use actual patient IDs instead of random UUIDs
@@ -3144,7 +3226,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_obs(
 
         if not testing or (testing and testing_elastic):
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_obs",
+                    fallback="observations",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -3154,7 +3239,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_obs(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_obs",
+                    fallback="observations",
+                ),
                 fields_list=field_list,
                 term_name="client_idcode",
                 entered_list=generate_uuid_list(5, "P"),
@@ -3325,7 +3413,7 @@ def initialize_cogstack_client(config_obj=None):
 
 def check_patients_existence(
     patient_ids: list[str],
-    index_name: str | list[tuple[str, str]] = "epr_documents",
+    index_name: str | list[tuple[str, str]] | None = None,
     id_field: str = "client_idcode.keyword",
     config_obj: Any | None = None,
 ) -> list[str]:
@@ -3340,7 +3428,7 @@ def check_patients_existence(
         patient_ids: A list of patient identifiers to check for existence.
         index_name: The name of the index, or a list of tuples (index_name,
             id_field) for checking multiple indices with fallback behavior.
-            Defaults to 'epr_documents'.
+            Defaults to the resolved ``get_demo`` index ('epr_documents').
         id_field: The field name containing patient IDs in the index. Only
             used if index_name is a string. Defaults to 'client_idcode.keyword'.
         config_obj: An optional configuration object to initialize CogStack
@@ -3371,6 +3459,8 @@ def check_patients_existence(
         return []
 
     # Normalize input to list of configs
+    if index_name is None:
+        index_name = resolve_index_name("get_demo", fallback="epr_documents")
     if isinstance(index_name, str):
         indices_to_check = [(index_name, id_field)]
     else:
@@ -3652,7 +3742,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_textual_obs(
         if not testing or (testing and testing_elastic):
             # Perform the search
             term_docs = cohort_searcher_no_terms_fuzzy(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_textual_obs_annotations",
+                    fallback="basic_observations",
+                ),
                 fields_list=field_list,
                 search_string=search_string,
                 config_obj=config_obj,
@@ -3662,7 +3755,10 @@ def iterative_multi_term_cohort_searcher_no_terms_fuzzy_textual_obs(
             )
         else:
             term_docs = cohort_searcher_with_terms_and_search_dummy(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_textual_obs_annotations",
+                    fallback="basic_observations",
+                ),
                 fields_list=field_list,
                 term_name="client_idcode",
                 entered_list=generate_uuid_list(

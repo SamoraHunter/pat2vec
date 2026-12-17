@@ -31,6 +31,7 @@ from pat2vec.util.dummy_data_generation.generator_helpers import (
     get_uk_faker,
     is_safe_host,
 )
+from pat2vec.util.elasticsearch_index_mapping import get_canonical_index_name
 
 logger = logging.getLogger(__name__)
 from pat2vec.util.elasticsearch_methods import ingest_data_to_elasticsearch
@@ -2307,6 +2308,10 @@ def cohort_searcher_with_terms_and_search_dummy(
         A pandas DataFrame containing the generated dummy data.
 
     """
+    if index_name == "reports":
+        index_name = "basic_observations"
+    index_name = get_canonical_index_name(index_name)
+
     # set here for drop in replacement of function
     use_GPT = False
     verbose = False

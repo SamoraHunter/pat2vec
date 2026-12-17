@@ -13,6 +13,7 @@ import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.feature_extraction.text import CountVectorizer
 
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.elasticsearch_methods import check_patients_existence
 from pat2vec.util.testing_helpers import read_test_data
 
@@ -507,12 +508,19 @@ def get_all_patients_list(config_obj: Any) -> list[str]:
 
         # EPR Documents (annotations, demo)
         if options.get("annotations", False) or options.get("demo", False):
-            add_index("epr_documents", id_field_term)
+            add_index(
+                resolve_index_name("get_demo", fallback="epr_documents"),
+                id_field_term,
+            )
 
         # Appointments
         if options.get("appointments", False):
-            add_index("pims_apps*", "HospitalID")
-            add_index("pims_apps*", "HospitalID.keyword")
+            appointments_index = resolve_index_name(
+                "get_appointments",
+                fallback="pims_apps*",
+            )
+            add_index(appointments_index, "HospitalID")
+            add_index(appointments_index, "HospitalID.keyword")
 
         # Basic Observations (bloods, textual_obs, covid)
         if (
@@ -520,7 +528,13 @@ def get_all_patients_list(config_obj: Any) -> list[str]:
             or options.get("textual_obs", False)
             or options.get("covid", False)
         ):
-            add_index("basic_observations", id_field_term)
+            add_index(
+                resolve_index_name(
+                    "get_current_pat_bloods",
+                    fallback="basic_observations",
+                ),
+                id_field_term,
+            )
 
         # Observations (bmi, news, smoking, etc.)
         obs_keys = [
@@ -536,16 +550,43 @@ def get_all_patients_list(config_obj: Any) -> list[str]:
             "annotations_reports",
         ]
         if any(options.get(k, False) for k in obs_keys):
-            add_index("observations", id_field_term)
+            for obs_key in (
+                "get_bed",
+                "get_bmi_features",
+                "get_core_02",
+                "get_core_resus",
+                "get_current_pat_obs",
+                "get_hosp_site",
+                "get_news",
+                "get_smoking",
+                "get_vte_status",
+            ):
+                add_index(
+                    resolve_index_name(obs_key, fallback="observations"),
+                    id_field_term,
+                )
 
         # Orders (drugs, diagnostics)
         if options.get("drugs", False) or options.get("diagnostics", False):
-            add_index("order", id_field_term)
+            for order_key in (
+                "get_current_pat_diagnostics",
+                "get_current_pat_drugs",
+            ):
+                add_index(
+                    resolve_index_name(order_key, fallback="order"),
+                    id_field_term,
+                )
 
         # Ascribe Translog - include in existence check when option is enabled
         # NHS numbers are stored in 'nhsnumber' field in this index
         if options.get("ascribe_translog", False):
-            add_index("ascribe_translog", "nhsnumber.keyword")
+            add_index(
+                resolve_index_name(
+                    "get_ascribe_translog",
+                    fallback="ascribe_translog",
+                ),
+                "nhsnumber.keyword",
+            )
 
         # Epic Indices (standardize ID field to document_PatientDurableKey)
         epic_id_field = "document_PatientDurableKey"
@@ -565,11 +606,11 @@ def get_all_patients_list(config_obj: Any) -> list[str]:
 
         for opt in epic_options:
             if options.get(opt, False):
-                idx_name = opt
+                idx_name = resolve_index_name(f"get_{opt}", fallback=opt)
                 add_index(idx_name, epic_id_field)
                 # Some Epic tables might use standard client_idcode mapping
                 if opt == "epic_patients":
-                    add_index("epic_patients", id_field_term)
+                    add_index(idx_name, id_field_term)
 
         # Default fallback if nothing specific is enabled
         if not indices_to_check:
@@ -577,7 +618,10 @@ def get_all_patients_list(config_obj: Any) -> list[str]:
                 _logger.info(
                     "No specific data sources enabled for existence check. Defaulting to epr_documents.",
                 )
-            add_index("epr_documents", id_field_term)
+            add_index(
+                resolve_index_name("get_demo", fallback="epr_documents"),
+                id_field_term,
+            )
 
         if config_obj.verbosity > 0:
             _logger.debug(

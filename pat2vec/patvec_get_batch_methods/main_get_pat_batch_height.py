@@ -8,6 +8,7 @@ import pandas as pd
 from sqlalchemy import inspect, text
 
 from pat2vec.util.elasticsearch_index_config import BMI_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.helper_functions import get_df_from_db
 from pat2vec.util.methods_get import exist_check
 
@@ -84,7 +85,10 @@ def _fetch_height(
 ) -> pd.DataFrame:
     """Fetch height observations from Elasticsearch."""
     return searcher(
-        index_name="observations",
+        index_name=resolve_index_name(
+            "get_current_pat_height",
+            fallback="observations",
+        ),
         fields_list=BMI_FIELDS,
         term_name=config_obj.client_idcode_term_name,
         entered_list=[patient_id],

@@ -9,6 +9,7 @@ _logger = logging.getLogger(__name__)
 import pandas as pd
 from sqlalchemy import inspect, text
 
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.helper_functions import (
     get_df_from_db,
     save_annotations_to_db,
@@ -74,7 +75,10 @@ def _fetch_epic_orders_from_elasticsearch(
         )
 
         results = search_func(
-            index_name="epic_orders",
+            index_name=resolve_index_name(
+                "get_current_pat_epic_orders_annotations",
+                fallback="epic_orders",
+            ),
             fields_list=None,
             term_name="document_PatientDurableKey",
             entered_list=[current_pat_client_id_code],

@@ -3,6 +3,7 @@ from typing import Any
 
 import pandas as pd
 
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.helper_functions import get_df_from_db
 
 logger = logging.getLogger(__name__)
@@ -488,7 +489,7 @@ def _fetch_epic_data_from_es(
             return pd.DataFrame()
 
         results = cohort_searcher_with_terms_and_search(
-            index_name=data_type,
+            index_name=resolve_index_name(f"get_{data_type}", fallback=data_type),
             fields_list=fields_list,
             term_name=term_name,
             entered_list=[client_idcode],

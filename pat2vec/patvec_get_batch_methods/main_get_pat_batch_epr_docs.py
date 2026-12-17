@@ -6,6 +6,7 @@ import pandas as pd
 
 from pat2vec.util.clinical_note_splitter import split_and_append_chunks
 from pat2vec.util.elasticsearch_index_config import EPR_DOCS_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.filter_methods import filter_dataframe_by_fuzzy_terms
 from pat2vec.util.helper_functions import (
@@ -216,7 +217,10 @@ def get_pat_batch_epr_docs(
                 f"client_idcode_term_name={config_obj.client_idcode_term_name}",
             )
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="epr_documents",
+                index_name=resolve_index_name(
+                    "get_demo",
+                    fallback="epr_documents",
+                ),
                 fields_list=EPR_DOCS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=[current_pat_client_id_code],

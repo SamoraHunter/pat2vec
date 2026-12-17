@@ -8,6 +8,7 @@ _logger = logging.getLogger(__name__)
 import pandas as pd
 
 from pat2vec.util.elasticsearch_index_config import REPORTS_FIELDS
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.helper_functions import get_df_from_db, save_raw_patient_batch
 from pat2vec.util.methods_get import exist_check
 
@@ -146,7 +147,10 @@ def get_pat_batch_reports(
     try:
         if should_fetch:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_report_annotations",
+                    fallback="basic_observations",
+                ),
                 fields_list=REPORTS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=[current_pat_client_id_code],

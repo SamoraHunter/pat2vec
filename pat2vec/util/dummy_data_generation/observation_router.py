@@ -8,6 +8,8 @@ from datetime import datetime
 
 import pandas as pd
 
+from pat2vec.util.elasticsearch_index_mapping import get_canonical_index_name
+
 from .generator_helpers import (
     extract_date_range,
     extract_search_term_obscatalogmasteritem_displayname,
@@ -43,6 +45,10 @@ def cohort_searcher_with_terms_and_search_dummy(
         A pandas DataFrame containing the generated dummy data.
 
     """
+    if index_name == "reports":
+        index_name = "basic_observations"
+    index_name = get_canonical_index_name(index_name)
+
     use_GPT = False
     verbose = False
 

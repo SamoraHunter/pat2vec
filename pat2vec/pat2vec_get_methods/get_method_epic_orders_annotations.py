@@ -5,6 +5,7 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.get_start_end_year_month import get_start_end_year_month
 from pat2vec.util.methods_annotation import calculate_pretty_name_count_features
@@ -28,7 +29,7 @@ def search_epic_orders_annotations_data(
     end_month: int | str | None = None,
     end_day: int | str | None = None,
     additional_custom_search_string: str | None = None,
-    index_name: str = "epic_orders_annotations",
+    index_name: str | None = None,
     output_filename: str | None = None,
     overwrite: bool = False,
     config_obj: object | None = None,
@@ -56,7 +57,7 @@ def search_epic_orders_annotations_data(
         additional_custom_search_string (Optional[str]): An additional string to
             append to the search query. Defaults to None.
         index_name (str): The name of the Elasticsearch index to search.
-            Defaults to "epic_orders_annotations".
+            Defaults to "epic_orders".
         output_filename (Optional[str]): The filename or path to a CSV file to
             load from or save to. Defaults to None (no caching).
         overwrite (bool): If True, perform the search even if `output_filename`
@@ -72,6 +73,12 @@ def search_epic_orders_annotations_data(
             is None.
 
     """
+    if index_name is None:
+        index_name = resolve_index_name(
+            "get_current_pat_epic_orders_annotations",
+            fallback="epic_orders",
+        )
+
     now = pd.Timestamp.now(tz="UTC").normalize()
 
     if end_year is None and end_month is None and end_day is None:

@@ -21,6 +21,7 @@ from pat2vec.util.elasticsearch_index_config import (
     REPORTS_FIELDS,
     TEXTUAL_OBS_FIELDS,
 )
+from pat2vec.util.elasticsearch_index_mapping import resolve_index_name
 from pat2vec.util.filter_dataframe_by_timestamp import filter_dataframe_by_timestamp
 from pat2vec.util.filter_methods import (
     apply_bloods_data_type_filter,
@@ -289,7 +290,10 @@ def get_merged_pat_batch_bloods(
             # 2. If we are here, we need to fetch from Elasticsearch
             _logger.info("Fetching bloods data from Elasticsearch.")
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_bloods",
+                    fallback="basic_observations",
+                ),
                 fields_list=BLOODS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -369,7 +373,10 @@ def get_merged_pat_batch_bloods(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_bloods",
+                    fallback="basic_observations",
+                ),
                 fields_list=BLOODS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -482,7 +489,10 @@ def get_merged_pat_batch_drugs(
             # 2. Fetch from Elasticsearch
             _logger.info("Fetching drugs data from Elasticsearch.")
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="order",
+                index_name=resolve_index_name(
+                    "get_current_pat_drugs",
+                    fallback="order",
+                ),
                 fields_list=DRUG_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -565,7 +575,10 @@ def get_merged_pat_batch_drugs(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="order",
+                index_name=resolve_index_name(
+                    "get_current_pat_drugs",
+                    fallback="order",
+                ),
                 fields_list=DRUG_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -673,7 +686,10 @@ def get_merged_pat_batch_diagnostics(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="order",
+                index_name=resolve_index_name(
+                    "get_current_pat_diagnostics",
+                    fallback="order",
+                ),
                 fields_list=DRUG_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -756,7 +772,10 @@ def get_merged_pat_batch_diagnostics(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="order",
+                index_name=resolve_index_name(
+                    "get_current_pat_diagnostics",
+                    fallback="order",
+                ),
                 fields_list=DRUG_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -873,7 +892,10 @@ def get_merged_pat_batch_mct_docs(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_obs",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -961,7 +983,10 @@ def get_merged_pat_batch_mct_docs(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_obs",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -1078,7 +1103,10 @@ def get_merged_pat_batch_epr_docs(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="epr_documents",
+                index_name=resolve_index_name(
+                    "get_demo",
+                    fallback="epr_documents",
+                ),
                 fields_list=EPR_DOCS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -1190,7 +1218,10 @@ def get_merged_pat_batch_epr_docs(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="epr_documents",
+                index_name=resolve_index_name(
+                    "get_demo",
+                    fallback="epr_documents",
+                ),
                 fields_list=EPR_DOCS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -1344,7 +1375,10 @@ def get_merged_pat_batch_textual_obs_docs(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_textual_obs_annotations",
+                    fallback="basic_observations",
+                ),
                 fields_list=TEXTUAL_OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -1413,7 +1447,10 @@ def get_merged_pat_batch_textual_obs_docs(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_textual_obs_annotations",
+                    fallback="basic_observations",
+                ),
                 fields_list=TEXTUAL_OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -1508,7 +1545,10 @@ def get_merged_pat_batch_appointments(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="pims_apps*",
+                index_name=resolve_index_name(
+                    "get_appointments",
+                    fallback="pims_apps*",
+                ),
                 fields_list=APPOINTMENT_FIELDS,
                 term_name="HospitalID.keyword",
                 entered_list=client_idcode_list,
@@ -1576,7 +1616,10 @@ def get_merged_pat_batch_appointments(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="pims_apps*",
+                index_name=resolve_index_name(
+                    "get_appointments",
+                    fallback="pims_apps*",
+                ),
                 fields_list=APPOINTMENT_FIELDS,
                 term_name="HospitalID.keyword",
                 entered_list=client_idcode_list,
@@ -1667,7 +1710,10 @@ def get_merged_pat_batch_demo(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="epr_documents",
+                index_name=resolve_index_name(
+                    "get_demo",
+                    fallback="epr_documents",
+                ),
                 fields_list=DEMOGRAPHICS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -1732,7 +1778,10 @@ def get_merged_pat_batch_demo(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="epr_documents",
+                index_name=resolve_index_name(
+                    "get_demo",
+                    fallback="epr_documents",
+                ),
                 fields_list=DEMOGRAPHICS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -1823,7 +1872,10 @@ def get_merged_pat_batch_bmi(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_bmi_features",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -1889,7 +1941,10 @@ def get_merged_pat_batch_bmi(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_bmi_features",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -1981,7 +2036,10 @@ def get_merged_pat_batch_height(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_height",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -2046,7 +2104,10 @@ def get_merged_pat_batch_height(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_height",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -2138,7 +2199,10 @@ def get_merged_pat_batch_weight(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_weight",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -2203,7 +2267,10 @@ def get_merged_pat_batch_weight(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_weight",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -2299,7 +2366,10 @@ def get_merged_pat_batch_obs(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_obs",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -2370,7 +2440,10 @@ def get_merged_pat_batch_obs(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_obs",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -2462,7 +2535,10 @@ def get_merged_pat_batch_news(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_news",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -2528,7 +2604,10 @@ def get_merged_pat_batch_news(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="observations",
+                index_name=resolve_index_name(
+                    "get_news",
+                    fallback="observations",
+                ),
                 fields_list=OBS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -2636,7 +2715,10 @@ def get_merged_pat_batch_reports(
                     return df
 
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_report_annotations",
+                    fallback="basic_observations",
+                ),
                 fields_list=REPORTS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,
@@ -2707,7 +2789,10 @@ def get_merged_pat_batch_reports(
 
         try:
             batch_target = cohort_searcher_with_terms_and_search(
-                index_name="basic_observations",
+                index_name=resolve_index_name(
+                    "get_current_pat_report_annotations",
+                    fallback="basic_observations",
+                ),
                 fields_list=REPORTS_FIELDS,
                 term_name=config_obj.client_idcode_term_name,
                 entered_list=client_idcode_list,

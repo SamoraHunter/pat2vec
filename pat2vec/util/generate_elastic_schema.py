@@ -126,20 +126,33 @@ def generate_schema_from_cluster(
 
     Args:
     ----
-        indices: List of index names or patterns to export. If None, defaults to
-                 the standard pat2vec indices: ["epr_documents", "basic_observations",
-                 "observations", "order", "pims_apps*"].
+        indices: List of index names or patterns to export. If None, defaults
+                 to the index names currently configured via the index mapping
+                 (``index_mappings.yaml`` / ``PAT2VECELERLASTICINDEXMAP``), or
+                 the standard pat2vec indices when no mapping is available:
+                 ["epr_documents", "basic_observations", "observations",
+                 "order", "pims_apps*", ...].
         output_file: Path to save the generated schema JSON.
 
     Returns:
     -------
-        A dictionary where keys are the simplified index names (e.g., 'pims_apps'
-        instead of 'pims_apps*') and values are dictionaries containing "mappings"
-        and "settings".
+        A dictionary where keys are the canonical index names used by pat2vec
+        tests (e.g., 'pims_apps' instead of 'pims_apps*', and the default name
+        for any user-overridden index) and values are dictionaries containing
+        "mappings" and "settings".
 
     """
+    from pat2vec.util.elasticsearch_index_mapping import (
+        _get_shared_mapping,
+        get_canonical_index_name,
+    )
+
     if indices is None:
-        indices = [
+        configured: list[str] = []
+        for value in _get_shared_mapping().get_all_mappings().values():
+            if value and value not in configured:
+                configured.append(value)
+        indices = configured or [
             "epr_documents",
             "basic_observations",
             "observations",
@@ -209,10 +222,13 @@ def generate_schema_from_cluster(
                     settings["index"].pop(key, None)
 
             # Map the index pattern to the canonical name used in pat2vec tests
-            # e.g., "pims_apps*" -> "pims_apps"
+            # e.g., "pims_apps*" -> "pims_apps", and any user-overridden name
+            # back to its default, so schemas stay keyed canonically.
             clean_name = index_pattern.rstrip("*")
+            canonical_name = get_canonical_index_name(index_pattern).rstrip("*")
+            schema_key = canonical_name or clean_name
 
-            schemas[clean_name] = {"mappings": mapping, "settings": settings}
+            schemas[schema_key] = {"mappings": mapping, "settings": settings}
 
         except Exception as e:
             logger.error(f"Error exporting schema for {index_pattern}: {e}")
