@@ -42,7 +42,7 @@ import pandas as pd
 import paramiko
 from dateutil.relativedelta import relativedelta
 from IPython.display import display
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine
@@ -596,6 +596,12 @@ class config_class:
                             "timeout": 30.0,
                         },
                     )
+
+                    @event.listens_for(self.db_engine, "connect")
+                    def set_sqlite_wal_mode(conn, record):
+                        # SQLite connection object is passed in the connect event
+                        # Use execute() directly with string SQL for PRAGMA statements
+                        conn.execute("PRAGMA journal_mode = WAL")
 
         self.sanitize_pat_list = sanitize_pat_list
         #: If `True`, skips some `listdir` calls for performance.
