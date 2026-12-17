@@ -1,0 +1,4 @@
+# Test index mappings for pat2vec
+get_appointments: pims_apps_test_alias
+get_current_pat_bloods: bloods_test_index
+get_demo: demographics_test_override

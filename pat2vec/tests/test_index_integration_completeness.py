@@ -224,7 +224,7 @@ class TestIndexIntegrationCompleteness(unittest.TestCase):
 
     def test_vectorization_method_mappings(self):
         """Ensure every index has a corresponding vectorization method mapped."""
-        mapped_indices = list(index_map_mod.GET_METHOD_INDEX_MAP.values())
+        mapped_indices = list(index_map_mod.get_all_method_indices().values())
         for idx in self.indices:
             with self.subTest(index=idx):
                 # Handle pattern matching vs explicit index names in mapping
@@ -238,7 +238,8 @@ class TestIndexIntegrationCompleteness(unittest.TestCase):
                 if idx == "textual_obs":
                     idx_search = "basic_observations"
                 if idx == "reports":
-                    idx_search = "reports"
+                    # Reports/treatment docs are served from the order index
+                    idx_search = "order"
                 if idx == "news":
                     idx_search = "observations"
                 if idx == "bmi":
@@ -269,7 +270,7 @@ class TestIndexIntegrationCompleteness(unittest.TestCase):
                 self.assertIn(
                     idx_search,
                     mapped_indices,
-                    f"Index {idx_search} (from {idx}) has no mapped vectorization method in GET_METHOD_INDEX_MAP",
+                    f"Index {idx_search} (from {idx}) has no mapped vectorization method in get_all_method_indices()",
                 )
 
     def test_get_method_functions_exist(self):
@@ -278,16 +279,20 @@ class TestIndexIntegrationCompleteness(unittest.TestCase):
         exceptions = {
             "get_demographics3": "demo",  # get_demographics3 is implemented in get_method_demo.py
             "get_demo": "demographics",  # get_demo is implemented in get_method_demographics.py
+            "get_demographics_data": "demo",  # implemented in get_method_demo.py
             "get_core_02": "core02",  # get_core_02 is implemented in get_method_core02.py
             "get_current_pat_annotations": "pat_annotations",  # in get_method_pat_annotations.py
+            "get_current_pat_annotations_features": "pat_annotations",  # in get_method_pat_annotations.py
             "get_current_pat_annotations_mrc_cs": "current_pat_annotations_mrc_cs",  # in get_method_current_pat_annotations_mrc_cs.py
+            "get_drug_features": "drugs",  # in get_method_drugs.py
+            "get_deprivation_features": "deprivation_index",  # in get_method_deprivation_index.py
             "get_epic_clinical_notes": None,  # replaced with annotation version
             "get_epic_medical_history": None,  # replaced with annotation version
             "get_epic_imaging_reports": None,  # replaced with annotation version
             "get_epic_orders": None,  # primary version is via annotations (though original still exists)
         }
 
-        for method_name in index_map_mod.GET_METHOD_INDEX_MAP.keys():
+        for method_name in index_map_mod.get_all_method_indices().keys():
             with self.subTest(method=method_name):
                 if method_name in exceptions:
                     mod_suffix = exceptions[method_name]
@@ -321,7 +326,7 @@ class TestIndexIntegrationCompleteness(unittest.TestCase):
             "get_epic_imaging_reports",  # replaced with annotation version
             "get_epic_orders",  # primary version is via annotations (though original still exists)
         }
-        for method_name in index_map_mod.GET_METHOD_INDEX_MAP.keys():
+        for method_name in index_map_mod.get_all_method_indices().keys():
             if method_name in skipped_methods:
                 continue
             with self.subTest(method=method_name):

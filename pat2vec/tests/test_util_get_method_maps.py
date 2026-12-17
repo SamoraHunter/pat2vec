@@ -18,4 +18,29 @@ class TestMethodMaps(unittest.TestCase):
         self.assertIn("get_deprivation_index", res)
 
     def test_get_index_for_method(self):
-        self.assertEqual(get_index_for_method("get_demo"), "epr_documents")
+        # Hermetic: ignore any ambient env/YAML overrides, then check defaults
+        import os
+
+        from pat2vec.util import elasticsearch_index_mapping as eim
+
+        saved = {
+            k: os.environ.pop(k, None)
+            for k in ("PAT2VECELERLASTICINDEXMAP", "PAT2VEC_INDEX_MAPPINGS_FILE")
+        }
+        eim.refresh_index_mapping()
+        try:
+            self.assertEqual(get_index_for_method("get_demo"), "epr_documents")
+        finally:
+            for k, v in saved.items():
+                if v is not None:
+                    os.environ[k] = v
+            eim.refresh_index_mapping()
+
+    def test_get_index_for_method_default_value(self):
+        # ...while the built-in default stays stable even if overrides are active
+        from pat2vec.util.elasticsearch_index_mapping import IndexMapping
+
+        self.assertEqual(
+            IndexMapping.DEFAULT_INDEX_MAP["get_demo"],
+            "epr_documents",
+        )

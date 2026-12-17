@@ -13,7 +13,7 @@ from pat2vec.pat2vec_search.cogstack_search_methods import (
     list_chunker,
     set_index_safe_wrapper,
 )
-from pat2vec.util.get_method_index_map import GET_METHOD_INDEX_MAP
+from pat2vec.util.get_method_index_map import get_all_method_indices
 
 
 class TestCogstackSearchMethods(unittest.TestCase):
@@ -220,7 +220,7 @@ class TestCogstackSearchMethods(unittest.TestCase):
         # Filter for Epic-related methods in GET_METHOD_INDEX_MAP
         epic_methods = {
             method: index
-            for method, index in GET_METHOD_INDEX_MAP.items()
+            for method, index in get_all_method_indices().items()
             if method.startswith("get_epic_")
         }
 
@@ -231,6 +231,10 @@ class TestCogstackSearchMethods(unittest.TestCase):
         )
 
         for method_name, expected_index in epic_methods.items():
+            if not expected_index:
+                # Deprecated alias / batch-only entry with no configured index;
+                # get_all_fields_for_method correctly returns [] for these.
+                continue
             with self.subTest(method=method_name, index=expected_index):
                 # Call get_all_fields_for_method for each Epic method
                 fields = get_all_fields_for_method(method_name, config_obj=None)
