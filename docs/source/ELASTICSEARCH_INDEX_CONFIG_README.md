@@ -2,6 +2,26 @@
 
 This directory contains the centralized configuration for mapping pat2vec get methods to their source Elasticsearch indices.
 
+## Related: User Overrides via `index_mappings.yaml`
+
+The per-method index names used at query time can be overridden by users
+without touching code. See the repository root for:
+
+- `INDEX_MAPPING_EXAMPLE.md` — full guide (priority order, examples, API)
+- `index_mappings.yaml.example` — copy to `index_mappings.yaml` and edit
+- `index_mappings.example.yaml` — minimal override example
+
+Resolution is layered (each source applied on top of the previous, per key):
+built-in defaults in `pat2vec/util/elasticsearch_index_mapping.py` < YAML file
+(`PAT2VEC_INDEX_MAPPINGS_FILE` > `./index_mappings.yaml` > `~/index_mappings.yaml`)
+< `PAT2VEC_ELASTIC_INDEX_MAP` env var (JSON; the legacy name
+`PAT2VECELERLASTICINDEXMAP` is also accepted).
+
+Key helpers in `pat2vec.util.elasticsearch_index_mapping`:
+`resolve_index_name(method, fallback)`, `get_canonical_index_name(index)`,
+`refresh_index_mapping()`. The `ELASTICSEARCH_INDEX_CONFIG.json` export below
+is keyed by canonical index names regardless of user overrides.
+
 ## Files
 
 - **`elasticsearch_index_config.py`** - Python module with programmatic access to index configurations

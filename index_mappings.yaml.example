@@ -1,0 +1,123 @@
+# pat2vec Elasticsearch Index Mappings Configuration
+#
+# This file defines the default index names for all pat2vec get methods.
+#
+# To customize indices, copy this file to 'index_mappings.yaml' and edit it:
+#   cp index_mappings.yaml.example index_mappings.yaml
+#   # Then edit index_mappings.yaml with your values
+#
+# The keys are function names (get methods) and the values are Elasticsearch
+# index names or aliases. You can use either:
+#   - Physical index names (e.g., "basic_observations")
+#   - Elastic aliases pointing to an index (e.g., "bloods_data_prod")
+#
+# Configuration is layered: built-in defaults < this file < the
+# PAT2VEC_ELASTIC_INDEX_MAP environment variable (JSON). Each source only
+# needs to list the keys it wants to override; per key, env > YAML > defaults.
+#
+# Quote values that YAML would otherwise interpret specially (no, on, null).
+# Note: ./index_mappings.yaml is resolved relative to the current working
+# directory; for multiprocessing workers set PAT2VEC_INDEX_MAPPINGS_FILE to an
+# absolute path.
+#
+
+###############################################################################
+# DEFAULT INDEX MAPPINGS
+###############################################################################
+
+# Blood test data index
+get_current_pat_bloods: basic_observations
+
+# Appointment/scheduling data
+get_appointments: pims_apps*
+
+# Demographics and patient data
+get_demographics3: epr_documents
+get_demo: epr_documents
+
+# Diagnostic and order data
+get_current_pat_diagnostics: order
+get_current_pat_drugs: order
+
+# Observation data
+get_bed: observations
+get_bmi_features: observations
+get_core_02: observations
+get_core_resus: observations
+get_hosp_site: observations
+get_news: observations
+get_smoking: observations
+get_vte_status: observations
+
+# EPR document indices (clinical notes, orders, etc.)
+get_current_pat_height: observations
+get_obs_features: observations
+get_weight_features: observations
+get_epic_encounters: epic_encounters
+get_epic_imaging_reports: epic_imaging_reports
+get_epic_patients: epic_patients
+get_epic_lab_results: epic_lab_results
+get_epic_orders: epic_orders
+get_epic_medical_history: epic_medical_history
+get_epic_clinical_notes: epic_clinical_notes
+get_epic_clinical_notes_appointments: epic_clinical_notes_appointments
+
+# Additional methods
+get_ascribe_translog: ascribe_translog
+get_covid: basic_observations
+get_deprivation_index: ""
+
+###############################################################################
+# FEATURE METHODS (use same index as base method; forwarded at load time)
+###############################################################################
+
+# Features derived from appointments
+get_appointments_features: pims_apps*
+
+# Features derived from observations
+get_bed_features: observations
+get_news_features: observations
+get_vte_status_features: observations
+
+###############################################################################
+# ANNOTATION METHODS
+###############################################################################
+
+# MedCAT annotations on EPR docs
+get_current_pat_annotations: epr_documents
+get_current_pat_annotations_mrc_cs: observations
+get_current_pat_textual_obs_annotations: basic_observations
+get_current_pat_report_annotations: basic_observations
+get_current_pat_epic_orders_annotations: epic_orders
+
+# Epic annotation methods
+get_current_pat_epic_clinical_notes_annotations: epic_clinical_notes
+get_current_pat_epic_clinical_notes_appointments_annotations: epic_clinical_notes_appointments
+get_current_pat_epic_imaging_reports_annotations: epic_imaging_reports
+get_current_pat_epic_medical_history_annotations: epic_medical_history
+
+# Deprecated alias keys: overrides set under these names are automatically
+# forwarded to the get_current_pat_epic_*_annotations keys above, with a
+# deprecation warning. Prefer the get_current_pat_epic_*_annotations keys;
+# uncomment only when you must target a deprecated name:
+# get_epic_clinical_notes_annotations: ""
+# get_epic_clinical_notes_appointments_annotations: ""
+# get_epic_imaging_reports_annotations: ""
+# get_epic_medical_history_annotations: ""
+
+###############################################################################
+# ALIAS / BATCH-ONLY METHODS
+###############################################################################
+
+# The following keys are aliases forwarded to their canonical key at load
+# time; setting either name propagates to all dependent functions.
+get_demographics_data: epr_documents   # alias -> get_demo
+get_deprivation_features: ""           # alias -> get_deprivation_index
+get_drug_features: order               # alias -> get_current_pat_drugs
+get_height_features: observations      # alias -> get_current_pat_height
+
+# Additional get methods
+get_current_pat_obs: observations
+get_current_pat_problem_list: observations
+get_current_pat_weight: observations
+get_current_pat_smoking: observations  # alias -> get_smoking

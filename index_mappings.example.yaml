@@ -1,0 +1,56 @@
+# pat2vec Elasticsearch Index Mappings Configuration
+#
+# This file allows you to override the default Elasticsearch index names with:
+# - Custom aliases provided by your Elastic cluster
+# - Updated index names if they change in your CogStack cluster
+#
+# To use: Copy this file to index_mappings.yaml and edit it with your values.
+#
+# The keys are function names (get methods) and the values are the Elasticsearch
+# index name or alias to use for that method. You can use either:
+#   - Physical index names (e.g., "basic_observations")
+#   - Elastic aliases (e.g., "bloods_data_prod")
+#
+# Default mappings are defined in pat2vec/util/elasticsearch_index_mapping.py
+# This file overrides those defaults when present. Configuration is layered
+# per key: built-in defaults < this file < PAT2VEC_ELASTIC_INDEX_MAP (JSON
+# env var; legacy name PAT2VECELERLASTICINDEXMAP also accepted).
+#
+# Quote YAML values that would otherwise be parsed as booleans/None
+# (no, on, null). ./index_mappings.yaml is cwd-relative; for multiprocessing
+# workers set PAT2VEC_INDEX_MAPPINGS_FILE to an absolute path.
+
+# Blood test data index (default: basic_observations)
+get_current_pat_bloods: bloods_data
+
+# Appointment/scheduling data index (default: pims_apps*)
+get_appointments: appointments_alias
+
+# Demographics/index mapping (default: epr_documents for demographics3/get_demo)
+get_demographics3: patient_metadata
+get_demo: patient_metadata_demo
+
+# Diagnostic/order data index (default: order)
+get_current_pat_diagnostics: orders_data
+get_current_pat_drugs: orders_medication
+
+# Observation data index (default: observations)
+get_bed: bed_observations
+get_bmi_features: obs_bmi
+get_core_02: obs_core02
+get_core_resus: obs_coresus
+get_hosp_site: obs_hospital
+get_news: obs_news
+get_smoking: obs_smoking
+get_vte_status: obs_vte
+
+# EPR document indices (default: epr_documents)
+get_current_pat_annotations: epr_docs_annots
+get_epic_encounters: epic_admissions
+get_epic_imaging_reports: imaging_results
+get_epic_patients: patient_directory
+get_epic_lab_results: lab_orders
+get_epic_orders: orders_electronic
+get_epic_medical_history: medical_summary
+get_epic_clinical_notes: clinical_text
+get_epic_clinical_notes_appointments: notes_appointment_meta
