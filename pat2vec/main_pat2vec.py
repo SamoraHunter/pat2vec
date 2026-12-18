@@ -328,6 +328,9 @@ class main:
 
         # Using a medcat CUI filter for annotations data.
         self.use_filter = use_filter
+        # Parsed CUIs are applied to the MedCAT model once it is loaded below;
+        # the model is not available at this point in __init__.
+        self._pending_cui_filter = None
 
         if self.use_filter:
             self.json_filter_path = json_filter_path
@@ -341,12 +344,13 @@ class main:
                 _logger.error(
                     f"{msg}. \n\nPROBLEM: Cannot apply CUI filtering without filter configuration.\nLIKELY CAUSES:\n  - Filter path is incorrect or file doesn't exist\n  - Working directory changed after setting the filter path\nRESOLUTION STEPS:\n  - Verify the path '{self.json_filter_path}' exists and is accessible\n  - Update json_filter_path in main_pat2vec.py initialization\n  - See docs: https://samorahunter.github.io/pat2vec/errors/FileNotFoundError.html",
                 )
-                return
+                raise
             except json.JSONDecodeError as e:
                 msg = f"Invalid JSON in filter file {self.json_filter_path}"
                 _logger.error(
                     f"{msg}: {e}. \n\nPROBLEM: Filter configuration file contains malformed JSON.\nLIKELY CAUSES:\n  - Missing or extra commas in JSON array/object\n  - Unescaped special characters\n  - Trailing whitespace after closing braces\nRESOLUTION STEPS:\n  - Use a JSON validator (like jsonlint.com) to check {self.json_filter_path}\n  - Ensure the file follows proper JSON syntax with matching brackets\n  - See docs: https://samorahunter.github.io/pat2vec/TROUBLESHOOTING.html",
                 )
+                raise
 
             projects = json_data.get("projects", [])
             if not projects:
@@ -358,8 +362,20 @@ class main:
                     "No CUIs found in projects[0] of filter file. Skipping CUI filtering.",
                 )
             else:
-                json_cuis = projects[0]["cuis"].split(",")
-                self.cat.cdb.filter_by_cui(json_cuis)
+                cuis_field = projects[0]["cuis"]
+                if isinstance(cuis_field, str):
+                    self._pending_cui_filter = [
+                        c.strip() for c in cuis_field.split(",") if c.strip()
+                    ]
+                elif isinstance(cuis_field, (list, tuple, set)):
+                    self._pending_cui_filter = [
+                        str(c).strip() for c in cuis_field if str(c).strip()
+                    ]
+                else:
+                    _logger.warning(
+                        "Unsupported 'cuis' field type %s in filter file. Skipping CUI filtering.",
+                        type(cuis_field).__name__,
+                    )
 
         set_best_gpu(config_obj.gpu_mem_threshold)
 
@@ -496,6 +512,21 @@ class main:
             _logger.warning(
                 "MedCAT model not loaded. NLP annotation features will not be available.",
             )
+
+        # Apply the CUI filter parsed in __init__ now that the model is loaded.
+        if self.use_filter and self._pending_cui_filter:
+            if self.cat is None:
+                _logger.warning(
+                    "CUI filter requested but no MedCAT model is loaded; "
+                    "filter will not be applied.",
+                )
+            else:
+                _logger.info(
+                    "Applying CUI filter with %d CUI(s) from %s",
+                    len(self._pending_cui_filter),
+                    self.json_filter_path,
+                )
+                self.cat.cdb.filter_by_cui(self._pending_cui_filter)
 
         # Only check/remove filters if we actually have a MedCAT model
         if self.cat is not None and not self.use_filter:
