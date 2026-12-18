@@ -3,18 +3,18 @@
 # install_python310.sh - installs Python 3.10 from a tarball (nothing else)
 #
 # USAGE:
-#   1. Put  python-3.10.x-linux-*-x64.tar.gz  in  gloabl_files/
-#   2. Put this script in                         gloabl_files/pat2vec/
-#   3. Run:   cd gloabl_files/pat2vec && bash install_python310.sh
+#   1. Put  python-3.10.x-linux-*-x64.tar.gz  in  global_files/
+#   2. Put this script in                         global_files/pat2vec/
+#   3. Run:   cd global_files/pat2vec && bash install_python310.sh
 #
-# Result:  gloabl_files/python310/bin/python3.10
+# Result:  global_files/python310/bin/python3.10
 # Optional: bash install_python310.sh /path/to/other-python.tar.gz
 # Safe to re-run (it replaces any existing python310 folder).
 # =============================================================================
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GLOBAL_DIR="$(dirname "$SCRIPT_DIR")"          # gloabl_files/
+GLOBAL_DIR="$(dirname "$SCRIPT_DIR")"          # global_files/
 PY_DIR="$GLOBAL_DIR/python310"
 LOG="$SCRIPT_DIR/install_python310.log"
 

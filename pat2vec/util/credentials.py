@@ -31,7 +31,7 @@ hosts: list[str] = [  # Dummy Elasticsearch URL (test instance port)
 
 # These are your login details (either via http_auth or API) Should be in str format
 username: str = (
-    "dummy_user"  # Warning, copy this file to gloabal_files before inputting credentials
+    "dummy_user"  # Warning, copy this file to global_files before inputting credentials
 )
 # getpass.getpass(prompt='Enter your password for username:{}'.format(username))
 password: str = "dummy_password"
