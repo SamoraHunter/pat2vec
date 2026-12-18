@@ -1,5 +1,5 @@
 # Production dependencies for pat2vec
-# Generated automatically from pyproject.toml on /workspaces/pat2vec
+# Generated automatically from pyproject.toml
 # To update: python scripts/generate_requirements.py
 
 # Core dependencies (production required)
@@ -9,6 +9,7 @@ eland>=8.17.0
 elasticsearch==8.17.0
 faker>=2.0.0
 fuzzywuzzy>=0.18.0
+ipykernel
 medcat>=1.16.0,<2.0.0
 numpy>=1.25.2
 pandas>=1.5.3
@@ -45,6 +46,7 @@ wordcloud
 
 # Development and testing (not for production)
 black>=24.0.0
+black[jupyter]>=24.0.0
 myst-parser>=4.0.0
 nbconvert>=7.10.0
 nbformat>=5.9.0
@@ -52,6 +54,7 @@ nbmake>=1.4.0
 nbstripout>=0.6.0
 pre-commit>=3.5.0
 pytest-cov>=4.0.0
+pytest-xdist>=3.5.0
 pytest>=7.0.0
 python-dotenv>=1.0.0
 sphinx-autodoc-typehints>=3.0.0

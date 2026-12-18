@@ -27,7 +27,11 @@ def extract_dependencies(pyproject_path=None):
     content = pyproject_path.read_text()
     result = {"core": [], "all": [], "dev": []}
 
-    m_deps = re.search(r"dependencies\s*=\s*\[(.*?)\]", content, re.DOTALL)
+    m_deps = re.search(
+        r"dependencies\s*=\s*\[(.*?)^\]",
+        content,
+        re.DOTALL | re.MULTILINE,
+    )
     if m_deps:
         result["core"] = parse_deps_block(m_deps.group(1))
 
@@ -41,7 +45,11 @@ def extract_dependencies(pyproject_path=None):
         opt_section = m_opt.group(1)
 
         for grp_name in ["all", "dev"]:
-            m_grp = re.search(rf"{grp_name}\s*=\s*\[(.*?)\]", opt_section, re.DOTALL)
+            m_grp = re.search(
+                rf"{grp_name}\s*=\s*\[(.*?)^\]",
+                opt_section,
+                re.DOTALL | re.MULTILINE,
+            )
             if m_grp:
                 result[grp_name] = parse_deps_block(m_grp.group(1))
 
@@ -56,7 +64,7 @@ def generate_requirements_txt(output_path=None):
 
     lines = [
         "# Production dependencies for pat2vec",
-        f"# Generated automatically from pyproject.toml on {Path.cwd()}",
+        "# Generated automatically from pyproject.toml",
         "# To update: python scripts/generate_requirements.py",
         "",
         "# Core dependencies (production required)",
