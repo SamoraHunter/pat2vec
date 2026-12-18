@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 This document summarizes all changes made to the pat2vec repository since the last release (v0.3.4). The development branch (`dev`) contains unreleased features, fixes, and improvements that may be included in future releases.
 
 ### Added
+- add centralized Elasticsearch index name configuration with YAML file, environment variable, and programmatic overrides (`b28be0e`)
+- add index mapping resolution tests and guards against hardcoded index names (`9fae3ca`)
 - improve test reliability and code formatting (`c28a5dc49`)
 - add patient list validation and configurable output path (`d72d2ccb8`)
 - add pat2vec table discovery helpers (`7c400e193`)
@@ -31,6 +33,10 @@ This document summarizes all changes made to the pat2vec repository since the la
 - add test for CSV mode anonymized column renaming (`16553a50e`)
 
 ### Changed
+- enable SQLite WAL journal mode for the database engine (`d7ea672`)
+- document user index override configuration for Elasticsearch indices (`33b471b`)
+- rename `.env.example` to `env.example` (`0d6a7ed`)
+- fix code snippet syntax errors in the CSV processor guide (`27360e2`)
 - update URLs to GitHub Pages and add error reference docs (`416416d71`)
 - update README with new configuration pattern (`abc6ebf6a`)
 - update dependencies and CI cleanup for act runner (`ea4d9c16b`)
@@ -42,6 +48,10 @@ This document summarizes all changes made to the pat2vec repository since the la
 - add comprehensive documentation structure (`cb0d9e1c1`)
 
 ### Fixed
+- correct env example key spelling and stale file reference (`66f4e23`)
+- load `./env` in addition to the legacy `.env` file during installation (`f25ebab`)
+- warn instead of fail when the credentials file is missing (`705278b`)
+- validate credentials early and propagate `config_obj` to searchers (`47d9f8d`)
 - validate model paths to prevent directory traversal (`4d254d984`)
 - handle null/missing dates gracefully (`889273538`)
 - handle empty dataframes by returning properly shaped arrays (`87c4ad1a8`)
@@ -51,6 +61,8 @@ This document summarizes all changes made to the pat2vec repository since the la
 - add CSV mode support for renaming anonymized columns (`a4af2f942`)
 
 ### Refactored
+- resolve index names through the index mapping in get methods (`7851c18`)
+- restructure credentials template with clear authentication options (`018e36a`)
 - centralize URL updates and improve error message context (`2fe4bd8cc`)
 - improve validation error messages with actionable guidance (`3d44e5710`)
 - improve error handling for version compatibility (`708ab7c44`)
