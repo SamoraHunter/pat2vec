@@ -9,7 +9,7 @@ aliases. This abstraction layer allows users to:
 
 Usage:
     # Using YAML config (recommended):
-    # 1. Copy index_mappings.example.yaml to index_mappings.yaml
+    # 1. Copy index_mappings.yaml.example to index_mappings.yaml
     # 2. Edit it with your custom mappings
     # pat2vec loads the config lazily on first use, so the file can be created
     # after `import pat2vec`. Call refresh_index_mapping() to reload it.
