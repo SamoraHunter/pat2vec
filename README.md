@@ -8,7 +8,9 @@
 - [Example Use Cases](#example-use-cases)
   - [1. Patient-Level Aggregation](#1-patient-level-aggregation)
   - [2. Longitudinal Time Series Construction](#2-longitudinal-time-series-construction)
+- [Choosing the Right Notebook](#choosing-the-right-notebook)
 - [Requirements](#requirements)
+- [Quick Start (5 minutes)](#quick-start-5-minutes)
 - [Features](#features)
 - [📊 Diagrams](#-diagrams)
   - [System Architecture & Configuration](#system-architecture--configuration)
@@ -18,11 +20,15 @@
 - [Installation](#installation)
   - [Windows](#windows)
   - [Unix/Linux](#unixlinux)
+  - [Python 3.10 on JupyterHub (if 3.10 isn't available)](#python-310-on-jupyterhub-if-310-isnt-available)
+- [Verification](#verification)
+- [Public API Reference](#public-api-reference)
+- [Example Notebooks](#example-notebooks)
 - [Usage](#usage)
+- [Building the Documentation](#building-the-documentation)
 - [FAQ](#faq)
 - [Citation](#citation)
 - [Contributing](#contributing)
-- [Code of Conduct](#code-of-conduct)
 - [License](#license)
 
 
@@ -68,7 +74,7 @@ The time series spans up to 25 years retrospectively, aligned to each patient's 
 - **`quickstart_minimal.ipynb`**: Ideal for first-time users. Provides a complete 5-minute workflow.
 - **`live_example_usage.ipynb`**: For production use with real clinical data and Elasticsearch credentials.
 - **`example_usage.ipynb`**: Internal developer reference using synthetic dummy data only.
-- All notebooks default to `testing=True`. Set `testing=False` when ready for production data.
+- The example notebooks (`quickstart_minimal.ipynb`, `example_usage.ipynb`, `example_usage_simple.ipynb`) set `testing=True` and run with synthetic dummy data. `live_example_usage.ipynb` is the production template and ships with `user_testing_bool = False`; set it to `True` to try the pipeline with dummy data first.
 
 For more workflows, see:
 - [Semantic Search Examples](notebooks/semantic/)
@@ -99,7 +105,6 @@ pip install pat2vec[all]
 #### Option B: Minimal Installation
 ```bash
 pip install pat2vec
-
 ```
 
 ### Step 2: Verify Your Setup
@@ -136,7 +141,7 @@ from pat2vec.util.helper_functions import get_all_features
 
 # Configure extraction
 config = config_class(
-    treatment_doc_filename="cohort.csv",  # Your patient list
+    treatment_doc_filename="cohort.csv",  # Your patient list (used in production mode)
     proj_name="my_analysis",
     # Select data sources using main_options dict
     main_options={
@@ -153,6 +158,9 @@ config = config_class(
     global_end_year=2025,
     # Use dummy data during setup/testing
     testing=True,  # Set to False when ready for production data
+    # In testing mode the patient list is read from test_data_path.
+    # Point it at your cohort CSV so this example works from any directory.
+    test_data_path="cohort.csv",
 )
 
 pat2vec_obj = main(config_obj=config, cogstack=True)
@@ -215,7 +223,7 @@ This project includes a collection of diagrams illustrating the system architect
 |---|---|---|
 | **Data Pipeline** | [assets/data_pipeline.mmd](https://github.com/SamoraHunter/pat2vec/blob/main/assets/data_pipeline.mmd) | ![Data Pipeline](https://github.com/SamoraHunter/pat2vec/blob/main/assets/data_pipeline.png?raw=true) |
 | **Main Batch Processing** | [assets/main_batch.mmd](https://github.com/SamoraHunter/pat2vec/blob/main/assets/main_batch.mmd) | ![Main Batch](https://github.com/SamoraHunter/pat2vec/blob/main/assets/main_batch.svg) |
-| **Database Architecture** | [assets/database_architecture.mmd](https://github.com/SamoraHunter/pat2vec/blob/main/assets/database_architecture.mmd) | ![Database Architecture](https://github.com/SamoraHunter/pat2vec/blob/main/assets/database_architecture.png?raw=true) |
+| **Database Architecture** | [assets/database_architecture.mmd](https://github.com/SamoraHunter/pat2vec/blob/main/assets/database_architecture.mmd) | <details><summary>Mermaid source only</summary>No rendered image is available for this diagram. Open the Mermaid source above and render it with a Mermaid viewer or tool.</details> |
 | **Database Schema** | [assets/database_schema.mmd](https://github.com/SamoraHunter/pat2vec/blob/main/assets/database_schema.mmd) | ![Database Schema](https://github.com/SamoraHunter/pat2vec/blob/main/assets/database_schema.svg) |
 | **Example Ingestion** | [assets/example_ingestion.mmd](https://github.com/SamoraHunter/pat2vec/blob/main/assets/example_ingestion.mmd) | <img src="https://github.com/SamoraHunter/pat2vec/blob/main/assets/example_ingestion.png?raw=true" alt="Example Ingestion" height="400"/> |
 
@@ -247,7 +255,7 @@ This project includes a collection of diagrams illustrating the system architect
 
 ### From PyPI (Recommended for Users)
 
-Once `pat2vec` is installed, you can use it as a library in your Python projects.
+`pat2vec` is published on PyPI and can be used as a library in your Python projects.
 
 1.  **Install the package:**
     ```shell
@@ -272,7 +280,7 @@ The following instructions are for setting up a development environment from the
     ```
 
 2.  **Run the installation script:**
-    Navigate into the cloned repository and run the batch script. This will create a Python virtual environment, install dependencies from `requirements.txt`, and set up a Jupyter kernel.
+    Navigate into the cloned repository and run the batch script. This will create a Python virtual environment, install the project and its dependencies (editable install), and register a Jupyter kernel.
 
     ```shell
     cd pat2vec
@@ -310,41 +318,43 @@ The following instructions are for setting up a development environment from the
 
 The `install_pat2vec.sh` script is the recommended way to set up a development environment on Unix-like systems. It automates the full setup, including:
 - Creating a Python virtual environment (`pat2vec_env`).
-- Installing Python dependencies (including development and testing tools).
+- Installing the project and its Python dependencies (add `--dev` for development and testing tools, or `--all` for all optional dependencies).
 - Cloning the `snomed_methods` helper repository.
 - Creating required directories and template files (e.g., for MedCAT models and credentials).
 
 **Note**: The script automatically selects Python 3.10 if available on your system, falling back to other versions (3.11, 3.12, etc.) as needed.
 
-To install, clone the repository, navigate into it, and run the script:
-    Grant execution permissions and run the script. It must be run from within the `pat2vec` directory.
+To install, clone the repository, navigate into it, and run the script. It must be run from within the `pat2vec` directory:
 
-    ```shell
-    chmod +x install_pat2vec.sh
-    ./install_pat2vec.sh
-    ```
+```shell
+chmod +x install_pat2vec.sh
+./install_pat2vec.sh
+```
 
-    The script supports several options:
-    -   `--proxy`: Use if you are behind a corporate proxy that mirrors Python packages.
-    -   `--dev`: Installs development dependencies (e.g., `pytest`, `nbmake`) for running tests.
-    -   `--all`: Installs all optional feature dependencies.
-    -   `--force`: Removes any existing virtual environment and performs a clean installation.
-    -   `--no-clone`: Skips cloning the `snomed_methods` repository if you already have it.
+The script supports several options:
 
-    For example, to install for development behind a proxy:
-    ```shell
-    ./install_pat2vec.sh --proxy --dev
-    ```
+-   `--proxy`: Use if you are behind a corporate proxy that mirrors Python packages.
+-   `--dev`: Installs development dependencies (e.g., `pytest`, `nbmake`) for running tests.
+-   `--all`: Installs all optional feature dependencies.
+-   `--force`: Removes any existing virtual environment and performs a clean installation.
+-   `--no-clone`: Skips cloning the `snomed_methods` repository if you already have it.
 
-After running the script, you must perform two manual steps:
-    The script creates a directory structure in the parent folder of `pat2vec`.
-    -   **Place MedCAT model:** Copy your model pack into the `medcat_models` directory created by the script.
-    -   **Populate credentials:** Edit the `credentials.py` file (created in the parent directory) and fill in your Elasticsearch connection details. You can use `config/credentials_template.py` as a reference for required fields.
+For example, to install for development behind a proxy:
+
+```shell
+./install_pat2vec.sh --proxy --dev
+```
+
+The script creates a directory structure in the parent folder of `pat2vec`. After running it, you must perform two manual steps:
+
+-   **Place MedCAT model:** Copy your model pack into the `medcat_models` directory created by the script.
+-   **Populate credentials:** Edit the `credentials.py` file (created in the parent directory) and fill in your Elasticsearch connection details. You can use `config/credentials_template.py` as a reference for required fields.
 
 Finally, activate the environment to begin working:
-    ```shell
-    source pat2vec_env/bin/activate
-    ```
+
+```shell
+source pat2vec_env/bin/activate
+```
 
 #### Python 3.10 on JupyterHub (if 3.10 isn't available)
 
@@ -354,11 +364,11 @@ If your JupyterHub image only has Python 3.11 (or another version) and you canno
 
 **Steps:**
 
-1. **Upload the tarball**: Use the JupyterHub upload button to place `python-3.10.x-linux-*-x64.tar.gz` in `gloabl_files/`, the folder above your `pat2vec/` directory.
+1. **Upload the tarball**: Use the JupyterHub upload button to place `python-3.10.x-linux-*-x64.tar.gz` in `global_files/`, the folder above your `pat2vec/` directory.
 
 2. **Run the installer**:
    ```bash
-   cd gloabl_files/pat2vec
+   cd global_files/pat2vec
    bash install_python310.sh
    ```
 
@@ -379,9 +389,9 @@ If your JupyterHub image only has Python 3.11 (or another version) and you canno
    - Select the `pat2vec_env` kernel in Jupyter
 
 **Troubleshooting:**
-- If the tarball isn't found, check it's in `gloabl_files/` or pass the full path as an argument to the script.
+- If the tarball isn't found, check it's in `global_files/` or pass the full path as an argument to the script.
 - If the container is recreated, re-run `install_python310.sh`. The symlink and ldconfig entry live in the container, but the extracted `python310/` folder persists.
-- **Important**: Don't move or rename `gloabl_files/python310/` after creating venvs, because venvs store absolute paths to Python. If moved, re-run both installers with `-f`.
+- **Important**: Don't move or rename `global_files/python310/` after creating venvs, because venvs store absolute paths to Python. If moved, re-run `install_python310.sh` (it is safe to re-run), then run `install_pat2vec.sh` with `--force` to rebuild the environment.
 - If not running as root, the script prints `export PATH=...` and `export LD_LIBRARY_PATH=...` lines. Use these before running `install_pat2vec.sh`.
 - Paste the script contents carefully. Stray Markdown fences (```) in a `.sh` file cause "unexpected EOF" errors, so recommend uploading the file rather than copy-pasting.
 
@@ -391,15 +401,15 @@ If your JupyterHub image only has Python 3.11 (or another version) and you canno
 
 1. **Import test**: `import pat2vec; print(pat2vec.__version__)`
 2. **Connection test**: Verify Elasticsearch connection in `credentials.py` is valid
-3. **Smoke test**: Run a small dummy data test using `notebooks/live_example_usage.ipynb` with `testing=True`
+3. **Smoke test**: Run a small dummy data test using `notebooks/live_example_usage.ipynb` with `user_testing_bool = True`
 
-See the full [Verification Guide](https://samorahunter.github.io/pat2vec/Installation/#verification-test-your-setup-before-running-analysis) for detailed testing procedures.
+See the full [Verification Checklist](docs/source/Installation.md#verification-checklist) for detailed testing procedures.
 
 **Note**: For initial setup testing, use `live_example_usage.ipynb` with `user_testing_bool = True` to run with synthetic dummy data. Only set `testing=False` and configure real Elasticsearch credentials when ready for production.
 
 ## Public API Reference
 
-The `pat2vec` package exposes 899 public functions, classes, and constants. The public API is defined in `pat2vec/__init__.py` and automatically generated by `scripts/generate_capabilities_index.py`. You can import everything with:
+The `pat2vec` package exposes over 1,100 public functions, classes, and constants. The public API is defined in `pat2vec/__init__.py`, which is automatically generated by `generate_init.py`. You can import everything with:
 
 ```python
 from pat2vec import *
@@ -414,8 +424,8 @@ from pat2vec import *
 #### Main Entry Points
 | Function | Description |
 |----------|-------------|
-| `main()` | Primary entry point for single patient analysis |
-| `main_batch()` | Batch processing entry point for cohort-level analysis |
+| `main()` | Primary pipeline orchestrator: builds the patient list and drives per-patient feature extraction (`pat_maker`) |
+| `main_batch()` | Feature extraction for a single patient within a specific time window |
 
 **Full API Reference**: For complete function lists with Elasticsearch index mappings, run:
 ```python
@@ -436,7 +446,7 @@ Each clinical data type has three related functions: `get_`, `search_`, and `cal
 | Core Resus | `get_core_resus`, `calculate_core_resus_features`, `search_core_resus_observations` |
 | Covid | `get_covid`, `calculate_covid_features`, `search_covid` |
 | Demographics | `get_demo`, `get_demographics3`, `get_demographics_data`, `search_demographics` |
-| Diagnostics | `get_current_pat_diagnostics`, `create_diagnostic_features_dataframe`, `search_diagnostic_orders` |
+| Diagnostics | `get_current_pat_diagnostics`, `search_diagnostic_orders` |
 | Drugs | `get_current_pat_drugs`, `create_drug_features_dataframe`, `search_drug_orders` |
 | Deprivation Index | `get_deprivation_index`, `calculate_deprivation_features`, `search_deprivation` |
 | Epic Clinical Notes | `get_epic_clinical_notes`, `search_epic_clinical_notes` |
@@ -448,9 +458,9 @@ Each clinical data type has three related functions: `get_`, `search_`, and `cal
 | Epic Patients | `get_epic_patients`, `search_epic_patients` |
 | Height | `get_height_features`, `calculate_height_features`, `search_height_observations` |
 | Hospital Site | `get_hosp_site`, `calculate_hospital_site_features`, `search_hospital_site` |
-| NEWS | `get_news`, `compute_feature_stats`, `searchNEWS_observations` |
+| NEWS | `get_news`, `get_news_features`, `compute_feature_stats`, `search_news_observations` |
 | Observations | `get_current_pat_obs` |
-| Smoking | `get_smoking`, `calculate_smoking_features`, `search_smoking` |
+| Smoking | `get_current_pat_smoking`, `calculate_smoking_features`, `search_smoking` |
 | VTE Status | `get_vte_status`, `calculate_vte_features`, `search_vte` |
 | Weight | `get_weight_features`, `calculate_weight_features`, `search_weight_observations` |
 
@@ -478,6 +488,7 @@ Each clinical data type has three related functions: `get_`, `search_`, and `cal
 | `get_start_end_year_month()` | Convert date parameters to year/month format |
 | `validate_input_dates()` | Validate date range inputs |
 | `anonymize_column()` / `deanonymize_column()` | Column-level data anonymization |
+| `anonymize_dataframe_quick()` | Fast dataframe anonymization |
 | `calculate_interval()` | Calculate time intervals between dates |
 
 ### Classes
@@ -495,7 +506,6 @@ Each clinical data type has three related functions: `get_`, `search_`, and `cal
 |-------|-------------|
 | `DeIdAnonymizer` | Documents anonymization using DeID model |
 | `ColumnAnonymizer` | Column-level anonymization with reversible hashing |
-| `anonymize_dataframe_quick()` | Fast dataframe anonymization |
 
 #### NLP & Annotation
 | Class | Description |
@@ -611,28 +621,30 @@ Note: For cohort building and large-scale studies, see:
 - Designed for production use with real clinical data
 - Accepts user-provided Elasticsearch credentials via `credentials.py`
 - Supports live cluster connections
-- **Testing Mode (default)**: Set `testing=True`, `dummy_medcat_model=True`, `testing_elastic=True` to run with synthetic dummy data
-- **Production Mode**: Set `testing=False`, `dummy_medcat_model=False`, `testing_elastic=False` and configure real credentials
+- Ships in production mode (`user_testing_bool = False`); set `user_testing_bool = True` and `dummy_medcat_model = True` to run with synthetic dummy data during setup
+- For production, keep `user_testing_bool = False`, `dummy_medcat_model = False`, and `user_testing_elastic_bool = False`, and configure real credentials
 
-**Template Usage**: All `example_usage_*.ipynb` notebooks can be used as templates. By default, they use `testing=True` which simulates your use with dummy data. Set `testing=False`, `dummy_medcat_model=False`, and `testing_elastic=False` to run against live clinical data.
+**Template Usage**: The `example_usage_*.ipynb` notebooks can be used as templates. `quickstart_minimal.ipynb`, `example_usage.ipynb`, and `example_usage_simple.ipynb` set `testing=True`, which simulates your use with dummy data. Set `testing=False`, `dummy_medcat_model=False`, and `testing_elastic=False` to run against live clinical data.
 
 ### Testing Mode Configuration Guide
 
-| Flag | Default (Testing) | Production Use |
-|------|-------------------|----------------|
-| `testing` or `user_testing_bool` | `True` | `False` |
-| `dummy_medcat_model` | `True` | `False` |
-| `testing_elastic` | `True` | `False` |
-| `medcat` / `use_medcat_bool` | Depends on test needs | `True` (if using NLP) |
+| Config flag (`config_class`) | Notebook variable (`live_example_usage.ipynb`) | Testing mode | Production |
+|------------------------------|-----------------------------------------------|--------------|------------|
+| `testing` | `user_testing_bool` | `True` | `False` |
+| `dummy_medcat_model` | — | `True` | `False` |
+| `testing_elastic` | `user_testing_elastic_bool` | `True` | `False` |
+| `medcat` | `user_use_medcat_bool` | As needed | `True` (if using NLP) |
+
+`config_class` ships with all testing flags set to `False`. The dummy-data notebooks (`quickstart_minimal.ipynb`, `example_usage.ipynb`, `example_usage_simple.ipynb`) set `testing=True` explicitly; `live_example_usage.ipynb` ships with `user_testing_bool = False`.
 
 **Testing Mode Behavior**:
 - Generates synthetic patient data automatically
-- Uses dummy MedCAT model (simulates NLP processing)
-- Connects to local Elasticsearch for testing only
+- Uses a dummy MedCAT model (simulates NLP processing)
+- Uses a dummy data searcher when `testing_elastic=False`, so no Elasticsearch connection is made; set `testing_elastic=True` only to run against a test Elasticsearch instance
 - No real credentials required
 
 **Production Mode Requirements**:
-1. Set all flags above to `False`
+1. Set the testing flags above to their production values (`testing=False`, `testing_elastic=False`, `dummy_medcat_model=False`; `medcat=True` if using NLP)
 2. Create valid `credentials.py` with Elasticsearch connection details
 3. Place MedCAT model pack in `medcat_models/` directory (if using NLP)
 4. Provide patient cohort CSV file
@@ -655,12 +667,20 @@ Before running an analysis, ensure your project directory is set up correctly. I
 1.  **Populate `credentials.py`**:
     - Copy `config/credentials_template.py` from the pat2vec repository to your project root (alongside the pat2vec and snomed_methods folders)
     - Rename it to `credentials.py`
-    - Fill in your Elasticsearch credentials:
+    - Fill in your Elasticsearch credentials. The template supports two authentication methods; use one:
       ```python
-      elastic_user = "your_username"
-      elastic_password = "your_password"
-      elastic_hosts = "http://localhost:9200"  # or your Elasticsearch host
+      # Elasticsearch cluster hosts - list of URLs
+      hosts = ["https://localhost:8000"]
+
+      # Method 1: API key (uncomment and set)
+      # api_key = "your_api_key_here"
+
+      # Method 2: Basic auth (uncomment and fill in)
+      # username = "your_username"
+      # password = "your_password"
       ```
+
+     Alternatively, connection details can be supplied through environment variables (`ELASTIC_HOSTS`, `ELASTIC_USERNAME`, `ELASTIC_PASSWORD`, `ELASTIC_API_KEY`, `UMLS_API_KEY`); see `env.example` for a template.
 2.  **Add MedCAT Model**: Copy your MedCAT model pack (`.zip`) into the `medcat_models` directory.
 
 Your final directory structure should look like this:
@@ -697,14 +717,14 @@ The `live_example_usage.ipynb` notebook provides a template for running the pipe
     - Time windows for data extraction
     - Other parameters as needed
 
-    **Testing Mode (Default)**: By default, use `testing=True` and `dummy_medcat_model=True` to run with synthetic dummy data without connecting to a live cluster. This is ideal for:
+    **Testing Mode**: The notebook ships with `user_testing_bool = False` (production mode). For setup and learning, set `user_testing_bool = True` and `dummy_medcat_model = True` to run with synthetic dummy data without connecting to a live cluster. This is ideal for:
     - Initial setup verification
     - Learning the pipeline
     - Development and testing
 
     **Production Mode**: When ready for production (real clinical data):
     1. Set `user_testing_bool = False`
-    2. Set `user_use_medcat_bool = True` and ensure MedCAT model is available
+    2. Set `user_use_medcat_bool = True` and ensure a MedCAT model is available
     3. Ensure `credentials.py` contains valid Elasticsearch credentials
 4.  **Run the Pipeline**: Execute the cells in the notebook to process your data.
 
@@ -713,7 +733,7 @@ The `live_example_usage.ipynb` notebook provides a template for running the pipe
 
 By default, `pat2vec` uses a SQL database (e.g., PostgreSQL, SQLite) for storage.
 
-If no connection string is provided, it defaults to a local SQLite database named `{project_name}.db` in your project folder.
+If no connection string is provided, it defaults to a local SQLite database named `{proj_name}.db` inside your project folder (`{cwd}/{proj_name}/`). In testing mode (`testing=True`), an in-memory SQLite database is used instead.
 
 To use a specific database (e.g. PostgreSQL):
 
@@ -725,7 +745,11 @@ config_obj = config_class(
 )
 ```
 
-**Note**: When `db_connection_string` is not provided, the system uses a local SQLite database named `{project_name}.db` in your project folder.
+**Note**: When `db_connection_string` is not provided, the system uses a local SQLite database named `{proj_name}.db` inside your project folder.
+
+### 5. Customizing Elasticsearch Index Names
+
+If your CogStack cluster uses different index names or aliases, you can override pat2vec's default Elasticsearch index mappings without changing code. Copy `index_mappings.yaml.example` to `index_mappings.yaml` and edit it, or set the `PAT2VEC_ELASTIC_INDEX_MAP` environment variable (JSON). See [INDEX_MAPPING_EXAMPLE.md](INDEX_MAPPING_EXAMPLE.md) for the full guide, including the list of overridable method names and their default indices.
 
 ## Building the Documentation
 
@@ -750,10 +774,7 @@ This project uses Sphinx to generate documentation from the source code's docstr
     ```
 
 4.  **View the documentation:**
-    The generated files will be in `docs/build/html/`. You can open the main page in your browser:
-    ```
-    open docs/build/html/index.html
-    ```
+    The generated files will be in `docs/build/html/`. Open `docs/build/html/index.html` in your browser.
 
 ## FAQ
 
@@ -777,11 +798,7 @@ If you use `pat2vec` in your research, please cite it. This helps to credit the 
 
 ## Contributing
 
-Contributions are welcome! Please see the contributing guidelines for more information.
-
-## Code of Conduct
-
-This project and everyone participating in it is governed by a Code of Conduct. By participating, you are expected to uphold this code. Please report any unacceptable behavior.
+Contributions are welcome! Please see the [Contributing Guide](docs/source/Contributing.md) for development setup, testing instructions, and the pull request process. Bug reports and feature requests can be opened as [GitHub issues](https://github.com/SamoraHunter/pat2vec/issues).
 
 ## License
-This project is licensed under the MIT License - see the LICENSE file for details
+This project is licensed under the MIT License - see [LICENSE.md](LICENSE.md) for details.
