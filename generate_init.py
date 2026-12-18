@@ -3,6 +3,18 @@ import os
 import sys
 from collections import defaultdict
 
+# Some public names are defined in more than one module. By default the
+# generator imports a colliding name from the alphabetically first module,
+# which can select an unintended definition (for example a module-local CLI
+# helper named `main` instead of the pipeline orchestrator). This map forces
+# such names to resolve to the intended module instead. Keys are public
+# names; values are module paths relative to the package root, without the
+# leading dot. Names are only re-pointed when the target module actually
+# defines them.
+PREFERRED_MODULE_FOR_NAME = {
+    "main": "main_pat2vec",
+}
+
 
 def generate_init_file_content(package_path="pat2vec"):
     """Walks a package to find all public, top-level functions and classes
@@ -66,6 +78,18 @@ def generate_init_file_content(package_path="pat2vec"):
 
                     except SyntaxError as e:
                         print(f"Skipping {file_path} due to syntax error: {e}")
+
+    # Re-point preferred names so a colliding name is imported from its
+    # intended module rather than the alphabetically first one.
+    for name, preferred in PREFERRED_MODULE_FOR_NAME.items():
+        preferred_module = f".{preferred}"
+        if preferred_module not in module_to_imports:
+            continue
+        if name not in module_to_imports[preferred_module]:
+            continue
+        for module, imports in module_to_imports.items():
+            if module != preferred_module and name in imports:
+                imports.remove(name)
 
     version = get_version_from_pyproject()
     # --- Build the file content ---

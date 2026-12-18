@@ -8,15 +8,13 @@ It exposes the main functions and methods of the pat2vec library for easy access
 __version__ = "0.3.4"
 
 from .capabilities import (
-    WEIGHTS,
     find,
     get_by_category,
     get_by_index,
     list_all,
-    main,
+    WEIGHTS,
 )
 from .cli import (
-    STATUS_DB_PATH,
     changelog,
     cli,
     cli_validate_config,
@@ -27,6 +25,7 @@ from .cli import (
     run,
     setup,
     status,
+    STATUS_DB_PATH,
     validate,
 )
 from .joint_distribution_generator.cli.cli import (
@@ -49,11 +48,11 @@ from .joint_distribution_generator.database.epic_loader import (
     EpicDataLoader,
 )
 from .joint_distribution_generator.database.helpers import (
-    PAT2VEC_TABLE_SCHEMA,
     create_config_from_tables,
     get_pat2vec_config,
     get_pat2vec_tables,
     get_table_info,
+    PAT2VEC_TABLE_SCHEMA,
 )
 from .joint_distribution_generator.database.legacy_loader import (
     LegacyDataLoader,
@@ -94,8 +93,8 @@ from .joint_distribution_generator.temporal_analysis.temporal_dependencies impor
     TemporalDependencyAnalyzer,
 )
 from .joint_distribution_generator.test_data.setup_fixture import (
-    TEST_DB,
     setup_test_database,
+    TEST_DB,
 )
 from .joint_distribution_generator.validation.comprehensive import (
     print_comprehensive_validation,
@@ -127,6 +126,9 @@ from .joint_distribution_generator.validation.per_patient_comparison import (
 )
 from .joint_distribution_generator.validation.validator import (
     DistributionValidator,
+)
+from .main_pat2vec import (
+    main,
 )
 from .orchestration import (
     export_result_json,
@@ -188,11 +190,11 @@ from .pat2vec_get_methods.get_method_bmi import (
     BMI_HIGH_THRESHOLD,
     BMI_LOW_THRESHOLD,
     BMI_OBS_NAME,
-    HEIGHT_OBS_NAME,
-    WEIGHT_OBS_NAME,
     calculate_bmi_features,
     get_bmi_features,
+    HEIGHT_OBS_NAME,
     search_bmi_observations,
+    WEIGHT_OBS_NAME,
 )
 from .pat2vec_get_methods.get_method_core02 import (
     calculate_core_o2_features,
@@ -206,11 +208,11 @@ from .pat2vec_get_methods.get_method_core_resus import (
     search_core_resus_observations,
 )
 from .pat2vec_get_methods.get_method_covid import (
-    SEARCH_TERM_ES,
-    SEARCH_TERM_PLAIN,
     calculate_covid_features,
     get_covid,
     search_covid,
+    SEARCH_TERM_ES,
+    SEARCH_TERM_PLAIN,
 )
 from .pat2vec_get_methods.get_method_current_pat_annotations_mrc_cs import (
     get_current_pat_annotations_mrc_cs,
@@ -227,14 +229,14 @@ from .pat2vec_get_methods.get_method_demographics import (
     get_demographics3_batch,
 )
 from .pat2vec_get_methods.get_method_deprivation_index import (
+    calculate_deprivation_features,
     DEFAULT_DEPRIVATION_PATH,
     DEFAULT_POSTCODE_MAP_FILENAME,
     DEPRIVATION_FIELDS,
-    IMD_FILENAME,
-    IMD_FILENAMES,
-    calculate_deprivation_features,
     get_deprivation_features,
     get_deprivation_index,
+    IMD_FILENAME,
+    IMD_FILENAMES,
     search_deprivation,
 )
 from .pat2vec_get_methods.get_method_diagnostics import (
@@ -242,8 +244,8 @@ from .pat2vec_get_methods.get_method_diagnostics import (
     search_diagnostic_orders,
 )
 from .pat2vec_get_methods.get_method_drugs import (
-    COLUMNS_TO_DROP,
     calculate_drug_features,
+    COLUMNS_TO_DROP,
     create_drug_features_dataframe,
     get_current_pat_drugs,
     get_drug_features,
@@ -306,11 +308,11 @@ from .pat2vec_get_methods.get_method_height import (
     search_height_observations,
 )
 from .pat2vec_get_methods.get_method_hosp_site import (
-    SEARCH_TERM,
     calculate_hospital_site_features,
     get_hosp_site,
     prepare_hospital_site_data,
     search_hospital_site,
+    SEARCH_TERM,
 )
 from .pat2vec_get_methods.get_method_news import (
     compute_feature_stats,
@@ -334,23 +336,23 @@ from .pat2vec_get_methods.get_method_report_annotations import (
     get_current_pat_report_annotations,
 )
 from .pat2vec_get_methods.get_method_smoking import (
-    SMOKING_CATEGORIES,
     calculate_smoking_features,
     get_current_pat_smoking,
     prepare_smoking_data,
     search_smoking,
+    SMOKING_CATEGORIES,
 )
 from .pat2vec_get_methods.get_method_textual_obs_annotations import (
     get_current_pat_textual_obs_annotations,
 )
 from .pat2vec_get_methods.get_method_vte_status import (
-    VTE_STATUS_MAP,
-    VTE_TIME_FIELD,
     calculate_vte_features,
     get_vte_status,
     get_vte_status_features,
     prepare_vte_data,
     search_vte,
+    VTE_STATUS_MAP,
+    VTE_TIME_FIELD,
 )
 from .pat2vec_get_methods.get_method_weight import (
     calculate_weight_features,
@@ -365,8 +367,8 @@ from .pat2vec_get_methods.test_get_method_demo import (
     TestSearchDemographics,
 )
 from .pat2vec_main_methods.main_batch import (
-    SUBTYPE_FUNCTIONS,
     main_batch,
+    SUBTYPE_FUNCTIONS,
 )
 from .pat2vec_pat_list.get_patient_treatment_list import (
     analyze_client_codes,
@@ -376,12 +378,12 @@ from .pat2vec_pat_list.get_patient_treatment_list import (
     sanitize_hospital_ids,
 )
 from .pat2vec_patients.patient_aggregation import (
-    PatientAggregator,
     aggregate_patients_with_hits,
+    PatientAggregator,
 )
 from .pat2vec_search.cogstack_search_methods import (
-    CogStack,
     check_patients_existence,
+    CogStack,
     cohort_searcher_no_terms,
     cohort_searcher_no_terms_fuzzy,
     cohort_searcher_with_terms_and_search,
@@ -479,12 +481,12 @@ from .pat2vec_semantic.doctype.document_type_patterns import (
     score_by_report_format,
 )
 from .pat2vec_semantic.doctype.embed import (
-    EMBED_DIMENSION,
-    DenseEmbedder,
-    EmbeddingCache,
     compute_embed_scores,
     cosine_similarity_matrix,
+    DenseEmbedder,
     detect_duplicates,
+    EMBED_DIMENSION,
+    EmbeddingCache,
     normalize_scores_percentile,
 )
 from .pat2vec_semantic.doctype.evaluate import (
@@ -506,23 +508,23 @@ from .pat2vec_semantic.doctype.pipeline import (
     top1_classification,
 )
 from .pat2vec_semantic.doctype.preprocessing import (
-    DeduplicationManager,
     build_classification_view,
     compute_minhash,
     compute_text_hash,
+    DeduplicationManager,
     jaccard_similarity,
     normalize_whitespace,
     preprocess_description,
     tqdm_verbose,
 )
 from .pat2vec_semantic.doctype.queries import (
-    STANDARD_QUERIES,
-    DocTypeQuery,
     classify_batch,
     create_query_from_name,
+    DocTypeQuery,
     get_all_standard_queries,
     get_standard_query,
     register_standard_query,
+    STANDARD_QUERIES,
     suggest_query_from_examples,
 )
 from .pat2vec_semantic.doctype.rerank import (
@@ -530,13 +532,13 @@ from .pat2vec_semantic.doctype.rerank import (
     route_to_judge,
 )
 from .pat2vec_semantic.doctype.rules import (
-    EXPONENTIAL_DECAY_K,
     calibrate_thresholds,
     compute_adaptive_threshold,
     compute_optimal_threshold,
     compute_rule_scores,
     compute_thresholds_per_query,
     estimate_prediction_confidence,
+    EXPONENTIAL_DECAY_K,
     fuse_rule_scores,
     get_description_column,
     get_text_column,
@@ -545,13 +547,13 @@ from .pat2vec_semantic.doctype.rules import (
     score_text_cues,
 )
 from .pat2vec_semantic.doctype.section_classify import (
-    SectionMatchResult,
     classify_by_sections,
     classify_by_sections_batch,
     combine_section_and_embedding_scores,
     extract_section_headers_dynamic,
     get_section_stats_for_doc,
     match_sections_to_requirements,
+    SectionMatchResult,
 )
 from .pat2vec_semantic.doctype.section_patterns import (
     get_query_section_patterns,
@@ -595,23 +597,23 @@ from .pat2vec_semantic.document_labeller.query_matcher import (
 )
 from .pat2vec_semantic.document_retrieval.config import (
     CACHE_DIR,
-    OUTPUT_DIR,
     IndexingConfig,
-    RetrievalConfig,
-    TrainingConfig,
     load_config_from_dict,
     load_indexing_config_from_dict,
     load_training_config_from_dict,
+    OUTPUT_DIR,
+    RetrievalConfig,
     save_config_to_dict,
+    TrainingConfig,
 )
 from .pat2vec_semantic.document_retrieval.evaluation import (
-    RetrievalEvaluator,
     evaluate_held_out_document_types,
     evaluate_model_comparison,
+    RetrievalEvaluator,
 )
 from .pat2vec_semantic.document_retrieval.indexer import (
-    INDEX_CACHE_DIR,
     DocumentIndexer,
+    INDEX_CACHE_DIR,
 )
 from .pat2vec_semantic.document_retrieval.integration import (
     build_pat2vec_retrieval_pipeline,
@@ -621,17 +623,17 @@ from .pat2vec_semantic.document_retrieval.integration import (
 )
 from .pat2vec_semantic.document_retrieval.model_loader import (
     CLINICALBERT_EMBED_DIM,
-    MEDBED_SMALL_V1_DIM,
-    MINILM_EMBED_DIM,
-    ModelLoader,
     get_default_model_name,
     get_model_embedding_dim,
     load_embedding_model,
+    MEDBED_SMALL_V1_DIM,
+    MINILM_EMBED_DIM,
+    ModelLoader,
 )
 from .pat2vec_semantic.document_retrieval.retriever import (
-    SemanticRetriever,
     retrieve_by_document_type,
     retrieve_similar_documents,
+    SemanticRetriever,
 )
 from .pat2vec_semantic.document_retrieval.training_pipeline import (
     DocumentRetrievalTrainer,
@@ -662,14 +664,14 @@ from .pat2vec_semantic.modernbert_zeroshot.evaluation.metrics import (
     compute_top_k_accuracy,
 )
 from .pat2vec_semantic.modernbert_zeroshot.models.model_loader import (
-    MODEL_NAME,
     get_device,
     get_model_version,
     load_classifier_model,
+    MODEL_NAME,
 )
 from .pat2vec_semantic.modernbert_zeroshot.preprocessing.document_chunker import (
-    DocumentChunker,
     aggregate_chunk_scores,
+    DocumentChunker,
 )
 from .pat2vec_semantic.modernbert_zeroshot.preprocessing.text_cleaner import (
     extract_section_headers,
@@ -707,24 +709,30 @@ from .pat2vec_semantic.modernbert_zeroshot.training.trainer import (
     NLIFineTuner,
 )
 from .pat2vec_semantic.run_battery import (
+    PRECOMPUTED_DIRNAME,
     run_battery_from_pat2vec,
     run_semantic_battery,
+    STAGE_CLUSTERING,
+    STAGE_EMBEDDINGS,
+    STAGE_FINAL,
+    STAGE_LLM_CLASSIFICATION,
+    STAGE_SEMANTIC_SCORES,
 )
 from .pat2vec_semantic.searching.document_classification import (
     DocumentClassifier,
 )
 from .pat2vec_semantic.searching.document_discovery import (
-    DocumentClusterer,
     discover_document_families,
+    DocumentClusterer,
 )
 from .pat2vec_semantic.searching.document_searcher import (
     DocumentSearcher,
     QueryTemplateBuilder,
 )
 from .pat2vec_semantic.searching.document_similarity import (
-    DocumentSimilarity,
     compare_document_fingerprints,
     compute_document_fingerprint,
+    DocumentSimilarity,
 )
 from .pat2vec_semantic.searching.document_type_discovery import (
     classify_document_families,
@@ -743,9 +751,9 @@ from .pat2vec_semantic.searching.filters import (
     register_pandas_filters,
 )
 from .pat2vec_semantic.searching.hybrid_ranking import (
+    hybrid_search_fusion,
     HybridRanking,
     ReciprocalRankFusion,
-    hybrid_search_fusion,
 )
 from .pat2vec_semantic.searching.hybrid_search import (
     HybridSearch,
@@ -827,9 +835,9 @@ from .patvec_get_batch_methods.main_get_pat_batch_epr_docs_annotations import (
     get_pat_batch_epr_docs_annotations,
 )
 from .patvec_get_batch_methods.main_get_pat_batch_height import (
+    get_pat_batch_height,
     HEIGHT_DB_TABLE,
     HEIGHT_SCHEMA_NAME,
-    get_pat_batch_height,
 )
 from .patvec_get_batch_methods.main_get_pat_batch_mct_docs import (
     get_pat_batch_mct_docs,
@@ -862,40 +870,40 @@ from .performance.profiler import (
     BatchProfileResult,
     PerformanceProfiler,
     ProfileResult,
-    TimeResult,
     time_batch,
     time_function,
+    TimeResult,
 )
 from .util.analysis import (
     AnomalyDetector,
+    cohort_profile,
     CohortProfile,
     DataQualityChecker,
     FeatureSelector,
     TemporalConsistencyChecker,
-    cohort_profile,
 )
 from .util.anonymisation_data_methods import (
     anonymize_feature_names,
     deanonymize_feature_names,
 )
 from .util.anonymisation_deid_documents import (
-    DeIdAnonymizer,
     anonymize_dataframe_quick,
     anonymize_single_text,
+    DeIdAnonymizer,
     suppress_gc_collect,
     suppress_medcat_progress,
 )
 from .util.anonymise_raw_docs import (
-    TABLE_TEXT_COLUMNS,
-    DummyDeIdAnonymizer,
     anonymize_dataframe_for_raw_table,
     clear_cached_anonymizers,
+    DummyDeIdAnonymizer,
     get_or_create_anonymizer,
     get_text_columns_for_table,
+    TABLE_TEXT_COLUMNS,
 )
 from .util.anonymize_column import (
-    ColumnAnonymizer,
     anonymize_column,
+    ColumnAnonymizer,
     deanonymize_column,
 )
 from .util.batch_factory import (
@@ -921,10 +929,10 @@ from .util.compile_requirements import (
     run_pip_compile,
 )
 from .util.config_enums import (
-    DeploymentMode,
-    StorageBackend,
     deployment_mode_from_flags,
+    DeploymentMode,
     mode_to_flags,
+    StorageBackend,
 )
 from .util.config_pat2vec import (
     config_class,
@@ -939,6 +947,7 @@ from .util.config_schema import (
     FeatureOptions,
     LogRotationConfig,
     MedCATConfig,
+    migrate_config_to_schema,
     NegationConfig,
     OperationalConfig,
     PathConfig,
@@ -948,7 +957,6 @@ from .util.config_schema import (
     TimeFieldConfig,
     TimeoutConfig,
     TimeWindowConfig,
-    migrate_config_to_schema,
     validate_config,
 )
 from .util.config_validator import (
@@ -962,24 +970,28 @@ from .util.credentials import (
     validate_credentials,
 )
 from .util.csv_processor import (
-    TIME_KEYWORDS,
     ConcatHashStrategy,
     CSVProcessor,
+    detect_strategy,
+    detect_time_column,
     DirectPKStrategy,
     GUIDHashStrategy,
     PatientTimeStrategy,
     PKStrategy,
     RowHashStrategy,
     SchemaGenerator,
-    detect_strategy,
-    detect_time_column,
+    TIME_KEYWORDS,
 )
 from .util.current_pat_batch_path_methods import (
     PathsClass,
 )
+from .util.database_exporter import (
+    DatabaseExporter,
+    ExportConfig,
+)
 from .util.database_migrations import (
-    MigrationManager,
     get_migration_v0_4_0,
+    MigrationManager,
     run_migrations,
 )
 from .util.docker_elastic import (
@@ -993,9 +1005,9 @@ from .util.dummy_data_generation.appointments import (
     CONSULTANT_CODES,
     DAY_OF_WEEK_WEIGHTS,
     EMERGENCY_TIME_WINDOW,
+    generate_appointments_data,
     SPECIALTIES_BY_TYPE,
     SPECIALTY_CODES,
-    generate_appointments_data,
 )
 from .util.dummy_data_generation.basic_observations import (
     generate_basic_observations_data,
@@ -1023,10 +1035,6 @@ from .util.dummy_data_generation.epic.clinical_notes import (
     CLINICAL_TEMPLATES_DISCHARGE_SUMMARY,
     CLINICAL_TEMPLATES_EMERGENCY,
     CLINICAL_TEMPLATES_PROGRESS,
-    MEDICAL_CONDITIONS,
-    NOTE_PREFIXES,
-    NOTE_TYPE_DISTRIBUTION,
-    SPECIALTY_DISTRIBUTION,
     determine_document_date,
     generate_age_appropriate_conditions,
     generate_document_name,
@@ -1037,36 +1045,40 @@ from .util.dummy_data_generation.epic.clinical_notes import (
     generate_patient_timeline,
     get_note_template,
     get_patient_timeline_dummy,
+    MEDICAL_CONDITIONS,
+    NOTE_PREFIXES,
+    NOTE_TYPE_DISTRIBUTION,
     replace_condition_in_template,
     select_note_type_by_distribution,
     select_specialty_by_distribution,
+    SPECIALTY_DISTRIBUTION,
 )
 from .util.dummy_data_generation.epic.encounters import (
     ADMISSION_TYPE_WEIGHTS,
+    calculate_length_of_stay,
     DEPARTMENT_MAJOR_CATEGORIES,
     DEPARTMENT_SERVICE_MAP,
     ELDERLY_LENGTH_ADJUSTMENT,
     EMERGENCY_LENGTH_ADJUSTMENT,
-    MAJOR_CATEGORY_WEIGHTS,
-    REALISTIC_ADMISSION_TYPES,
-    calculate_length_of_stay,
     generate_epic_encounters_data,
     generate_realistic_department,
+    MAJOR_CATEGORY_WEIGHTS,
+    REALISTIC_ADMISSION_TYPES,
 )
 from .util.dummy_data_generation.epic.imaging_reports import (
     BODY_REGIONS,
     CLINICAL_INDICATIONS,
     CLINICAL_INDICATIONS_BY_AGE,
-    REALISTIC_MODALITY_DIST,
     generate_epic_imaging_reports_data,
+    REALISTIC_MODALITY_DIST,
 )
 from .util.dummy_data_generation.epic.lab_results import (
-    LAB_CATEGORY_TEST_WEIGHTS,
-    LAB_TEST_CATEGORIES,
     generate_epic_lab_results_data,
     generate_lab_panel,
     generate_lab_test_name,
     generate_lab_value,
+    LAB_CATEGORY_TEST_WEIGHTS,
+    LAB_TEST_CATEGORIES,
 )
 from .util.dummy_data_generation.epic.orders import (
     CLINICAL_ORDER_NAMES,
@@ -1084,9 +1096,6 @@ from .util.dummy_data_generation.epr_documents import (
     generate_epr_documents_personal_data,
 )
 from .util.dummy_data_generation.generator_helpers import (
-    TEST_CLUSTER_PREFIX,
-    TEST_CONTAINER_RE,
-    UK_FAKER,
     assert_test_cluster,
     create_random_date_from_globals,
     extract_date_range,
@@ -1096,6 +1105,9 @@ from .util.dummy_data_generation.generator_helpers import (
     get_uk_faker,
     is_safe_host,
     maybe_nan,
+    TEST_CLUSTER_PREFIX,
+    TEST_CONTAINER_RE,
+    UK_FAKER,
 )
 from .util.dummy_data_generation.observation_router import (
     cohort_searcher_with_terms_and_search_dummy,
@@ -1103,14 +1115,14 @@ from .util.dummy_data_generation.observation_router import (
 from .util.dummy_data_generation.observations.bed import (
     DEFAULT_NEWS_MEAN,
     DEFAULT_NEWS_STD,
+    generate_bed_data,
+    generate_uuid_string,
+    generate_visit_id,
     NEWS_HDU_THRESHOLD,
     NEWS_ITU_THRESHOLD,
     WARD_PROBS_INIT,
     WARD_TYPE_WEIGHTS,
     WARD_TYPES_LIST,
-    generate_bed_data,
-    generate_uuid_string,
-    generate_visit_id,
 )
 from .util.dummy_data_generation.observations.bmi import (
     generate_bmi_data,
@@ -1118,23 +1130,25 @@ from .util.dummy_data_generation.observations.bmi import (
 from .util.dummy_data_generation.observations.core_o2 import (
     CLINICAL_SPO2_RANGES,
     DEFAULT_SPO2_VALUES,
-    OXYGEN_DELIVERY_METHODS,
     generate_clinically_coherent_spO2,
     generate_core_o2_data,
+    OXYGEN_DELIVERY_METHODS,
 )
 from .util.dummy_data_generation.observations.core_resus import (
     generate_core_resus_data,
 )
 from .util.dummy_data_generation.observations.hospital_site import (
+    generate_hospital_site_data,
     GEO_ZONES,
     HOSPITAL_PROBABILITIES,
     HOSPITAL_TYPES,
-    generate_hospital_site_data,
 )
 from .util.dummy_data_generation.observations.news import (
     AVPU_VALUES,
     AVPU_WEIGHTS,
     CLINICAL_RANGES,
+    generate_clinically_coherent_value,
+    generate_news_data,
     MAX_NEWS_COMPONENTS,
     OXYGEN_DELIVERY_VALUES,
     OXYGEN_DELIVERY_WEIGHTS,
@@ -1144,8 +1158,6 @@ from .util.dummy_data_generation.observations.news import (
     SP02_TARGET_VALUES,
     SUPPLEMENTAL_OXYGEN_VALUES,
     SUPPLEMENTAL_OXYGEN_WEIGHTS,
-    generate_clinically_coherent_value,
-    generate_news_data,
 )
 from .util.dummy_data_generation.observations.smoking import (
     generate_smoking_data,
@@ -1194,19 +1206,36 @@ from .util.elasticsearch_index_config import (
     EPIC_ORDERS_FIELDS,
     EPIC_PATIENTS_FIELDS,
     EPR_DOCS_FIELDS,
+    get_all_index_configs,
+    get_index_config_for_method,
     HOSP_SITE_FIELDS,
+    IndexConfig,
     NEWS_FIELDS,
     OBS_COVID_FIELDS,
     OBS_FIELDS,
+    print_index_config_summary,
     REPORTS_FIELDS,
     SMOKING_FIELDS,
     TEXTUAL_OBS_FIELDS,
-    VTE_FIELDS,
-    IndexConfig,
-    get_all_index_configs,
-    get_index_config_for_method,
-    print_index_config_summary,
     validate_configs_against_cluster,
+    VTE_FIELDS,
+)
+from .util.elasticsearch_index_mapping import (
+    ALIAS_KEY_MAP,
+    create_index_mapping_with_aliases,
+    DEPRECATED_KEY_MAP,
+    get_canonical_index_name,
+    get_default_index_mapping,
+    get_index_mapping_from_env,
+    get_index_mapping_from_yaml,
+    IndexMapping,
+    load_index_mapping_from_config,
+    load_index_mapping_from_yaml,
+    refresh_index_mapping,
+    resolve_index_name,
+    save_index_mapping_to_config,
+    update_indices_from_env,
+    update_indices_from_yaml,
 )
 from .util.elasticsearch_methods import (
     get_guess_datetime_column,
@@ -1215,9 +1244,9 @@ from .util.elasticsearch_methods import (
     ingest_data_to_elasticsearch,
 )
 from .util.error_handling import (
-    PAT2VECCUSTOMERROR,
     CircuitBreaker,
     ConfigValidationError,
+    create_error_with_url,
     DatabaseError,
     DataNotAvailableError,
     ElasticsearchError,
@@ -1225,17 +1254,17 @@ from .util.error_handling import (
     ExternalServiceError,
     FailedPatientRecord,
     FailedPatientsLogger,
-    Pat2VecTimeoutError,
-    create_error_with_url,
     log_and_continue,
+    PAT2VECCUSTOMERROR,
+    Pat2VecTimeoutError,
     retry_with_exponential_backoff,
 )
 from .util.ethnicity_abstractor import (
     EthnicityAbstractor,
 )
 from .util.evaluation_methods import (
-    CsvProfiler,
     compare_ipw_annotation_rows,
+    CsvProfiler,
 )
 from .util.evaluation_methods_ploting import (
     generate_pie_charts,
@@ -1300,36 +1329,35 @@ from .util.get_dummy_data_medcat_annotation import (
     random_sample,
 )
 from .util.get_method_default_fields_map import (
-    GET_METHOD_DEFAULT_FIELDS_MAP,
     get_all_method_default_fields,
     get_default_fields_for_method,
+    GET_METHOD_DEFAULT_FIELDS_MAP,
 )
 from .util.get_method_index_map import (
     get_all_method_indices,
-    get_canonical_index_name,
     get_index_for_method,
-    refresh_index_mapping,
-    resolve_index_name,
 )
 from .util.get_method_param_config import (
-    SearchMethodConfig,
     get_all_method_configs,
     get_method_config,
+    resolve_index_key_for_short_name,
+    SEARCH_METHOD_CONFIGS,
+    SearchMethodConfig,
+    SHORT_NAME_INDEX_KEY_MAP,
 )
 from .util.get_start_end_year_month import (
     get_start_end_year_month,
 )
 from .util.health_check import (
+    check_system,
     DatabaseHealthChecker,
     ElasticsearchHealthChecker,
+    health_endpoint,
     HealthCheckManager,
     HealthCheckResult,
     HealthStatus,
-    check_system,
-    health_endpoint,
 )
 from .util.helper_functions import (
-    HELPER_FUNCTIONS_VERSION,
     clear_patient_features,
     clear_table_column_cache,
     ensure_index,
@@ -1340,6 +1368,7 @@ from .util.helper_functions import (
     get_expected_columns_for_table,
     get_ram_usage,
     get_search_client_idcode_list_from_nhs_number_list,
+    HELPER_FUNCTIONS_VERSION,
     normalize_datetime_column,
     sanitize_for_path,
     save_annotations_to_db,
@@ -1357,10 +1386,10 @@ from .util.logger_setup import (
 from .util.logging import (
     CompactJsonFormatter,
     ContextFilter,
-    HumanReadableFormatter,
-    StructuredLogger,
     get_logger,
+    HumanReadableFormatter,
     setup_logging,
+    StructuredLogger,
 )
 from .util.medcat_misc_methods import (
     create_ner_results_dataframe,
@@ -1401,10 +1430,10 @@ from .util.methods_annotation_get_pat_document_annotation_batch import (
     get_pat_document_annotation_batch_reports,
 )
 from .util.methods_annotation_json_to_dataframe import (
-    NAN,
     docs_to_dataframe,
     json_to_dataframe,
     json_to_rows,
+    NAN,
     parse_meta_anns,
     rows_to_dataframe,
 )
@@ -1413,7 +1442,6 @@ from .util.methods_annotation_multi_annots_to_df import (
     temporary_file,
 )
 from .util.methods_annotation_regex import (
-    RegexPatternCache,
     append_regex_term_counts,
     calculate_regex_statistics,
     compile_patterns_cache,
@@ -1421,12 +1449,11 @@ from .util.methods_annotation_regex import (
     extract_regex_matches,
     extract_temporal_patterns,
     regex_pattern_classification,
+    RegexPatternCache,
 )
 from .util.methods_get import (
-    RICH_AVAILABLE,
-    BatchProgressManager,
-    ProgressBarPhase,
     add_offset_column,
+    BatchProgressManager,
     build_patient_dict,
     convert_date,
     convert_timestamp_to_tuple,
@@ -1443,8 +1470,10 @@ from .util.methods_get import (
     get_empty_date_vector,
     get_free_gpu,
     list_dir_wrapper,
+    ProgressBarPhase,
     read_csv_wrapper,
     read_remote,
+    RICH_AVAILABLE,
     sftp_exists,
     test_datetime_formats,
     update_pbar,
@@ -1461,8 +1490,8 @@ from .util.methods_post_get import (
     retrieve_pat_annotations,
 )
 from .util.migrate_to_db import (
-    MAPPINGS,
     create_indexes,
+    MAPPINGS,
     migrate_csv_to_db,
 )
 from .util.parse_date import (
@@ -1475,8 +1504,8 @@ from .util.path_safety import (
 )
 from .util.paths import (
     DEPRIVATION_PATH,
-    MEDCAT_MODEL_PATH,
     ensure_directories,
+    MEDCAT_MODEL_PATH,
 )
 from .util.patient_identifier_conversion import (
     convert_client_idcode_to_nhs_number,
@@ -1632,8 +1661,8 @@ from .util.retrieve_data import (
     retrieve_patient_data,
 )
 from .util.search_method_mixin import (
-    SearchMethodMixin,
     get_search_defaults,
+    SearchMethodMixin,
 )
 from .util.shared_search_factory import (
     create_search_function,
@@ -1660,10 +1689,10 @@ from .util.simplified_api.pat2vec_project import (
     Pat2VecProject,
 )
 from .util.testing_helpers import (
-    TEST_PORT_END,
-    TEST_PORT_START,
     halt_if_production_credentials,
     read_test_data,
+    TEST_PORT_END,
+    TEST_PORT_START,
 )
 from .util.time_series import (
     TimeSeriesFeatureResult,
@@ -1675,12 +1704,14 @@ __all__ = [
     "ADMISSION_TYPE_WEIGHTS",
     "AGE_APPOINTMENT_MULTIPLIERS",
     "AGE_MODIFIERS",
+    "ALIAS_KEY_MAP",
     "APPOINTMENT_DISTRIBUTION",
     "APPOINTMENT_FIELDS",
     "APPOINTMENT_TYPES",
     "ASCRIBE_TRANSGLOG_FIELDS",
     "AVPU_VALUES",
     "AVPU_WEIGHTS",
+    "AnomalyDetector",
     "BED_DB_SCHEMA",
     "BED_DB_TABLE",
     "BED_FIELDS",
@@ -1692,6 +1723,12 @@ __all__ = [
     "BMI_LOW_THRESHOLD",
     "BMI_OBS_NAME",
     "BODY_REGIONS",
+    "BackendConfig",
+    "BaseDataLoader",
+    "BatchConfig",
+    "BatchProfileResult",
+    "BatchProgressManager",
+    "BenchmarkMetrics",
     "CACHE_DIR",
     "CLINICALBERT_EMBED_DIM",
     "CLINICAL_INDICATIONS",
@@ -1710,125 +1747,6 @@ __all__ = [
     "CORE_O2_FIELDS",
     "CORE_RESUS_FIELDS",
     "COVID_FIELDS",
-    "DATA_TYPE_CONFIG",
-    "DAY_OF_WEEK_WEIGHTS",
-    "DEFAULT_DEPRIVATION_PATH",
-    "DEFAULT_NEWS_MEAN",
-    "DEFAULT_NEWS_STD",
-    "DEFAULT_POSTCODE_MAP_FILENAME",
-    "DEFAULT_SPO2_VALUES",
-    "DEMOGRAPHICS_FIELDS",
-    "DEPARTMENT_MAJOR_CATEGORIES",
-    "DEPARTMENT_SERVICE_MAP",
-    "DEPRIVATION_FIELDS",
-    "DEPRIVATION_PATH",
-    "DIAGNOSTICS_FIELDS",
-    "DIAGNOSTIC_ORDER_CATEGORIES",
-    "DIAGNOSTIC_TEST_NAMES",
-    "DRUG_CATEGORIES",
-    "DRUG_FIELDS",
-    "DRUG_FREQUENCIES",
-    "DRUG_ORDER_TIMING",
-    "ELDERLY_LENGTH_ADJUSTMENT",
-    "EMBED_DIMENSION",
-    "EMERGENCY_LENGTH_ADJUSTMENT",
-    "EMERGENCY_TIME_WINDOW",
-    "EMPTY_ANNOT_COLS",
-    "EPIC_CLINICAL_NOTES_APPOINTMENTS_FIELDS",
-    "EPIC_CLINICAL_NOTES_FIELDS",
-    "EPIC_ENCOUNTER_FIELDS",
-    "EPIC_IMAGING_REPORTS_FIELDS",
-    "EPIC_LAB_RESULTS_FIELDS",
-    "EPIC_MEDICAL_HISTORY_FIELDS",
-    "EPIC_ORDERS_FIELDS",
-    "EPIC_PATIENTS_FIELDS",
-    "EPR_DOCS_FIELDS",
-    "EXPONENTIAL_DECAY_K",
-    "GEO_ZONES",
-    "GET_METHOD_DEFAULT_FIELDS_MAP",
-    "HEIGHT_DB_TABLE",
-    "HEIGHT_OBS_NAME",
-    "HEIGHT_SCHEMA_NAME",
-    "HELPER_FUNCTIONS_VERSION",
-    "HOSPITAL_PROBABILITIES",
-    "HOSPITAL_TYPES",
-    "HOSP_SITE_FIELDS",
-    "IMD_FILENAME",
-    "IMD_FILENAMES",
-    "INDEX_CACHE_DIR",
-    "LAB_CATEGORY_TEST_WEIGHTS",
-    "LAB_TEST_CATEGORIES",
-    "MAJOR_CATEGORY_WEIGHTS",
-    "MAPPINGS",
-    "MAX_NEWS_COMPONENTS",
-    "MEDBED_SMALL_V1_DIM",
-    "MEDCAT_MODEL_PATH",
-    "MEDICAL_CONDITIONS",
-    "MINILM_EMBED_DIM",
-    "MODEL_NAME",
-    "NAN",
-    "NEWS_FIELDS",
-    "NEWS_HDU_THRESHOLD",
-    "NEWS_ITU_THRESHOLD",
-    "NOTE_PREFIXES",
-    "NOTE_TYPE_DISTRIBUTION",
-    "OBS_COVID_FIELDS",
-    "OBS_FIELDS",
-    "ORDER_CONTENT_TEMPLATES",
-    "ORDER_STATUS_DISTRIBUTION",
-    "OUTPUT_DIR",
-    "OXYGEN_DELIVERY_METHODS",
-    "OXYGEN_DELIVERY_VALUES",
-    "OXYGEN_DELIVERY_WEIGHTS",
-    "PAT2VECCUSTOMERROR",
-    "PAT2VEC_TABLE_SCHEMA",
-    "PULSE_TYPE_VALUES",
-    "PULSE_TYPE_WEIGHTS",
-    "REALISTIC_ADMISSION_TYPES",
-    "REALISTIC_MODALITY_DIST",
-    "REALISTIC_ORDER_DISTRIBUTION",
-    "REPORTS_FIELDS",
-    "RICH_AVAILABLE",
-    "SEARCH_METHOD_CONFIGS",
-    "SEARCH_TERM",
-    "SEARCH_TERM_ES",
-    "SEARCH_TERM_PLAIN",
-    "SMOKING_CATEGORIES",
-    "SMOKING_FIELDS",
-    "SP02_SCALE_VALUES",
-    "SP02_TARGET_VALUES",
-    "SPECIALTIES_BY_TYPE",
-    "SPECIALTY_CODES",
-    "SPECIALTY_DISTRIBUTION",
-    "STANDARD_QUERIES",
-    "STATUS_DB_PATH",
-    "SUBTYPE_FUNCTIONS",
-    "SUPPLEMENTAL_OXYGEN_VALUES",
-    "SUPPLEMENTAL_OXYGEN_WEIGHTS",
-    "TABLE_TEXT_COLUMNS",
-    "TEST_CLUSTER_PREFIX",
-    "TEST_CONTAINER_RE",
-    "TEST_DB",
-    "TEST_PORT_END",
-    "TEST_PORT_START",
-    "TEXTUAL_OBS_FIELDS",
-    "TIME_KEYWORDS",
-    "UK_FAKER",
-    "VTE_FIELDS",
-    "VTE_STATUS_MAP",
-    "VTE_TIME_FIELD",
-    "WARD_PROBS_INIT",
-    "WARD_TYPES_LIST",
-    "WARD_TYPE_WEIGHTS",
-    "WEIGHTS",
-    "WEIGHT_OBS_NAME",
-    "AnomalyDetector",
-    "BackendConfig",
-    "BaseDataLoader",
-    "BatchConfig",
-    "BatchProfileResult",
-    "BatchProgressManager",
-    "BenchmarkMetrics",
     "CSVProcessor",
     "ChunkRetriever",
     "CircuitBreaker",
@@ -1848,10 +1766,31 @@ __all__ = [
     "CopulasSynthesizer",
     "CorrelationAnalyzer",
     "CsvProfiler",
+    "DATA_TYPE_CONFIG",
+    "DAY_OF_WEEK_WEIGHTS",
+    "DEFAULT_DEPRIVATION_PATH",
+    "DEFAULT_NEWS_MEAN",
+    "DEFAULT_NEWS_STD",
+    "DEFAULT_POSTCODE_MAP_FILENAME",
+    "DEFAULT_SPO2_VALUES",
+    "DEMOGRAPHICS_FIELDS",
+    "DEPARTMENT_MAJOR_CATEGORIES",
+    "DEPARTMENT_SERVICE_MAP",
+    "DEPRECATED_KEY_MAP",
+    "DEPRIVATION_FIELDS",
+    "DEPRIVATION_PATH",
+    "DIAGNOSTICS_FIELDS",
+    "DIAGNOSTIC_ORDER_CATEGORIES",
+    "DIAGNOSTIC_TEST_NAMES",
+    "DRUG_CATEGORIES",
+    "DRUG_FIELDS",
+    "DRUG_FREQUENCIES",
+    "DRUG_ORDER_TIMING",
     "DataNotAvailableError",
     "DataQualityChecker",
     "DatabaseConfig",
     "DatabaseError",
+    "DatabaseExporter",
     "DatabaseHealthChecker",
     "DatabaseType",
     "DeIdAnonymizer",
@@ -1872,6 +1811,21 @@ __all__ = [
     "DocumentSearcher",
     "DocumentSimilarity",
     "DummyDeIdAnonymizer",
+    "ELDERLY_LENGTH_ADJUSTMENT",
+    "EMBED_DIMENSION",
+    "EMERGENCY_LENGTH_ADJUSTMENT",
+    "EMERGENCY_TIME_WINDOW",
+    "EMPTY_ANNOT_COLS",
+    "EPIC_CLINICAL_NOTES_APPOINTMENTS_FIELDS",
+    "EPIC_CLINICAL_NOTES_FIELDS",
+    "EPIC_ENCOUNTER_FIELDS",
+    "EPIC_IMAGING_REPORTS_FIELDS",
+    "EPIC_LAB_RESULTS_FIELDS",
+    "EPIC_MEDICAL_HISTORY_FIELDS",
+    "EPIC_ORDERS_FIELDS",
+    "EPIC_PATIENTS_FIELDS",
+    "EPR_DOCS_FIELDS",
+    "EXPONENTIAL_DECAY_K",
     "ElasticContainer",
     "ElasticsearchConfig",
     "ElasticsearchError",
@@ -1880,12 +1834,22 @@ __all__ = [
     "EpicDataLoader",
     "ErrorCategory",
     "EthnicityAbstractor",
+    "ExportConfig",
     "ExternalServiceError",
     "FailedPatientRecord",
     "FailedPatientsLogger",
     "FeatureOptions",
     "FeatureSelector",
+    "GEO_ZONES",
+    "GET_METHOD_DEFAULT_FIELDS_MAP",
     "GUIDHashStrategy",
+    "HEIGHT_DB_TABLE",
+    "HEIGHT_OBS_NAME",
+    "HEIGHT_SCHEMA_NAME",
+    "HELPER_FUNCTIONS_VERSION",
+    "HOSPITAL_PROBABILITIES",
+    "HOSPITAL_TYPES",
+    "HOSP_SITE_FIELDS",
     "HardNegativeSampler",
     "HealthCheckManager",
     "HealthCheckResult",
@@ -1893,27 +1857,60 @@ __all__ = [
     "HumanReadableFormatter",
     "HybridRanking",
     "HybridSearch",
+    "IMD_FILENAME",
+    "IMD_FILENAMES",
+    "INDEX_CACHE_DIR",
     "IndexConfig",
+    "IndexMapping",
     "IndexingConfig",
     "JointDistributionGenerator",
     "JointSampler",
+    "LAB_CATEGORY_TEST_WEIGHTS",
+    "LAB_TEST_CATEGORIES",
     "LLMJudge",
     "LLMLabeler",
     "LabelRegistry",
     "LegacyDataLoader",
     "LocalKeywordSearch",
     "LogRotationConfig",
+    "MAJOR_CATEGORY_WEIGHTS",
+    "MAPPINGS",
+    "MAX_NEWS_COMPONENTS",
+    "MEDBED_SMALL_V1_DIM",
+    "MEDCAT_MODEL_PATH",
+    "MEDICAL_CONDITIONS",
+    "MINILM_EMBED_DIM",
+    "MODEL_NAME",
     "MarginalDistributionAnalyzer",
     "MedCATConfig",
     "MigrationManager",
     "ModelLoader",
     "ModernBertClassifier",
     "ModernBertService",
+    "NAN",
+    "NEWS_FIELDS",
+    "NEWS_HDU_THRESHOLD",
+    "NEWS_ITU_THRESHOLD",
     "NLIFineTuner",
+    "NOTE_PREFIXES",
+    "NOTE_TYPE_DISTRIBUTION",
     "NVIDatasetLoader",
     "NegationConfig",
+    "OBS_COVID_FIELDS",
+    "OBS_FIELDS",
+    "ORDER_CONTENT_TEMPLATES",
+    "ORDER_STATUS_DISTRIBUTION",
+    "OUTPUT_DIR",
+    "OXYGEN_DELIVERY_METHODS",
+    "OXYGEN_DELIVERY_VALUES",
+    "OXYGEN_DELIVERY_WEIGHTS",
     "OperationalConfig",
+    "PAT2VECCUSTOMERROR",
+    "PAT2VEC_TABLE_SCHEMA",
     "PKStrategy",
+    "PRECOMPUTED_DIRNAME",
+    "PULSE_TYPE_VALUES",
+    "PULSE_TYPE_WEIGHTS",
     "PandasFilterAccessor",
     "Pat2VecProject",
     "Pat2VecTimeoutError",
@@ -1931,6 +1928,11 @@ __all__ = [
     "ProgressBarPhase",
     "QueryMatcher",
     "QueryTemplateBuilder",
+    "REALISTIC_ADMISSION_TYPES",
+    "REALISTIC_MODALITY_DIST",
+    "REALISTIC_ORDER_DISTRIBUTION",
+    "REPORTS_FIELDS",
+    "RICH_AVAILABLE",
     "ReciprocalRankFusion",
     "RegexPatternCache",
     "RetrievalConfig",
@@ -1938,6 +1940,28 @@ __all__ = [
     "RetryConfig",
     "RowHashStrategy",
     "SDVSynthesizer",
+    "SEARCH_METHOD_CONFIGS",
+    "SEARCH_TERM",
+    "SEARCH_TERM_ES",
+    "SEARCH_TERM_PLAIN",
+    "SHORT_NAME_INDEX_KEY_MAP",
+    "SMOKING_CATEGORIES",
+    "SMOKING_FIELDS",
+    "SP02_SCALE_VALUES",
+    "SP02_TARGET_VALUES",
+    "SPECIALTIES_BY_TYPE",
+    "SPECIALTY_CODES",
+    "SPECIALTY_DISTRIBUTION",
+    "STAGE_CLUSTERING",
+    "STAGE_EMBEDDINGS",
+    "STAGE_FINAL",
+    "STAGE_LLM_CLASSIFICATION",
+    "STAGE_SEMANTIC_SCORES",
+    "STANDARD_QUERIES",
+    "STATUS_DB_PATH",
+    "SUBTYPE_FUNCTIONS",
+    "SUPPLEMENTAL_OXYGEN_VALUES",
+    "SUPPLEMENTAL_OXYGEN_WEIGHTS",
     "SchemaGenerator",
     "SearchMethodConfig",
     "SearchMethodMixin",
@@ -1947,6 +1971,14 @@ __all__ = [
     "StorageBackend",
     "StructuredLogger",
     "SyntheticTimelineGenerator",
+    "TABLE_TEXT_COLUMNS",
+    "TEST_CLUSTER_PREFIX",
+    "TEST_CONTAINER_RE",
+    "TEST_DB",
+    "TEST_PORT_END",
+    "TEST_PORT_START",
+    "TEXTUAL_OBS_FIELDS",
+    "TIME_KEYWORDS",
     "TVAESynthesizer",
     "TemporalConsistencyChecker",
     "TemporalDependencyAnalyzer",
@@ -1962,6 +1994,15 @@ __all__ = [
     "TimeWindowConfig",
     "TimeoutConfig",
     "TrainingConfig",
+    "UK_FAKER",
+    "VTE_FIELDS",
+    "VTE_STATUS_MAP",
+    "VTE_TIME_FIELD",
+    "WARD_PROBS_INIT",
+    "WARD_TYPES_LIST",
+    "WARD_TYPE_WEIGHTS",
+    "WEIGHTS",
+    "WEIGHT_OBS_NAME",
     "ablate_by_stage",
     "add_all_patients_methods_to_main",
     "add_offset_column",
@@ -2158,6 +2199,7 @@ __all__ = [
     "create_folders_annot_csv_wrapper",
     "create_folders_for_pat",
     "create_fusion_model",
+    "create_index_mapping_with_aliases",
     "create_indexes",
     "create_label_definitions",
     "create_local_folders",
@@ -2321,10 +2363,6 @@ __all__ = [
     "get_all_method_configs",
     "get_all_method_default_fields",
     "get_all_method_indices",
-    "get_canonical_index_name",
-    "get_index_for_method",
-    "refresh_index_mapping",
-    "resolve_index_name",
     "get_all_patient_list",
     "get_all_patients_list",
     "get_all_standard_queries",
@@ -2340,6 +2378,7 @@ __all__ = [
     "get_bmi_features",
     "get_by_category",
     "get_by_index",
+    "get_canonical_index_name",
     "get_cat",
     "get_cluster_breakdown",
     "get_cluster_descriptions",
@@ -2367,6 +2406,7 @@ __all__ = [
     "get_current_pat_textual_obs_annotations",
     "get_current_pat_weight",
     "get_default_fields_for_method",
+    "get_default_index_mapping",
     "get_default_model_name",
     "get_demo",
     "get_demographics3",
@@ -2396,6 +2436,8 @@ __all__ = [
     "get_hosp_site",
     "get_index_config_for_method",
     "get_index_for_method",
+    "get_index_mapping_from_env",
+    "get_index_mapping_from_yaml",
     "get_label_hierarchy",
     "get_llm_classification_summary",
     "get_logger",
@@ -2530,6 +2572,8 @@ __all__ = [
     "load_classifier_model",
     "load_config_from_dict",
     "load_embedding_model",
+    "load_index_mapping_from_config",
+    "load_index_mapping_from_yaml",
     "load_indexing_config_from_dict",
     "load_labels_from_json",
     "load_merged_batch_documents",
@@ -2648,12 +2692,15 @@ __all__ = [
     "read_remote",
     "read_test_data",
     "recreate_json",
+    "refresh_index_mapping",
     "regex_pattern_classification",
     "register_pandas_filters",
     "register_standard_query",
     "remap_basicobs_to_description",
     "remove_file_from_paths",
     "replace_condition_in_template",
+    "resolve_index_key_for_short_name",
+    "resolve_index_name",
     "resolve_label_from_text",
     "retrieve_by_document_type",
     "retrieve_pat_annotations",
@@ -2688,6 +2735,7 @@ __all__ = [
     "save_annotations_to_db",
     "save_config_to_dict",
     "save_group",
+    "save_index_mapping_to_config",
     "save_labels_to_json",
     "save_missing_percentage",
     "save_missing_values_pickle",
@@ -2768,6 +2816,8 @@ __all__ = [
     "truncate_text",
     "try_parse_list_string",
     "update_global_start_date",
+    "update_indices_from_env",
+    "update_indices_from_yaml",
     "update_pbar",
     "validate",
     "validate_and_fix_global_dates",
