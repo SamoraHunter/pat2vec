@@ -234,26 +234,28 @@ print(annotations_df["preferred_name"].value_counts().head())
 ```python
 from pat2vec import filter_annot_dataframe
 
-# Filter by accuracy (confidence threshold)
+# Filter by accuracy (keys are annotation DataFrame column names)
 filtered_annots = filter_annot_dataframe(
-    annotations_df=annotations_df,
-    acc_thresh=0.8,  # Only keep concepts with ≥80% confidence
+    annotations_df,
+    {"acc": 0.8},  # Only keep concepts with ≥80% accuracy
 )
 
 print(f"After filtering: {len(filtered_annots)} annotations")
 
 # Filter by semantic types (only disorders and substances)
 filtered_types = filter_annot_dataframe(
-    annotations_df=annotations_df,
-    types=["disorder", "substance"],
+    annotations_df,
+    {"types": ["disorder", "substance"]},
 )
 
 # Combine multiple filters
 combined_filter = filter_annot_dataframe(
-    annotations_df=annotations_df,
-    acc_thresh=0.85,
-    types=["disorder"],
-    presence_value=["True"],  # Only positive findings
+    annotations_df,
+    {
+        "acc": 0.85,
+        "types": ["disorder"],
+        "Presence_Value": ["True"],  # Only positive findings
+    },
 )
 
 print(f"Combined filter results: {len(combined_filter)}")
@@ -432,7 +434,7 @@ if not meds_df.empty:
 **Symptom**: `len(filtered_annotations) == 0`
 
 **Solutions**:
-1. Lower accuracy threshold (try `acc_thresh=0.7` instead of 0.85)
+1. Lower accuracy threshold (try `"acc": 0.7` instead of `0.85`)
 2. Broaden semantic types filter
 3. Check annotation files exist: `{proj_name}/current_pat_docs_annotations/`
 

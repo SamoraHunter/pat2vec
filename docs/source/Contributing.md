@@ -20,7 +20,7 @@ To contribute code, you'll need to set up a development environment. The `instal
 
 1.  **Clone the repository:**
     ```shell
-    git clone https://github.com/example/pat2vec.git
+    git clone https://github.com/SamoraHunter/pat2vec.git
     cd pat2vec
     ```
 
@@ -33,7 +33,7 @@ To contribute code, you'll need to set up a development environment. The `instal
 
 3.  **Activate the virtual environment:**
     ```shell
-    source pat2vec_env_0/bin/activate
+    source pat2vec_env/bin/activate
     ```
 
 ## Running Tests

@@ -72,7 +72,6 @@ Includes all optional features:
 ```bash
 pip install pat2vec
 ```
-```
 
 ### Step 4: Verify Installation
 
@@ -201,7 +200,7 @@ print(f"✅ Successfully processed {len(pipeline.all_patient_list)} patients")
 
 Run it:
 ```bash
-pat2vec_env_0/bin/python test_setup.py
+python test_setup.py
 ```
 
 **Expected output**: No errors and patient count > 0
@@ -228,7 +227,7 @@ When ready for real data:
 
 | Error | Likely Cause | Solution |
 |-------|--------------|----------|
-| `ModuleNotFoundError` | Environment not activated | Run `source pat2vec_env_0/bin/activate` (Linux/macOS) or `pat2vec_env_0\Scripts\activate` (Windows) |
+| `ModuleNotFoundError` | Environment not activated | Run `source pat2vec_env_0/bin/activate` (Linux/macOS) or `pat2vec_env_0\Scripts\activate` (Windows) after Step 1; Quick Install users should confirm `pip install pat2vec[all]` completed in their active Python |
 | `pip: command not found` | pip not installed | Install Python from python.org with "Add to PATH" checked |
 | `Permission denied` during install | Need sudo/root | Use `pip install --user pat2vec[all]` or fix permissions |
 | Elasticsearch connection timeout | Wrong credentials/host | Update `credentials.py` and verify Elasticsearch is running |
@@ -241,11 +240,11 @@ If your JupyterHub image only has Python 3.11 (or another version) and you canno
 
 **Steps:**
 
-1. **Upload the tarball**: Use the JupyterHub upload button to place `python-3.10.x-linux-*-x64.tar.gz` in `gloabl_files/`, the folder above your `pat2vec/` directory.
+1. **Upload the tarball**: Use the JupyterHub upload button to place `python-3.10.x-linux-*-x64.tar.gz` in `global_files/`, the folder above your `pat2vec/` directory.
 
 2. **Run the installer**:
    ```bash
-   cd gloabl_files/pat2vec
+   cd global_files/pat2vec
    bash install_python310.sh
    ```
 
@@ -266,9 +265,9 @@ If your JupyterHub image only has Python 3.11 (or another version) and you canno
    - Select the `pat2vec_env` kernel in Jupyter
 
 **Troubleshooting:**
-- If the tarball isn't found, check it's in `gloabl_files/` or pass the full path as an argument to the script.
+- If the tarball isn't found, check it's in `global_files/` or pass the full path as an argument to the script.
 - If the container is recreated, re-run `install_python310.sh`. The symlink and ldconfig entry live in the container, but the extracted `python310/` folder persists.
-- **Important**: Don't move or rename `gloabl_files/python310/` after creating venvs, because venvs store absolute paths to Python. If moved, re-run both installers with `--force`.
+- **Important**: Don't move or rename `global_files/python310/` after creating venvs, because venvs store absolute paths to Python. If moved, re-run `install_python310.sh` (it is safe to re-run), then run `install_pat2vec.sh` with `--force` to rebuild the environment.
 - If not running as root, the script prints `export PATH=...` and `export LD_LIBRARY_PATH=...` lines. Use these before running `install_pat2vec.sh`.
 - Paste the script contents carefully. Stray Markdown fences (```) in a `.sh` file cause "unexpected EOF" errors, so recommend uploading the file rather than copy-pasting.
 

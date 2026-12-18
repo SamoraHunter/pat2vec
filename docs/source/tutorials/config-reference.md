@@ -127,21 +127,15 @@ config = config_class(
 ```python
 from pat2vec import filter_annot_dataframe
 
-# Filter annotations post-extraction
+# Filter annotations post-extraction. The second argument is a dictionary
+# whose keys are annotation DataFrame column names.
 filtered_annots = filter_annot_dataframe(
-    annotations_df=annotations_df,
-    acc_thresh=0.85,  # Higher confidence threshold
-    types=["disorder", "procedure"],  # Specific semantic types
-    presence_value=["True"],  # Only positive findings (exclude negatives)
-    # Time-based filtering (date range)
-    time_start=pd.Timestamp("2020-01-01"),
-    time_end=pd.Timestamp("2023-12-31"),
-)
-
-# Filter by specific SNOMED CT codes
-specific_concepts = filter_annot_dataframe(
-    annotations_df=annotations_df,
-    cui_list=["E11", "I10"],  # Diabetes, Hypertension codes
+    annotations_df,
+    {
+        "acc": 0.85,  # Higher minimum accuracy score
+        "types": ["disorder", "procedure"],  # Specific semantic types
+        "Presence_Value": ["True"],  # Only positive findings (exclude negatives)
+    },
 )
 ```
 
@@ -354,7 +348,7 @@ The `annot_filter_options` dictionary controls MedCAT annotation quality filteri
 
 | Parameter | Type | Default | Purpose |
 |-----------|------|---------|---------|
-| `acc_thresh` (or `Accuracy`) | float | 0.8 | Minimum accuracy score for MedCAT concepts |
+| `Accuracy` | float | 0.8 | Minimum accuracy score for MedCAT concepts |
 | `types` | list of strings | See below | UMLS semantic types to include |
 | `Time_Value` | list of strings | `["Recent", "Past"]` | Temporal context: "Recent", "Past" |
 | `Presence_Value` | list of strings | `["True"]` | Negation status: "True" (present), "False" (absent) |
@@ -385,7 +379,7 @@ default_types = [
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.9,  # Only top 10% most confident extractions
+        "Accuracy": 0.9,  # Minimum accuracy score for extracted concepts
         "types": ["disorder"],  # Only clinical disorders
         "Presence_Value": ["True"],  # Only positive findings
     }
@@ -396,7 +390,7 @@ config = config_class(
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.85,  # Good quality/coverage balance
+        "Accuracy": 0.85,  # Good quality/coverage balance
         "types": ["disorder", "substance"],  # Disorders + medications
         "Presence_Value": ["True", "False"],  # Include negatives too
     }
@@ -407,7 +401,7 @@ config = config_class(
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.8,
+        "Accuracy": 0.8,
         "Time_Value": [],  # No time-based filtering
     }
 )
@@ -418,23 +412,20 @@ config = config_class(
 For more advanced filtering after data extraction:
 
 ```python
-from pat2vec import filter_annot_dataframe, get_annotations_by_cui
+from pat2vec import filter_annot_dataframe
 
-# Filter by specific SNOMED CT codes (CUIs)
-diabetes_concepts = filter_annot_dataframe(
-    annotations_df=annotations_df,
-    cui_list=["E11", " diabetes"],  # Specific concept IDs
-)
-
-# Multiple criteria filtering
+# Multiple criteria filtering (keys are annotation DataFrame column names)
 filtered_annots = filter_annot_dataframe(
-    annotations_df=annotations_df,
-    acc_thresh=0.85,  # Confidence threshold
-    types=["disorder", "substance"],  # Semantic types
-    presence_value=["True"],  # Only positive findings
-    time_start=pd.Timestamp("2020-01-01"),  # Date range
-    time_end=pd.Timestamp("2023-12-31"),
+    annotations_df,
+    {
+        "acc": 0.85,  # Minimum accuracy score
+        "types": ["disorder", "substance"],  # Semantic types
+        "Presence_Value": ["True"],  # Only positive findings
+    },
 )
+
+# For CUI-based retrieval across stored annotations, use get_annotations_by_cui:
+# get_annotations_by_cui(all_pat_list, config_obj, ["E11"])
 ```
 
 ---
@@ -510,7 +501,7 @@ config = config_class(
     },
     # High-quality annotation filtering
     annot_filter_options={
-        "acc_thresh": 0.85,
+        "Accuracy": 0.85,
         "types": ["disorder", "substance"],
         "Presence_Value": ["True"],
     },

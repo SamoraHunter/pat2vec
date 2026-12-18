@@ -162,7 +162,7 @@ from pat2vec.util.config_pat2vec import config_class
 # Get all patients from ES (requires treatment_docs or similar source)
 config_obj = config_class(
     testing=False,
-    credentials_path="../gloabl_files/credentials.py",
+    credentials_path="../global_files/credentials.py",
 )
 
 pat2vec_obj = main(config_obj=config_obj, cogstack=True)

@@ -1,5 +1,7 @@
 # MedCAT LLM Validator
 
+> **Availability note (pat2vec v0.3.4):** The validator components described here (`LLMAnnotationValidator`, `LLMInteractionService`, `TextFetcher`, `DebugLogManager`) are provided by a separate `med_llm_utils` package, which is not installed or required by pat2vec (see `pyproject.toml`). Paths referenced below as part of pat2vec (e.g. `pat2vec/util/llm/tasks/`, `pat2vec.util.llm.debug_display`) do not exist in this repository. This page is retained for reference.
+
 The `LLMAnnotationValidator` is a clinical NLP auditor designed to validate the accuracy of MedCAT extractions. It treats MedCAT's output as a hypothesis and leverages Large Language Models (LLMs) to adjudicate whether the extracted metadata (negation, temporality, experiencer, etc.) matches the actual clinical context.
 
 ## Architecture Overview

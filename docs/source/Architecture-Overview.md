@@ -534,4 +534,4 @@ config.annot_filter_options["cuis"] = ["C0011849", "C0023956"]  # diabetes, hype
 
 - **Package version**: 0.3.4 (see `pat2vec/__init__.py`)
 - **Semantic module version**: 0.1.0
-- **Python compatibility**: Python ≥3.8 (via environment variable `PAT2VEC_MIRROR_BUILD_PYTHON_VERSION`)
+- **Python compatibility**: Python ≥3.10 (enforced via `requires-python` in `pyproject.toml`)

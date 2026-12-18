@@ -159,7 +159,7 @@ The `annot_filter_options` parameter controls how MedCAT annotations are filtere
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `acc_thresh` (or `Accuracy`) | float | 0.8 | Minimum accuracy score for MedCAT concepts. Lower values include more concepts but may add noise. Higher values filter out uncertain extractions. |
+| `Accuracy` | float | 0.8 | Minimum accuracy score for MedCAT concepts. Lower values include more concepts but may add noise. Higher values filter out uncertain extractions. |
 | `types` | list of strings | See defaults below | Filter annotations by MedCAT semantic types. Common types: `"disorder"`, `"substance"`, `"finding"`, `"procedure"`. Use empty list `[]` for no type filtering. |
 | `Time_Value` | list of strings | `["Recent", "Past"]` | Filter by temporal context. Valid values: `"Recent"` (within 6 months), `"Past"` (before recent period). Use empty list `[]` for no time filtering. |
 | `Presence_Value` | list of strings | `["True"]` | Filter by negation status. `"True"` = concept is present, `"False"` = concept is absent/negated. **Important:** Set to `["True", "False"]` if you want both positive and negative findings. |
@@ -190,7 +190,7 @@ types = [
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.9,  # Only top 10% most confident extractions
+        "Accuracy": 0.9,  # Only top 10% most confident extractions
         "types": ["disorder"],  # Only clinical disorders
         "Presence_Value": ["True"],  # Only positive findings
     }
@@ -201,7 +201,7 @@ config = config_class(
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.85,  # Good balance of quality and coverage
+        "Accuracy": 0.85,  # Good balance of quality and coverage
         "types": ["disorder", "substance"],  # Disorders + medications
         "Presence_Value": ["True", "False"],  # Include negatives too
     }
@@ -212,7 +212,7 @@ config = config_class(
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.8,
+        "Accuracy": 0.8,
         "Time_Value": [],  # No time-based filtering
     }
 )
@@ -222,7 +222,7 @@ Include only negative findings:
 ```python
 config = config_class(
     annot_filter_options={
-        "acc_thresh": 0.8,
+        "Accuracy": 0.8,
         "Presence_Value": ["False"],  # Only negated/absent concepts
     }
 )
@@ -408,7 +408,7 @@ config = config_class(
     },
     # Focus on high-quality annotations for comorbidities
     annot_filter_options={
-        "acc_thresh": 0.85,
+        "Accuracy": 0.85,
         "types": ["disorder"],
         "Presence_Value": ["True", "False"],  # Include negatives to track absence
     },
@@ -463,7 +463,7 @@ config = config_class(
     },
     # Broader annotation filtering for comorbidities
     annot_filter_options={
-        "acc_thresh": 0.8,
+        "Accuracy": 0.8,
         "types": ["disorder", "substance", "procedure"],
         "Time_Value": [],  # No time filtering - include all historical data
     },
@@ -536,7 +536,7 @@ config = config_class(
     },
     # High-quality filtering for production research
     annot_filter_options={
-        "acc_thresh": 0.9,  # Very strict confidence threshold
+        "Accuracy": 0.9,  # Very strict confidence threshold
         "types": ["disorder", "substance"],
         "Presence_Value": ["True"],  # Positive findings only
         "Time_Value": ["Recent"],  # Most recent clinical concepts only

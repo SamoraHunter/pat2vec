@@ -101,19 +101,18 @@ annotations = get_current_pat_annotations(
 
 # Apply complex filters sequentially
 high_confidence = filter_annot_dataframe(
-    annotations_df=annotations,
-    acc_thresh=0.9,
+    annotations,
+    {"acc": 0.9},
 )
 
 only_disorders = filter_annot_dataframe(
-    annotations_df=high_confidence,
-    types=["disorder", "finding"],
+    high_confidence,
+    {"types": ["disorder", "finding"]},
 )
 
 recent_positive = filter_annot_dataframe(
-    annotations_df=only_disorders,
-    Time_Value=["Recent"],
-    Presence_Value=["True"],
+    only_disorders,
+    {"Time_Value": ["Recent"], "Presence_Value": ["True"]},
 )
 ```
 
@@ -376,10 +375,7 @@ print(f"Config end: {config.global_end_year}-{config.global_end_month}")
 
 **Check 2: Verify Filtering Applied**
 ```python
-filtered = filter_annot_dataframe(
-    annotations_df=annotations,
-    acc_thresh=0.85,
-)
+filtered = filter_annot_dataframe(annotations, {"acc": 0.85})
 
 # Check if filtering had effect
 print(f"Original annotations: {len(annotations)}")

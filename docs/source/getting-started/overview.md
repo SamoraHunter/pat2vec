@@ -179,4 +179,4 @@ config = config_class(
 
 - **Getting Started**: See [Installation Guide](../Installation.md)
 - **First Tutorial**: [Your First pat2vec Analysis](../tutorials/first-steps.md)
-- **API Reference**: Check available methods in the [PAT2VEC API docs](/index.rst#api-reference).
+- **API Reference**: Check available methods in the [PAT2VEC API docs](../api.rst#api-reference).

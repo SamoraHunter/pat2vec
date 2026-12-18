@@ -1,5 +1,7 @@
 # LLM Measurement Extraction
 
+> **Availability note (pat2vec v0.3.4):** The module referenced here (`pat2vec/util/llm/llm_measurement_extraction.py`, function `extract_measurements_llm`) does not exist in the current pat2vec codebase, so the import shown below cannot run against a standard pat2vec installation. This page is retained for reference.
+
 The `extract_measurements_llm` utility leverages Large Language Models to identify and structure clinical measurements found within free-text medical records. Unlike rule-based extractors, the LLM approach provides deep semantic context, identifying not just the number and unit, but exactly what is being measured (e.g., differentiating between a biopsy size and a tumor diameter).
 
 ## Core Capabilities

@@ -118,4 +118,4 @@ If you encounter mismatches between source cluster and expected configuration:
 1. Define index pattern (e.g., `"my_new_index*"` or exact name)
 2. Import field constants from the get method module
 3. Specify time_field if filtering by date is needed
-4. Add to `GET_ALL_INDEX_CONFIGS()` function with description
+4. Add to `get_all_index_configs()` function with description

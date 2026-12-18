@@ -26,7 +26,7 @@ config = config_class(
 )
 ```
 
-**Error:** `ValueError: End date must be after start date`
+**Behaviour:** pat2vec does not raise for inverted dates — `config_class` swaps them and logs a warning (`_validate_and_fix_global_dates`). Verify the resulting window matches your intent.
 
 #### ✅ Fix:
 ```python
@@ -55,7 +55,7 @@ config = config_class(
 )
 ```
 
-**Error:** `FileNotFoundError: Credentials file not found` or connection errors
+**Behaviour:** a missing credentials file does not raise `FileNotFoundError` — pat2vec logs a warning and attempts to auto-create a template credentials file (`create_credentials_file()`); the run then fails with connection errors until real values are provided.
 
 #### ✅ Fix Options:
 
@@ -83,33 +83,30 @@ config = config_class(
 
 #### ❌ Invalid: Non-existent feature type
 ```python
-# INVALID: 'nonexistent_feature' is not a valid method
+# INVALID: config_class has no `features` parameter — features are enabled
+# through the `main_options` dictionary of boolean flags.
 config = config_class(
     proj_name="invalid_features",
-    features=["nonexistent_feature", "demo"],  # ❌ First feature doesn't exist
+    features=["nonexistent_feature", "demo"],  # ❌ Unexpected keyword argument
 )
 ```
 
-**Error:** `AttributeError: Module has no attribute for nonexistent_feature`
+**Error:** `TypeError: __init__() got an unexpected keyword argument 'features'`
 
 #### ✅ Valid Feature List:
 ```python
-# Check available features in the package
-from pat2vec import GET_METHOD_INDEX_MAP
-
-print("Available features:", list(GET_METHOD_INDEX_MAP.keys()))
-
-# Then use valid values
+# Features are enabled via main_options. Unknown keys raise a
+# ConfigValidationError that lists the invalid and valid option names.
 config = config_class(
     proj_name="valid_features",
-    features=[
-        "demo",  # Demographics
-        "bloods",  # Blood tests
-        "bmi",  # BMI measurements
-        "news",  # NEWS scores
-        "drugs",  # Medications
-        "diagnostics",  # Diagnostic orders
-    ],  # ✅ All valid feature names
+    main_options={
+        "demo": True,  # Demographics
+        "bloods": True,  # Blood tests
+        "bmi": True,  # BMI measurements
+        "news": True,  # NEWS scores
+        "drugs": True,  # Medications
+        "diagnostics": True,  # Diagnostic orders
+    },  # ✅ All valid main_options keys
 )
 ```
 
@@ -117,17 +114,19 @@ config = config_class(
 
 ### 4. Conflicting Storage Backends
 
-#### ❌ Invalid: Both database and file storage path specified without backend type
+#### ❌ Invalid: Database connection string with a non-database backend (or a non-existent parameter)
 ```python
-# INVALID: Ambiguous about which storage to use
+# INVALID: db_connection_string is only used when storage_backend="database";
+# output_dir is not a config_class parameter at all.
 config = config_class(
     proj_name="ambiguous_storage",
-    db_connection_string="postgresql://localhost/mydb",  # Database
-    output_dir="/path/to/output",  # File-based (conflict!)
+    storage_backend="filesystem",
+    db_connection_string="postgresql://localhost/mydb",  # ❌ Ignored by this backend
+    output_dir="/path/to/output",  # ❌ Unexpected keyword argument
 )
 ```
 
-**Warning:** Behavior undefined - may use either backend unexpectedly
+**Result:** `output_dir` raises `TypeError`; the `db_connection_string` is silently ignored when `storage_backend="filesystem"`.
 
 #### ✅ Fix: Specify storage_backend explicitly
 ```python
@@ -138,11 +137,11 @@ config = config_class(
     db_connection_string="postgresql://localhost/mydb",
 )
 
-# Option B: File-based only
+# Option B: File-based only (project output location is controlled by root_path)
 config = config_class(
     proj_name="file_based",
     storage_backend="filesystem",  # ✅ Explicitly filesystem
-    output_dir="/path/to/output",
+    root_path="/path/to/project/",
 )
 ```
 
@@ -150,40 +149,40 @@ config = config_class(
 
 ### 5. Elasticsearch Configuration Issues
 
-#### ❌ Invalid: Empty or unreachable host
+#### ❌ Invalid: Passing Elasticsearch settings as config_class parameters
 ```python
-# INVALID: Empty host list
+# INVALID: config_class has no elastic_* parameters. Elasticsearch
+# connection details live in credentials.py (or environment variables).
 config = config_class(
     proj_name="invalid_es",
-    elastic_hosts="",  # ❌ Empty string
-)
-
-# OR: Host not reachable
-config = config_class(
-    proj_name="unreachable_es",
-    elastic_hosts="http://localhost:9200",  # ❌ But ES is on different port
+    elastic_hosts="",  # ❌ Unexpected keyword argument
 )
 ```
 
-**Error:** `ConnectionError` or timeout
+**Error:** `TypeError: __init__() got an unexpected keyword argument 'elastic_hosts'`
 
 #### ✅ Fix: Valid Elasticsearch configuration
 ```python
-config = config_class(
-    proj_name="valid_es",
-    elastic_hosts=["http://localhost:9200"],  # ✅ List format
-    elastic_user="your_username",
-    elastic_password="your_password",
+# Define connection details in credentials.py:
+#   hosts = ["http://localhost:9200"]   # list of URLs
+#   api_key = "..."                     # or username/password below:
+#   # username = "your_username"
+#   # password = "your_password"
+
+# Validate credentials before a full run:
+from pat2vec.util.credentials import validate_credentials
+
+ok, problems = validate_credentials(
+    hosts_arg=["http://localhost:9200"],
+    username_arg="your_username",
+    password_arg="your_password",
 )
 
-# Test connection before full run:
-from pat2vec.util.credential import validate_credentials
-
-if validate_credentials(config):
-    print("✅ Elasticsearch connection validated")
+if ok:
+    print("✅ Elasticsearch credentials validated")
     # Proceed with pipeline
 else:
-    print("❌ Check your Elasticsearch configuration")
+    print("❌ Problems:", problems)
 ```
 
 ---
@@ -193,16 +192,16 @@ else:
 #### ❌ Invalid: DeID model path doesn't exist
 ```python
 # INVALID: Model file doesn't exist at specified path
+# (anonymize_documents / anonymization_model_path are top-level config_class
+# parameters — there is no ConfigProcessing wrapper.)
 config = config_class(
     proj_name="missing_deid",
-    processing=ConfigProcessing(
-        anonymize_documents=True,
-        anonymization_model_path="/path/to/nonexistent_model.zip",  # ❌ File not found
-    ),
+    anonymize_documents=True,
+    anonymization_model_path="/path/to/nonexistent_model.zip",  # ❌ File not found
 )
 ```
 
-**Error:** `FileNotFoundError: DeID model not found`
+**Result:** the pipeline fails when it tries to load the missing DeID model.
 
 #### ✅ Valid: Check file exists before setting
 ```python
@@ -215,10 +214,8 @@ if not os.path.exists(deid_model_path):
 
 config = config_class(
     proj_name="valid_deid",
-    processing=ConfigProcessing(
-        anonymize_documents=True,
-        anonymization_model_path=deid_model_path,  # ✅ File exists
-    ),
+    anonymize_documents=True,
+    anonymization_model_path=deid_model_path,  # ✅ File exists
 )
 ```
 

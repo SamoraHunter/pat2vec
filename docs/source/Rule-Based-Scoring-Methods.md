@@ -442,4 +442,4 @@ discharge_config = {
 
 - [Architecture & Pipeline](Architecture-and-Pipeline.md)
 - [Document Type Classification](Document-Type-Classification.md)
-- [Query Definitions](config-reference.md)
+- [Query Definitions](Document-Type-Classification.md#doctypequery-objects-advanced)

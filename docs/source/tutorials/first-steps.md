@@ -188,7 +188,7 @@ print(f"Feature matrix shape: {feature_df.shape}")
 ```python
 config.annot_filter_options = {
     # Accuracy threshold - filter low-confidence MedCAT concepts
-    "acc_thresh": 0.85,  # Keep only ≥85% confident extractions
+    "Accuracy": 0.85,  # Keep only ≥85% confident extractions
     # Include only relevant UMLS semantic types
     "types": ["disorder", "substance"],  # Clinical findings + medications
     # Temporal context - which time periods to include
@@ -208,8 +208,8 @@ config.annot_filter_options = {
 
 | Use Case | Configuration |
 |----------|---------------|
-| **High-quality research only** | `{"acc_thresh": 0.9, "types": ["disorder"]}` |
-| **Balanced coverage** | `{"acc_thresh": 0.85, "types": ["disorder", "substance"], "Presence_Value": ["True", "False"]}` |
+| **High-quality research only** | `{"Accuracy": 0.9, "types": ["disorder"]}` |
+| **Balanced coverage** | `{"Accuracy": 0.85, "types": ["disorder", "substance"], "Presence_Value": ["True", "False"]}` |
 | **Include negatives too** | Add `"Presence_Value": ["True", "False"]` |
 | **No temporal filtering** | `{"Time_Value": []}` |
 

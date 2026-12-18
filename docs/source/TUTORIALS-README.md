@@ -195,6 +195,6 @@ Learn how to:
 ## Additional Resources
 
 - [pat2vec README](../../README.md) - Project overview
-- [Installation Guide](../Installation.md) - Setup instructions
-- [Configuration Guide](../Configuration-Guide.md) - All config options
-- [API Reference](../api.rst) - Function documentation
+- [Installation Guide](Installation.md) - Setup instructions
+- [Configuration Guide](Configuration-Guide.md) - All config options
+- [API Reference](api.rst) - Function documentation
