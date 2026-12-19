@@ -96,9 +96,15 @@ def score_by_custom_patterns(
     return {"custom_pattern_score": np.clip(normalized_scores, 0.0, 1.0)}
 
 
+DEFAULT_DATE_PATTERNS = [
+    r"\d{2}/\d{2}/\d{4}",  # DD/MM/YYYY
+    r"\d{4}-\d{2}-\d{2}",  # YYYY-MM-DD
+]
+
+
 def detect_temporal_markers(
     text: str,
-    date_patterns: list[str],
+    date_patterns: list[str] | None = None,
 ) -> dict[str, Any]:
     """Detect temporal markers in text.
 
@@ -113,7 +119,7 @@ def detect_temporal_markers(
     if not isinstance(text, str):
         return {"dates_found": [], "date_count": 0}
 
-    patterns_to_use = date_patterns
+    patterns_to_use = date_patterns or DEFAULT_DATE_PATTERNS
 
     all_dates = []
     for pattern in patterns_to_use:
@@ -129,7 +135,7 @@ def detect_temporal_markers(
 def score_by_temporal_density(
     df: pd.DataFrame,
     query_name: str,
-    date_patterns: list[str],
+    date_patterns: list[str] | None = None,
 ) -> dict[str, np.ndarray]:
     """Score documents based on temporal marker density.
 

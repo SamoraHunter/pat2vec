@@ -188,6 +188,36 @@ class TestRules(unittest.TestCase):
         scores = score_text_cues(df, query.name)
         self.assertEqual(len(scores), 3)
 
+    def test_temporal_density_toggle(self):
+        """Test use_temporal_density runs end-to-end with default date patterns."""
+        from pat2vec.pat2vec_semantic.doctype.rules import compute_rule_scores
+        from pat2vec.pat2vec_semantic.doctype.textual_patterns import (
+            detect_temporal_markers,
+            score_by_temporal_density,
+        )
+
+        info = detect_temporal_markers("Admitted 01/02/2020, reviewed 2021-04-05")
+        self.assertEqual(info["date_count"], 2)
+
+        df = pd.DataFrame(
+            {
+                "body_analysed": [
+                    "Admission 01/02/2020, discharge 15/03/2020",
+                    "No dates in this document",
+                ]
+            }
+        )
+
+        result = score_by_temporal_density(df, "test_query")
+        self.assertIn("temporal_score", result)
+        self.assertEqual(len(result["temporal_score"]), 2)
+
+        scores = compute_rule_scores(
+            df, "test_query", config={"use_temporal_density": True}
+        )
+        self.assertIn("temporal_density", scores)
+        self.assertIn("fused", scores)
+
 
 class TestEmbeddings(unittest.TestCase):
     """Test embedding functionality."""
