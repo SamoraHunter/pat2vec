@@ -432,6 +432,11 @@ class dummy_CAT:
 
         def __init__(self):
             self.config = dummy_CAT.DummyConfig()
+            self.cuis_to_keep = None
+
+        def filter_by_cui(self, cuis_to_keep):
+            """Records the CUI filter, mimicking medcat.CDB.filter_by_cui."""
+            self.cuis_to_keep = set(cuis_to_keep)
 
     def __init__(self, with_filters: bool = False):
         """Initialize dummy CAT object.
