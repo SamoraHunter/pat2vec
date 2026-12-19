@@ -219,9 +219,9 @@ pat2vec supports SQLite/PostgreSQL for large-scale processing:
 ### Schema Design
 
 **Main Tables**:
-- `patient_features`: Aggregated feature vectors
-- `raw_batches`: Original clinical records
-- `annotations`: MedCAT concepts with metadata
+- `features.features`: Aggregated feature vectors
+- `raw_data.raw_bloods`, `raw_data.raw_drugs`, `raw_data.raw_diagnostics`, etc.: Original clinical records (one table per data type)
+- `annotations.ann_epr_docs`, `annotations.ann_mct_docs`: MedCAT concepts with metadata
 - `processing_state`: Track processed patients
 
 ### Workflow
@@ -236,7 +236,7 @@ sequenceDiagram
 
     PatientList->>Main: Load patient list
     Main->>Batch: Process PAT001 bloods
-    Batch->>DB: Save to raw_batches table
+    Batch->>DB: Save to raw_data tables
     DB-->>Batch: Confirmation
 
     Note right of Batch: Repeat for all patients

@@ -200,14 +200,31 @@ lookback = True  # ✅ Looks BACKWARD from start_date
 
 **Mistake**: Looking for results in wrong location
 
-Results are saved to: `{proj_name}/output/feature_vectors/{config_file}.csv`
+Where results are stored depends on the `storage_backend` setting:
+
+- **`"database"` (default):** feature vectors are written to the `features`
+  table of the project database. Without an explicit
+  `db_connection_string`, this is a SQLite database at
+  `{root_path}/{proj_name}.db` (in testing mode, an in-memory SQLite
+  database is used instead).
+- **File backends (`"file"`/`"filesystem"`):** per-patient CSV files are
+  written under the `current_pat_lines_parts/` directory inside the project
+  folder.
+
+Use `get_all_features(config)` to load all extracted feature vectors back
+into a single DataFrame regardless of the backend:
+
+```python
+from pat2vec.util.helper_functions import get_all_features
+
+df = get_all_features(config)
+```
 
 Example:
 ```python
 config = config_class(
-    proj_name="my_analysis",  # Results go here
+    proj_name="my_analysis",  # Project folder: my_analysis/
 )
-# Output at: my_analysis/output/feature_vectors/*.csv
 ```
 
 ---

@@ -1,6 +1,6 @@
 # Pat2vec Troubleshooting Guide
 
-This guide covers common errors encountered when using pat2vec, including root cause analysis and solutions..pat2vec uses a structured error handling system with custom exception types to provide meaningful error messages with context.
+This guide covers common errors encountered when using pat2vec, including root cause analysis and solutions. pat2vec uses a structured error handling system with custom exception types to provide meaningful error messages with context.
 
 ## Error Categories
 
@@ -69,7 +69,7 @@ Raised when configuration validation fails during pipeline initialization or run
 
 Error format:
 ```
-[PAT2VEC_CONFIG_VALIDATION_ERROR] <message> | Context: config_field=<field_name>, ...
+[PAT2VEC_CONFIG_VALIDATION_ERROR] <message> | Context: config_field: <field_name>, ...
 ```
 
 ### Solution Examples
@@ -154,26 +154,34 @@ Raised when requested data cannot be found in Elasticsearch or other data source
 
 Error format:
 ```
-[PAT2VEC_DATA_NOT_AVAILABLE_ERROR] <message> | Context: patient_id=<id>, data_source=<source>
+[PAT2VEC_DATA_NOT_AVAILABLE_ERROR] <message> | Context: patient_id: <id>, data_source: <source>, index_name: <index>
 ```
 
 ### Solution Examples
 
-**Patient not found in index:**
+**Index or patient not found:**
 
 ```python
-# ❌ WRONG - Patient ID doesn't exist
-try:
-    get_patient_data(patient_id="PAT_999", date_range=("2023-01-01", "2023-12-31"))
-except DataNotAvailableError as e:
-    print(f"Patient {e.context['patient_id']} not found in {e.context['data_source']}")
+# ❌ WRONG - Inspecting fields of an index that does not exist
+from pat2vec.pat2vec_search.cogstack_search_methods import CogStack
+from pat2vec.util.error_handling import DataNotAvailableError
 
-# ✅ CORRECT - Verify patient exists first
+cs = CogStack(hosts=hosts, api_key=api_key, api=True)
+try:
+    fields = cs.get_index_fields("patients_data_2024")
+except DataNotAvailableError as e:
+    print(f"Index '{e.context.get('index_name')}' is not available")
+    for tip in e.context.get("solutions", []):
+        print(f"  - {tip}")
+
+# ✅ CORRECT - Verify the patient exists first, against a configured index
 from pat2vec.util.elasticsearch_methods import check_patients_existence
 
-existing = check_patients_existence(["PAT_999"])
+existing = check_patients_existence(
+    ["PAT_999"], index_name="epr_documents", config_obj=config_obj
+)
 if existing:
-    get_patient_data(patient_id="PAT_999", date_range=(...))
+    ...
 else:
     print("Patient PAT_999 not found, skipping...")
 ```
@@ -181,28 +189,30 @@ else:
 **Date range exceeds available data:**
 
 ```python
-# ❌ WRONG - Requesting outside available window
-try:
-    get_blood_results(
-        patient_id="P001",
-        start_date=datetime(2020, 1, 1),  # Data only from 2023 onwards
-        end_date=datetime(2020, 12, 31),
-    )
-except DataNotAvailableError as e:
-    print(
-        f"Data not available for {e.context['patient_id']} in {e.context['data_source']}"
-    )
-
-# ✅ CORRECT - Use global data boundaries from config
-config = ConfigSchema(
-    global_start_year=2020,
-    global_start_month=1,
-    global_start_day=1,
-    global_end_year=2025,
-    global_end_month=12,
-    global_end_day=31,
+# ❌ WRONG - Expecting rows from a window with no data
+df = search_bloods_data(
+    client_id_codes=["P001"],
+    start_year=1990,  # Before the configured global start date
+    end_year=1991,
+    config_obj=config_obj,
 )
-# Data will be constrained to what's available in Elasticsearch
+# Returns an empty DataFrame - no exception is raised
+
+# ✅ CORRECT - Constrain the window to the configured global boundaries
+from datetime import datetime
+
+from pat2vec.util.config_schema import ConfigSchema
+
+config = ConfigSchema(
+    proj_name="my_project",
+    time_windows={"start_date": datetime(2020, 1, 1), "years": 5},
+)
+df = search_bloods_data(
+    client_id_codes=["P001"],
+    start_year=2020,
+    end_year=2025,
+    config_obj=config,
+)
 ```
 
 ---
@@ -228,7 +238,7 @@ Raised when Elasticsearch operations fail (queries, indexing, connection issues)
 
 Error format:
 ```
-[PAT2VEC_ELASTICSEARCH_ERROR] <message> | Context: patient_id=<id>, query=<query>
+[PAT2VEC_ELASTICSEARCH_ERROR] <message> | Context: patient_id: <id>, query: <query>
 ```
 
 ### Solution Examples
@@ -237,24 +247,17 @@ Error format:
 
 ```python
 # ✅ CORRECT - Verify connection before operations
-from elasticsearch import Elasticsearch
+from pat2vec.pat2vec_search.cogstack_search_methods import CogStack
 from pat2vec.util.error_handling import ElasticsearchError
 
+# CogStack methods wrap transport failures (connection refused, auth
+# errors) as ElasticsearchError, unlike raw elasticsearch-py calls
+cs = CogStack(hosts=hosts, api_key=api_key, api=True)
 try:
-    es = Elasticsearch(
-        hosts=[config.elasticsearch_host],
-        http_auth=(config.elasticsearch_username, config.elasticsearch_password),
-        timeout=60,
-    )
-
-    if not es.ping():
-        raise ElasticsearchError(
-            "Cannot connect to Elasticsearch cluster", patient_id=None, query="ping"
-        )
-
+    available = cs.get_available_indices()
 except ElasticsearchError as e:
     print(f"Connection failed: {e.message}")
-    print(f"Hint: Check host, port, username, and password in credentials.py")
+    print("Hint: Check Elasticsearch credentials (credentials.py) and cluster status")
 ```
 
 **Testing connection independently:**
@@ -269,24 +272,31 @@ curl -X GET "localhost:9200/_cat/indices?v" \
   -u username:password
 
 # Check index exists
-curl -X HEAD "localhost:9200/patients_data_2024?pretty" \
+curl -X HEAD "localhost:9200/epr_documents?pretty" \
   -u username:password
 ```
 
 **Handling index not found:**
 
 ```python
-# ❌ WRONG - Using non-existent index
-try:
-    search_patient(patient_id="P001", index_name="nonexistent_index")
-except ElasticsearchError as e:
-    # ✅ CORRECT - Verify index exists first
-    from pat2vec.util.elasticsearch_methods import get_all_indices
+# ❌ WRONG - Raw client calls bypass pat2vec error wrapping and credentials;
+# failures surface as raw elasticsearch exceptions
 
-    valid_indices = get_all_indices()
-    if "patients_data_2024" not in valid_indices:
-        print(f"Index 'patients_data_2024' not found")
-        print(f"Available indices: {valid_indices}")
+# ✅ CORRECT - Use CogStack methods and check the configured patterns
+from pat2vec.pat2vec_search.cogstack_search_methods import CogStack
+from pat2vec.util.elasticsearch_index_config import get_all_index_configs
+from pat2vec.util.error_handling import DataNotAvailableError
+
+cs = CogStack(hosts=hosts, api_key=api_key, api=True)
+
+try:
+    fields = cs.get_index_fields("patients_data_2024")
+except DataNotAvailableError as e:
+    print(f"Index '{e.context.get('index_name')}' not found")
+
+configured_patterns = {cfg.index_pattern for cfg in get_all_index_configs().values()}
+print(f"Configured index patterns: {sorted(configured_patterns)}")
+# e.g. pims_apps*, observations, basic_observations, epr_documents, order
 ```
 
 ---
@@ -312,7 +322,7 @@ Raised when database operations fail (connection, queries, transactions).
 
 Error format:
 ```
-[PAT2VEC_DATABASE_ERROR] <message> | Context: patient_id=<id>, table=<table_name>
+[PAT2VEC_DATABASE_ERROR] <message> | Context: patient_id: <id>, table: <table_name>
 ```
 
 ### Solution Examples
@@ -345,28 +355,24 @@ except DatabaseError as e:
 **Table not found:**
 
 ```python
-# ✅ CORRECT - Verify table exists before querying
-def ensure_table_exists(cursor, table_name):
-    cursor.execute(
-        """
-        SELECT EXISTS (
-            SELECT FROM information_schema.tables
-            WHERE table_name = %s
-        )
-    """,
-        (table_name,),
+# ✅ CORRECT - get_df_from_db checks table existence for you (works on
+# SQLite and PostgreSQL) and logs a warning instead of crashing
+from pat2vec.util.helper_functions import get_df_from_db
+
+df = get_df_from_db(
+    config_obj=config_obj,
+    schema="features",
+    table="features",
+    warn_on_missing=True,
+)
+# Returns an empty DataFrame if the table does not exist
+
+if df.empty:
+    raise DatabaseError(
+        "Table 'features.features' does not exist - run the pipeline first",
+        patient_id=None,
+        table="features",
     )
-
-    exists = cursor.fetchone()[0]
-    if not exists:
-        raise DatabaseError(
-            f"Table '{table_name}' does not exist", patient_id=None, table=table_name
-        )
-
-
-# Use it before queries
-ensure_table_exists(cursor, "patient_features")
-cursor.execute("SELECT * FROM patient_features LIMIT 10")
 ```
 
 ---
@@ -391,7 +397,7 @@ Raised when third-party service calls fail (API endpoints, external systems).
 
 Error format:
 ```
-[PAT2VEC_EXTERNAL_SERVICE_ERROR] <message> | Context: patient_id=<id>, service=<service_name>
+[PAT2VEC_EXTERNAL_SERVICE_ERROR] <message> | Context: patient_id: <id>, service: <service_name>
 ```
 
 ### Solution Examples
@@ -474,9 +480,9 @@ except ExternalServiceError as e:
 
 ---
 
-## TimeoutError
+## Pat2VecTimeoutError
 
-Raised when operations exceed their time limits.
+Raised when operations exceed their time limits. Import it as `Pat2VecTimeoutError` — the bare built-in `TimeoutError` is a different (unrelated) exception.
 
 ### Common Causes
 
@@ -494,7 +500,7 @@ Raised when operations exceed their time limits.
 
 Error format:
 ```
-[PAT2VEC_TIMEOUT_ERROR] <message> | Context: patient_id=<id>, operation=<op_name>, timeout_seconds=<seconds>
+[PAT2VEC_TIMEOUT_ERROR] <message> | Context: patient_id: <id>, operation: <op_name>, timeout_seconds: <seconds>
 ```
 
 ### Solution Examples
@@ -504,7 +510,7 @@ Error format:
 ```python
 # ✅ CORRECT - Use CircuitBreaker for resilient operations
 from pat2vec.util.error_handling import (
-    TimeoutError,
+    Pat2VecTimeoutError,
     ExternalServiceError,
     CircuitBreaker,
 )
@@ -522,7 +528,7 @@ def patient_search_with_timeout(patient_id, search_params):
         )
 
         if results is None:  # Timed out
-            raise TimeoutError(
+            raise Pat2VecTimeoutError(
                 "Query execution exceeded time limit",
                 patient_id=patient_id,
                 operation="patient_search",
@@ -531,7 +537,7 @@ def patient_search_with_timeout(patient_id, search_params):
 
         return results
 
-    except TimeoutError:
+    except Pat2VecTimeoutError:
         cb.record_failure()
         raise
 
@@ -539,7 +545,7 @@ def patient_search_with_timeout(patient_id, search_params):
 # Usage
 try:
     results = patient_search_with_timeout("P001", search_params)
-except (TimeoutError, ExternalServiceError) as e:
+except (Pat2VecTimeoutError, ExternalServiceError) as e:
     print(f"Operation failed: {e.message}")
 
     if cb.state == "OPEN":
@@ -547,39 +553,28 @@ except (TimeoutError, ExternalServiceError) as e:
         print(f"Hint: Consider increasing timeout_seconds or reducing query complexity")
 ```
 
-**Increasing operation timeout:**
+**Tuning retry settings and handling timeouts:**
 
 ```python
-# ✅ CORRECT - Increase timeout for known slow operations
-from pat2vec.util.error_handling import TimeoutError
+# ✅ CORRECT - Tune pat2vec's real retry settings and handle Pat2VecTimeoutError
+from pat2vec.util.config_schema import ConfigSchema
+from pat2vec.util.error_handling import Pat2VecTimeoutError
 
+# Elasticsearch retry policy for transient failures
+config = ConfigSchema(
+    proj_name="my_project",
+    elasticsearch={"retry": {"max_retries": 5, "base_delay": 2.0, "max_delay": 120.0}},
+)
 
-def extract_patients_with_timeout(config, patient_list):
-    """Extract data with appropriate timeouts."""
-
-    # Default timeout may be too short for large cohorts
-    default_timeout = config.get("extraction_timeout_seconds", 30)
-
-    # Adjust based on cohort size and data complexity
-    if len(patient_list) > 100:
-        timeout = min(default_timeout * (len(patient_list) / 50), 300)
-    else:
-        timeout = default_timeout
-
-    try:
-        result = extract_patient_data(patient_list, timeout_seconds=timeout)
-
-    except TimeoutError as e:
-        print(f"Extraction timed out after {e.context['timeout_seconds']}s")
-        print("Solutions:")
-        print(
-            f"  1. Increase timeout in config: extraction_timeout_seconds={e.context['timeout_seconds'] * 2}"
-        )
-        print(
-            f"  2. Reduce batch size: process {len(patient_list) // 2} patients at a time"
-        )
-        print(f"  3. Narrow date range to reduce data volume")
-        raise
+try:
+    result = extract_patient_data(patient_list, timeout_seconds=300)
+except Pat2VecTimeoutError as e:
+    print(f"Extraction timed out after {e.context['timeout_seconds']}s")
+    print("Solutions:")
+    print("  1. Increase timeout_seconds for the operation")
+    print(f"  2. Reduce batch size: process {len(patient_list) // 2} patients at a time")
+    print("  3. Narrow the date range to reduce data volume")
+    raise
 ```
 
 **Using multiprocessing for parallel processing:**
@@ -587,28 +582,28 @@ def extract_patients_with_timeout(config, patient_list):
 ```python
 # ✅ CORRECT - Process batches in parallel instead of increasing timeouts
 import multiprocessing as mp
-from pat2vec.util.error_handling import TimeoutError
+
+from pat2vec.util.error_handling import Pat2VecTimeoutError
+from pat2vec.pat2vec_pat_list.get_patient_treatment_list import get_all_patients_list
 
 
 def process_patient_batch(patient_ids):
     """Process a single batch with reasonable timeout."""
+    results = []
     try:
-        results = []
         for pid in patient_ids:
             # Each extraction has its own 30s timeout
-            data = get_patient_data(patient_id=pid, timeout_seconds=30)
+            data = extract_patient_data(pid, timeout_seconds=30)
             results.append(data)
-        return results
-
-    except TimeoutError as e:
+    except Pat2VecTimeoutError:
         print(
             f"Batch {patient_ids} partially processed: {len(results)}/{len(patient_ids)} succeeded"
         )
-        return results
+    return results
 
 
 # Split large cohort into batches
-all_patients = get_patient_cohort()
+all_patients = get_all_patients_list(config_obj)
 batch_size = 10
 batches = [
     all_patients[i : i + batch_size] for i in range(0, len(all_patients), batch_size)
@@ -631,10 +626,11 @@ all_results = [item for batch in results_list for item in batch]
 ### 1. Enable Verbose Logging
 
 ```python
+from pat2vec.util.config_schema import ConfigSchema
+
 config = ConfigSchema(
-    verbosity=5,  # 0-9, higher is more verbose
-    testing=False,
-    # ...
+    proj_name="my_project",
+    operational={"verbosity": 5, "testing": False},  # default verbosity is 3
 )
 ```
 
@@ -718,7 +714,7 @@ Wrap potentially flaky operations with automatic retry:
 from pat2vec.util.error_handling import (
     retry_with_exponential_backoff,
     ExternalServiceError,
-    TimeoutError,
+    Pat2VecTimeoutError,
 )
 
 
@@ -726,7 +722,7 @@ from pat2vec.util.error_handling import (
     max_retries=3,
     base_delay=2.0,
     jitter=True,
-    retryable_exceptions=(ExternalServiceError, TimeoutError),
+    retryable_exceptions=(ExternalServiceError, Pat2VecTimeoutError),
 )
 def reliable_es_query(index, query):
     """Elasticsearch query with automatic retries."""
@@ -734,7 +730,7 @@ def reliable_es_query(index, query):
 
 
 # Will automatically retry if ES temporarily unavailable
-results = reliable_es_query("patients", search_body)
+results = reliable_es_query("epr_documents", search_body)
 ```
 
 ### 6. Implement Circuit Breakers
@@ -773,15 +769,15 @@ except ExternalServiceError as e:
 
 ```python
 # Check if timeouts are the issue
-try:
-    extracted_data = extract_patient_features(config)
-except TimeoutError as e:
-    print(f"Timeout while extracting data for patient {e.context.get('patient_id')}")
-    # Solution 1: Increase timeout
-    config.extraction_timeout_seconds *= 2
+from pat2vec.util.error_handling import Pat2VecTimeoutError
 
-    # Solution 2: Reduce batch size
-    config.batch_size = max(1, config.batch_size // 2)
+try:
+    extracted_data = extract_patient_features(config_obj)
+except Pat2VecTimeoutError as e:
+    print(f"Timeout while extracting data for patient {e.context.get('patient_id')}")
+    # Solution 1: Narrow the configured time window (config.time_windows)
+    # Solution 2: Process fewer patients per batch by chunking the patient list
+    # Solution 3: Raise the retry budget (config.elasticsearch.retry.max_retries)
 
 # Check failed patients log
 from pat2vec.util.error_handling import FailedPatientsLogger
@@ -826,7 +822,12 @@ from pat2vec.util.error_handling import (
 )
 
 
-@retry_with_exponential_backoff(max_retries=5, base_delay=3.0, jitter=True)
+@retry_with_exponential_backoff(
+    max_retries=5,
+    base_delay=3.0,
+    jitter=True,
+    retryable_exceptions=(ElasticsearchError,),
+)
 def robust_es_search(index, query):
     """Search with automatic recovery from transient failures."""
     try:
@@ -843,7 +844,7 @@ es_cb = CircuitBreaker(failure_threshold=5, recovery_timeout=60)
 
 @es_cb
 def es_with_circuit_breaker(query):
-    return robust_es_search("patients", query)
+    return robust_es_search("epr_documents", query)
 ```
 
 ---
@@ -854,7 +855,7 @@ If you encounter an error not covered in this guide:
 
 1. **Check the error message carefully** - All pat2vec errors include structured context
 2. **Review failed_patients.csv** - Contains detailed failure information for batch runs
-3. **Enable verbose logging** - Set `verbosity=5` in config for maximum detail
+3. **Enable verbose logging** - Set `operational.verbosity=5` in config for maximum detail
 4. **Search existing issues** - Check GitHub Issues for similar problems
 5. **Create a minimal reproducible example** - Isolate the error in a small script
 

@@ -37,17 +37,24 @@ Each clinical data type has three related method families:
 Age is calculated at each time window based on the patient's birth date.
 
 ```python
-from pat2vec import get_demo, get_demographics_data
 import pandas as pd
 
-# Get demographic information for a single patient
+from pat2vec import get_demo
+
+# Get demographic features for a single patient. Returns a single-row
+# DataFrame with `client_idcode`, `male`, `age`, `dead` and the five
+# `census_*` ethnicity columns.
+# With batch_mode=False, records are searched from Elasticsearch; with
+# batch_mode=True (the default), pass the patient's pre-loaded batch.
 demographics_df = get_demo(
-    patient_id="PAT001",
-    config=config_obj,
+    current_pat_client_id_code="PAT001",
+    target_date_range=((2018, 1), (2023, 12)),  # ((start_year, start_month), (end_year, end_month))
+    pat_batch=pd.DataFrame(),
+    config_obj=config_obj,
 )
 
-print("Demographic data:")
-print(demographics_df[["client_idcode", "age", "gender"]])
+print("Demographic features:")
+print(demographics_df.T)
 ```
 
 ### Ethnicity Mapping to UK Census Categories
@@ -55,19 +62,24 @@ print(demographics_df[["client_idcode", "age", "gender"]])
 pat2vec includes ethnicity abstraction from clinical text:
 
 ```python
+import pandas as pd
+
 from pat2vec import EthnicityAbstractor
 
-# Initialize the abstractor (requires MedCAT model)
-abstractor = EthnicityAbstractor()
+# Map free-text ethnicity entries to UK census categories using
+# keyword matching. A new 'census' column is added to the result.
+demo_df = pd.DataFrame(
+    {"free_text_ethnicity": ["White British", "Indian", "Nigerian"]}
+)
 
-# Extract ethnicity categories from clinical notes
-ethnicity_df = abstractor.abstract_ethnicity(
-    patient_id="PAT001",
-    config=config_obj,
+ethnicity_df = EthnicityAbstractor.abstractEthnicity(
+    dataFrame=demo_df,
+    outputNameString="ethnicity_demo",  # Output filename prefix (currently unused)
+    ethnicityColumnString="free_text_ethnicity",
 )
 
 print("Ethnicity classifications:")
-print(ethnicity_df["uk_census_category"].value_counts())
+print(ethnicity_df["census"].value_counts())
 ```
 
 ---
@@ -77,33 +89,39 @@ print(ethnicity_df["uk_census_category"].value_counts())
 ### Extracting Blood Test Records
 
 ```python
-from pat2vec import get_current_pat_bloods, calculate_diagnostic_features
 import pandas as pd
 
-# Get all blood test records for a patient
-bloods_df = get_current_pat_bloods(
-    patient_id="PAT001",
-    config=config_obj,
+from pat2vec import get_df_from_db
+
+# Get all blood test records for a patient from the database
+bloods_df = get_df_from_db(
+    config_obj=config_obj,
+    schema="raw_data",
+    table="raw_bloods",
+    patient_ids=["PAT001"],
 )
 
 print(f"Total blood tests: {len(bloods_df)}")
 print("\nFirst 3 rows:")
-print(bloods_df[["test_name", "result_value", "observedwhen"]].head(3))
+print(
+    bloods_df[
+        ["basicobs_itemname_analysed", "basicobs_value_numeric", "basicobs_entered"]
+    ].head(3)
+)
 ```
 
 ### Calculating Statistical Features
 
 ```python
-from pat2vec import calculate_diagnostic_features
+from pat2vec import calculate_blood_features
 
-# Calculate aggregate features from blood tests
-bloods_features = calculate_diagnostic_features(
-    diagnostics_df=bloods_df,
-)
+# Calculate aggregate features from blood tests (mean, median, std, min,
+# max per blood test type)
+bloods_features = calculate_blood_features(blood_sample=bloods_df)
 
 print("Blood test statistics:")
 for feature, value in bloods_features.items():
-    print(f"  {feature}: {value:.2f}")
+    print(f"  {feature}: {value}")
 ```
 
 ### Filtering by Specific Tests
@@ -111,7 +129,9 @@ for feature, value in bloods_features.items():
 ```python
 # Filter to only glucose and HbA1c tests
 glucose_hba1c = bloods_df[
-    bloods_df["test_name"].str.contains("|".join(["glucose", "hba1c"]), case=False)
+    bloods_df["basicobs_itemname_analysed"].str.contains(
+        "|".join(["glucose", "hba1c"]), case=False, na=False
+    )
 ]
 
 print(f"Glucose/HbA1c tests: {len(glucose_hba1c)}")
@@ -124,42 +144,64 @@ print(f"Glucose/HbA1c tests: {len(glucose_hba1c)}")
 ### Extracting Drug Orders
 
 ```python
-from pat2vec import get_current_pat_drugs, calculate_drug_features
+from pat2vec import get_df_from_db
 
-# Get all drug orders for a patient
-drugs_df = get_current_pat_drugs(
-    patient_id="PAT001",
-    config=config_obj,
+# Get all drug orders for a patient from the database
+drugs_df = get_df_from_db(
+    config_obj=config_obj,
+    schema="raw_data",
+    table="raw_drugs",
+    patient_ids=["PAT001"],
 )
 
 print(f"Total drug orders: {len(drugs_df)}")
-print("\nDrug categories:")
-print(drugs_df["drug_category"].value_counts())
+print("\nMost common order names:")
+print(drugs_df["order_name"].value_counts().head())
 ```
 
 ### Calculating Medication Features
 
 ```python
-# Calculate feature statistics from drug records
-drugs_features = calculate_drug_features(
-    drugs_df=drugs_df,
+import pandas as pd
+
+from pat2vec import calculate_drug_features
+
+# calculate_drug_features works on per-medication DataFrames and needs a
+# parsed `datetime` column
+drugs_df["datetime"] = pd.to_datetime(drugs_df["order_createdwhen"], errors="coerce")
+
+order_name_list = sorted(drugs_df["order_name"].dropna().unique().tolist())
+order_name_df_dict = {
+    name: drugs_df[drugs_df["order_name"] == name] for name in order_name_list
+}
+
+# Feature flags come from the config's feature engineering arguments
+drugs_arg_dict = config_obj.feature_engineering_arg_dict.get("drugs", {})
+
+drug_features = calculate_drug_features(
+    order_name_df_dict=order_name_df_dict,
+    order_name_list=order_name_list,
+    drugs_arg_dict=drugs_arg_dict,
 )
 
 print("\nMedication features:")
-print(f"  Unique drugs: {drugs_features['unique_drugs']}")
-print(f"  Total prescriptions: {drugs_features['total_prescriptions']}")
+for feature, value in drug_features.items():
+    print(f"  {feature}: {value}")
 ```
 
 ### Extracting Specific Drug Classes
 
 ```python
 # Find all metformin prescriptions
-metformin = drugs_df[drugs_df["drug_name"].str.contains("metformin", case=False)]
+metformin = drugs_df[
+    drugs_df["order_name"].str.contains("metformin", case=False, na=False)
+]
 
 print(f"Metformin prescriptions: {len(metformin)}")
 
-# Extract drug timing features
-# (time from first to last prescription, number of refills, etc.)
+# Timing features (number of orders, days since last order, span between
+# first and last order) are computed per medication by
+# `calculate_drug_features` in the snippet above.
 ```
 
 ---
@@ -169,29 +211,39 @@ print(f"Metformin prescriptions: {len(metformin)}")
 ### Extracting Diagnostic Orders
 
 ```python
-from pat2vec import get_current_pat_diagnostics, create_diagnostic_features_dataframe
+from pat2vec import get_df_from_db
 
-# Get all diagnostic orders (ICD-10 codes)
-diagnostics_df = get_current_pat_diagnostics(
-    patient_id="PAT001",
-    config=config_obj,
+# Get all diagnostic orders from the database
+diagnostics_df = get_df_from_db(
+    config_obj=config_obj,
+    schema="raw_data",
+    table="raw_diagnostics",
+    patient_ids=["PAT001"],
 )
 
 print("Diagnoses:")
-print(diagnostics_df[["diag_code", "diag_name", "order_createdwhen"]])
+print(diagnostics_df[["order_name", "order_summaryline", "order_createdwhen"]])
 ```
 
-###Building Diagnostic Feature Matrix
+### Building Diagnostic Feature Matrix
 
 ```python
-# Create feature dataframe from diagnostics
-diagnostics_features = create_diagnostic_features_dataframe(
-    diagnostics_df=diagnostics_df,
+from pat2vec import get_current_pat_diagnostics
+
+# Per-patient diagnostic features: for each order name, pat2vec computes
+# <name>_num-diagnostic-order, <name>_days-since-last-diagnostic-order and
+# (with two or more dated orders) <name>_days-between-first-last-diagnostic.
+# With batch_mode=True (the default), pass the patient's raw orders as the
+# batch; with batch_mode=False, orders are searched from Elasticsearch.
+diagnostics_features = get_current_pat_diagnostics(
+    current_pat_client_id_code="PAT001",
+    target_date_range=((2018, 1), (2023, 12)),  # ((start_year, start_month), (end_year, end_month))
+    pat_batch=diagnostics_df,
+    config_obj=config_obj,
 )
 
 print("\nDiagnostic features created:")
-for col in diagnostics_features.columns:
-    print(f"  {col}")
+print(diagnostics_features.T)
 ```
 
 ---
@@ -204,8 +256,8 @@ MedCAT extracts SNOMED CT concepts from clinical text with metadata:
 
 | Field | Description |
 |-------|-------------|
-| `cui` | Unique concept identifier (SNOMED CT code) |
-| `preferred_name` | Human-readable name |
+| `cui` | UMLS Concept Unique Identifier (CUI) |
+| `pretty_name` | Human-readable concept name |
 | `acc` | Accuracy score (0-1, MedCAT's confidence) |
 | `types` | Semantic types (e.g., "disorder", "substance") |
 | `Time_Value` | Temporal context ("Recent", "Past") |
@@ -214,17 +266,18 @@ MedCAT extracts SNOMED CT concepts from clinical text with metadata:
 ### Extracting Annotations
 
 ```python
-from pat2vec import get_current_pat_annotations, get_docs_for_annotations
+from pat2vec import retrieve_pat_annots_mct_epr
 
-# Get all annotations for a patient
-annotations_df = get_current_pat_annotations(
-    patient_id="PAT001",
-    config=config_obj,
+# Retrieve all MedCAT annotations stored for a patient (written by a
+# previous pipeline run or annotation batch)
+annotations_df = retrieve_pat_annots_mct_epr(
+    client_idcode="PAT001",
+    config_obj=config_obj,
 )
 
 print(f"Total annotations: {len(annotations_df)}")
 print("\nTop 5 most common concepts:")
-print(annotations_df["preferred_name"].value_counts().head())
+print(annotations_df["pretty_name"].value_counts().head())
 ```
 
 ### Applying Annotation Filters
@@ -272,11 +325,17 @@ print(f"Recent findings: {len(recent_annots)}")
 print(f"Past findings: {len(past_annots)}")
 
 # Get notes containing specific concepts
-diabetes_concepts = filtered_annots[filtered_annots["cui"].isin(["E11", " Diabetes"])]
-associated_docs = get_docs_for_annotations(
+from pat2vec import get_docs_for_annotations
+
+diabetes_concepts = filtered_annots[
+    filtered_annots["cui"].isin(["19453003", "40935003"])
+]
+associated_docs_path = get_docs_for_annotations(
+    all_pat_list=["PAT001"],
+    config_obj=config_obj,
     annotations_df=diabetes_concepts,
-    config=config_obj,
 )
+print(f"Associated documents written to: {associated_docs_path}")
 ```
 
 ---
@@ -301,6 +360,8 @@ config = config_class(
         "annotations": True,  # MedCAT concepts
     },
     # Annotation filtering parameters
+    # (Known issue: annot_filter_options is currently not applied - see the
+    #  "Annotation Filtering Options" section of the Configuration Guide)
     annot_filter_options={
         "acc": 0.85,  # Minimum confidence score
         "types": ["disorder", "substance"],  # Semantic types to include
@@ -366,23 +427,25 @@ import pandas as pd
 
 # Retrieve all bloods for a patient from database
 bloods_df = get_df_from_db(
-    table_name="raw_batches",
-    patient_id="PAT001",
-    data_type="bloods",
-    config=config,
+    config_obj=config,
+    schema="raw_data",
+    table="raw_bloods",
+    patient_ids=["PAT001"],
 )
 
 # Sort by date and calculate rolling averages
-bloods_sorted = bloods_df.sort_values("observedwhen")
+bloods_sorted = bloods_df.sort_values("basicobs_entered")
 
 # Calculate 6-month rolling average for glucose
-glucose_data = bloods_sorted[bloods_sorted["test_name"].str.contains("glucose")]
+glucose_data = bloods_sorted[
+    bloods_sorted["basicobs_itemname_analysed"].str.contains("glucose", case=False, na=False)
+]
 
 if not glucose_data.empty:
-    glucose_data["date"] = pd.to_datetime(glucose_data["observedwhen"])
+    glucose_data["date"] = pd.to_datetime(glucose_data["basicobs_entered"])
     glucose_data.set_index("date", inplace=True)
 
-    rolling_avg = glucose_data["result_value"].rolling("180D").mean()
+    rolling_avg = glucose_data["basicobs_value_numeric"].rolling("180D").mean()
     print("6-month rolling average of glucose levels:")
     print(rolling_avg.tail())
 ```
@@ -394,15 +457,15 @@ from dateutil.relativedelta import relativedelta
 
 # Extract medication data
 meds_df = get_df_from_db(
-    table_name="raw_batches",
-    patient_id="PAT001",
-    data_type="drugs",
-    config=config,
+    config_obj=config,
+    schema="raw_data",
+    table="raw_drugs",
+    patient_ids=["PAT001"],
 )
 
 if not meds_df.empty:
     # Calculate duration between first and last prescription
-    meds_df["order_when"] = pd.to_datetime(meds_df["drug_orders_createdwhen"])
+    meds_df["order_when"] = pd.to_datetime(meds_df["order_createdwhen"])
 
     first_prescription = meds_df["order_when"].min()
     last_prescription = meds_df["order_when"].max()

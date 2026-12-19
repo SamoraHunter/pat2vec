@@ -18,7 +18,7 @@ pat2vec is designed around these fundamental principles:
 | Function | Purpose |
 |----------|---------|
 | `main(config_obj)` | Single patient or cohort processor. Orchestrates the entire pipeline from Elasticsearch → extraction → aggregation → output. Creates time-sliced feature vectors automatically. |
-| `main_batch(config_obj, current_pat_client_id_code, target_date_range, batches)` | Internal function that processes one patient for one time window. Called repeatedly by `main()` or via multiprocessing. Returns a single feature vector DataFrame with all enabled features concatenated as columns. |
+| `main_batch(current_pat_client_id_code, target_date_range, batches, config_obj, ...)` | Internal function that processes one patient for one time window. Called repeatedly by `main()` or via multiprocessing. Returns a single feature vector DataFrame with all enabled features concatenated as columns. |
 
 **Workflow:**
 ```python
@@ -87,13 +87,15 @@ pat2vec_obj = main(config_obj=config)
 
 ```python
 def main_batch(
-    current_pat_client_id_code: str,
-    target_date_range: tuple,  # (start_year, start_month, start_day)
-    batches: dict[str, pd.DataFrame],
-    config_obj: config_class,
+    current_pat_client_id_code,
+    target_date_range,  # e.g. (start_year, start_month, start_day)
+    batches=None,
+    config_obj=None,
+    stripped_list_start=None,
+    t=None,  # tqdm iterator
     cohort_searcher_with_terms_and_search=None,
     cat=None,  # MedCAT model
-) -> pd.DataFrame:
+):
 ```
 
 **Internal Process Flow:**
@@ -108,15 +110,34 @@ def main_batch(
 5. **Feature Concatenation**: Combine all feature DataFrames horizontally (column-wise)
 6. **Output**: Drop duplicate columns, insert `client_idcode`, save to output path
 
-**Feature Configuration Structure (`SUBTYPE_FUNCTIONS`):**
+**Feature Configuration Structure:**
+
+Each enabled feature is described by an entry in a `feature_configs` list
+(the `option` key selects from `config_obj.main_options`):
+
 ```python
 feature_configs = [
-    {"option": "demo", "pbar": "demo", "func": get_demo},
-    {"option": "bmi", "pbar": "bmi", "func": get_bmi_features},
-    {"option": "bloods", "pbar": "bloods", "func": get_current_pat_bloods},
+    {
+        "option": "demo",
+        "pbar": "demo",
+        "func": get_demo,
+        "batch_arg": "pat_batch",
+        "batch_key": "batch_demo",
+    },
+    {
+        "option": "bmi",
+        "pbar": "bmi",
+        "func": get_bmi_features,
+        "batch_arg": "pat_batch",
+        "batch_key": "batch_bmi",
+    },
     # ... all enabled features
 ]
 ```
+
+A separate `SUBTYPE_FUNCTIONS` dict maps subtype names to their getter
+functions (`get_smoking`, `get_core_02`, `get_bed`, `get_vte_status`,
+`get_hosp_site`, `get_core_resus`).
 
 ### Search & Cohort Management (`pat2vec_search`)
 
@@ -147,6 +168,7 @@ results = cohort_searcher_with_terms_and_search(
     term_name="diagnosis_code",
     entered_list=["E11"],  # Diabetes type 2 codes
     search_string='"hypertension" OR "high blood pressure"',
+    config_obj=config,
 )
 ```
 
@@ -162,22 +184,30 @@ cat = get_cat(config_obj)  # Load MedCAT model (local or download)
 annot_df = get_current_pat_annotations(
     current_pat_client_id_code="PAT001",
     target_date_range=(2023, 1, 1),
+    batch_epr_docs_annotations=None,  # pre-fetched batch, or None
     config_obj=config,
     cat=cat,
 )
 
-# Annotation DataFrame columns:
-# - cui: Concept Unique Identifier (SNOMED CT concept)
-# - value: Preferred term
+# Annotation DataFrame columns (see EMPTY_ANNOT_COLS):
+# - cui: Concept Unique Identifier (UMLS CUI)
+# - pretty_name: Preferred term for the concept
 # - start/end: Character positions in document
 # - acc: Accuracy score (0-1)
 # - types: UMLS semantic type array
-# - Meta-annotations: Time_Value, Presence_Value, Subject_Value with confidence scores
+# - Meta-annotations: Time_Value, Presence_Value, Subject_Value
+#   with matching *_Confidence columns
 ```
 
 **Annotation Filtering Configuration:**
+
+> **Known Issue:** the `annot_filter_options` parameter is currently not wired
+> into the annotation getters — passing it has no effect (see
+> [Configuration Guide](Configuration-Guide.md)). Build a filter dict and apply
+> it yourself with `filter_annot_dataframe()` instead.
+
 ```python
-config_obj.annot_filter_options = {
+filter_args = {
     "acc": 0.8,  # Minimum accuracy threshold
     "types": ["disorder", "substance"],  # Include only these semantic types
     "Time_Value": ["Recent", "Past"],
@@ -185,6 +215,10 @@ config_obj.annot_filter_options = {
     "Presence_Value": ["True"],
     "Presence_Confidence": 0.8,
 }
+
+from pat2vec import filter_annot_dataframe
+
+filtered_df = filter_annot_dataframe(annot_df, filter_args)
 ```
 
 **Semantic Search & Document Classification (`pat2vec_semantic`)**
@@ -198,14 +232,14 @@ config_obj.annot_filter_options = {
 
 **Example:** Semantic document search:
 ```python
-semantic_search = SemanticSearch(model_name="all-MiniLM-L6-v2")
-
-# Find documents about "heart failure" in a corpus
-results = semantic_search.search_documents(
+semantic_search = SemanticSearch(
     documents_df=epic_notes_df,
-    query="heart failure symptoms",
     text_column="body_analysed",
+    model_name="all-MiniLM-L6-v2",
 )
+
+# Find documents about "heart failure" in the corpus
+results = semantic_search.search("heart failure symptoms", top_k=10)
 ```
 
 **Performance Profiling (`performance`)**
@@ -372,7 +406,7 @@ graph TD
     B --> B3[current_pat_lines_path]
 
     C --> C1[main_options dict<br/>demo:True, bloods:False...]
-    C --> C2[obs_subtypes<br/>smoking, core_02, news]
+    C --> C2[SUBTYPE_FUNCTIONS<br/>smoking, core_02, bed, vte_status]
     C --> C3[feature_engineering_arg_dict]
 
     D --> D1[start_date]
@@ -413,6 +447,9 @@ config = config_class(
     storage_backend="database",
     db_connection_string="sqlite:///diabetes_study_2024.db",
     # Annotation filtering
+    # Known Issue: annot_filter_options is not currently wired into the
+    # annotation getters (see Configuration-Guide.md); apply filters
+    # manually with filter_annot_dataframe() instead
     annot_filter_options={
         "acc": 0.8,
         "types": ["disorder", "substance"],
@@ -495,23 +532,34 @@ config.main_options["custom_feature"] = True
 
 ### Database Backend Extension
 
-The database schema is defined in `util/migrate_to_db.py`:
+The database schema is defined in `util/migrate_to_db.py` as a list of
+`(batch_directory_attribute, schema, table, patient_id_column, index_columns, filter)` tuples:
 
 ```python
-MAPPINGS = {
-    "bloods": {
-        "table_name": "raw_batches_bloods",
-        "columns": [
-            ("client_idcode", TEXT),
-            ("value", FLOAT),
-            ("timestamp", TIMESTAMP),
-            # ... other columns
-        ],
-    },
-}
+MAPPINGS = [
+    # (batch directory attribute, schema, table, patient ID column, index columns, filter)
+    (
+        "pre_bloods_batch_path",
+        "raw_data",
+        "raw_bloods",
+        "client_idcode",
+        ["client_idcode", "basicobs_entered"],
+        None,
+    ),
+    (
+        "pre_drugs_batch_path",
+        "raw_data",
+        "raw_drugs",
+        "client_idcode",
+        ["client_idcode", "order_entered"],
+        None,
+    ),
+    # ... other data types (raw_news, raw_bmi, raw_smoking, ...)
+]
 ```
 
-Add new data types by extending `MAPPINGS` dict with proper column definitions.
+Add new data types by extending the `MAPPINGS` list with a tuple that maps
+the batch directory attribute to its schema, table, and index columns.
 
 ### MedCAT Model Customization
 

@@ -342,13 +342,22 @@ if config.global_start_year > config.global_end_year:
 
 ## Annotation Filtering Options (Detailed)
 
-The `annot_filter_options` dictionary controls MedCAT annotation quality filtering. **Always filter annotations** to ensure high-quality clinical concept extraction.
+MedCAT annotations are filtered with a dictionary of filter arguments (`filter_arguments` on the config object). When `annot_filter_options` is omitted, pat2vec populates `filter_arguments` with built-in defaults.
+
+> **Known Issue:** The `annot_filter_options` parameter is currently **not
+> applied**: the config object only builds `filter_arguments` from the
+> built-in defaults when `annot_filter_options` is *omitted*, and passing a
+> dictionary leaves `filter_arguments` unset, so annotation filtering is
+> silently skipped for that run. Until this is fixed, omit the parameter to
+> get default filtering, or filter annotation DataFrames manually with
+> `filter_annot_dataframe()` (see "Post-Extraction Annotation Filtering"
+> below).
 
 ### Complete Filter Parameters
 
 | Parameter | Type | Default | Purpose |
 |-----------|------|---------|---------|
-| `Accuracy` | float | 0.8 | Minimum accuracy score for MedCAT concepts |
+| `acc` | float | not set by default | Minimum accuracy score for MedCAT concepts (matches the `acc` column) |
 | `types` | list of strings | See below | UMLS semantic types to include |
 | `Time_Value` | list of strings | `["Recent", "Past"]` | Temporal context: "Recent", "Past" |
 | `Presence_Value` | list of strings | `["True"]` | Negation status: "True" (present), "False" (absent) |
@@ -356,6 +365,12 @@ The `annot_filter_options` dictionary controls MedCAT annotation quality filteri
 | `Time_Confidence` | float | 0.8 | Minimum confidence for time value extraction |
 | `Presence_Confidence` | float | 0.8 | Minimum confidence for presence extraction |
 | `Subject_Confidence` | float | 0.8 | Minimum confidence for subject extraction |
+
+> **Note:** Filter keys are case-sensitive and must match annotation column
+> names (e.g. `acc`, not `Accuracy`). The built-in defaults also contain
+> `Accuracy` and `Confidence` keys, which match no column and have no effect.
+> An empty list (e.g. `"Time_Value": []`) excludes **all** rows; to keep
+> every value, list them all.
 
 ### Default UMLS Semantic Types
 
@@ -375,36 +390,35 @@ default_types = [
 
 ### Common Filtering Patterns
 
+Filter dictionaries use the keys above. Because of the known issue documented
+at the top of this section, define filter dictionaries manually and apply them
+to annotation DataFrames with `filter_annot_dataframe()` rather than passing
+them through `annot_filter_options`.
+
 **Strict filtering for research (high confidence only):**
 ```python
-config = config_class(
-    annot_filter_options={
-        "Accuracy": 0.9,  # Minimum accuracy score for extracted concepts
-        "types": ["disorder"],  # Only clinical disorders
-        "Presence_Value": ["True"],  # Only positive findings
-    }
-)
+strict_filters = {
+    "acc": 0.9,  # Minimum accuracy score for extracted concepts
+    "types": ["disorder"],  # Only clinical disorders
+    "Presence_Value": ["True"],  # Only positive findings
+}
 ```
 
 **Balanced filtering for general analysis:**
 ```python
-config = config_class(
-    annot_filter_options={
-        "Accuracy": 0.85,  # Good quality/coverage balance
-        "types": ["disorder", "substance"],  # Disorders + medications
-        "Presence_Value": ["True", "False"],  # Include negatives too
-    }
-)
+balanced_filters = {
+    "acc": 0.85,  # Good quality/coverage balance
+    "types": ["disorder", "substance"],  # Disorders + medications
+    "Presence_Value": ["True", "False"],  # Include negatives too
+}
 ```
 
-**No temporal filtering (include all time contexts):**
+**Keep both temporal contexts ("Recent" and "Past"):**
 ```python
-config = config_class(
-    annot_filter_options={
-        "Accuracy": 0.8,
-        "Time_Value": [],  # No time-based filtering
-    }
-)
+all_time_filters = {
+    "acc": 0.8,
+    "Time_Value": ["Recent", "Past"],  # Do NOT use [] - it excludes everything
+}
 ```
 
 ### Post-Extraction Annotation Filtering
@@ -425,43 +439,47 @@ filtered_annots = filter_annot_dataframe(
 )
 
 # For CUI-based retrieval across stored annotations, use get_annotations_by_cui:
-# get_annotations_by_cui(all_pat_list, config_obj, ["E11"])
+# get_annotations_by_cui(all_pat_list, config_obj, ["19453003", "40935003"])
 ```
 
 ---
 
 ## Data Type Filtering Options (Detailed)
 
-The `data_type_filter_dict` parameter filters raw data during extraction, reducing memory usage and improving performance.
+The `data_type_filter_dict` parameter filters raw data during extraction, reducing memory usage and speeding up processing by loading only the records you need.
 
 ### Supported Data Types with Filter Options
+
+Term-list filtering is currently wired into the batch and merged extraction
+getters for these data types only: `epr_docs`, `mct_docs`, `bloods`, `drugs`,
+and `diagnostics`. The `epr_docs` filter additionally accepts an
+`epr_docs_term_regex` entry (list of regular expressions). Filter helpers for
+other data types exist in `pat2vec/util/filter_methods.py` but are not yet
+called by the extraction pipeline.
 
 **Blood Tests (lab results):**
 ```python
 data_type_filter_dict = {
-    "bloods": {"filter": ["glucose", "hba1c", "creatinine", "lipid"]}
+    "filter_term_lists": {
+        "bloods": ["glucose", "hba1c", "creatinine", "lipid"]
+    }
 }
 ```
 
 **Drugs/Medications:**
 ```python
-data_type_filter_dict = {"drugs": {"filter": ["metformin", "simvastatin", "ramipril"]}}
+data_type_filter_dict = {
+    "filter_term_lists": {
+        "drugs": ["metformin", "simvastatin", "ramipril"]
+    }
+}
 ```
 
 **Diagnostics/Conditions:**
 ```python
 data_type_filter_dict = {
-    "diagnostics": {
-        "filter": ["I10", "E11", "J45"]  # ICD-10 codes
-    }
-}
-```
-
-**Appointments:**
-```python
-data_type_filter_dict = {
-    "appointments": {
-        " ConsultantCode ": ["G2379", "F2481"]  # Specialty codes
+    "filter_term_lists": {
+        "diagnostics": ["I10", "E11", "J45"]  # ICD-10 codes
     }
 }
 ```
@@ -470,13 +488,13 @@ data_type_filter_dict = {
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `filter_term_lists` (or `filter`) | dict per data type | None | Map data types to term lists for filtering |
+| `filter_term_lists` | dict per data type | None | Maps data type names to lists of filter terms. The dictionary must be wrapped in a top-level `"filter_term_lists"` key; a bare `{"bloods": [...]}` dictionary is not valid. |
 
 ### Performance Benefits
 
-Using `data_type_filter_dict` provides significant improvements:
-- **Memory reduction:** Load only 20-40% of the data when filtering
-- **Processing speed:** Extracting filtered batches is 3-5x faster
+Using `data_type_filter_dict` reduces the amount of data loaded and processed:
+- **Memory reduction:** Only matching records are loaded into memory
+- **Processing speed:** Fewer records means faster batch processing
 - **Output size:** Smaller, more focused feature vectors
 
 > **Note:** Data type filters apply at batch loading, not feature calculation.
@@ -496,12 +514,16 @@ config = config_class(
     },
     # Filter blood tests to cardiovascular panel
     data_type_filter_dict={
-        "bloods": {"filter": ["troponin", "bnp", "cholesterol", "triglycerides"]},
-        "drugs": {"filter": ["aspirin", "clopidogrel", "atorvastatin", "lisinopril"]},
+        "filter_term_lists": {
+            "bloods": ["troponin", "bnp", "cholesterol", "triglycerides"],
+            "drugs": ["aspirin", "clopidogrel", "atorvastatin", "lisinopril"],
+        },
     },
     # High-quality annotation filtering
+    # (Known issue: annot_filter_options is currently not applied - see
+    #  the "Annotation Filtering Options (Detailed)" section above)
     annot_filter_options={
-        "Accuracy": 0.85,
+        "acc": 0.85,
         "types": ["disorder", "substance"],
         "Presence_Value": ["True"],
     },
@@ -512,7 +534,7 @@ config = config_class(
 
 ## Next Steps
 
-- **Full Configuration Guide**: [Configuration-Guide.md](../../Configuration-Guide.md) - Complete parameter reference with detailed examples
+- **Full Configuration Guide**: [Configuration Guide](../Configuration-Guide.md) - Complete parameter reference with detailed examples
 - **Tutorial 1**: [Cohort Definition](../tutorials/data-extraction/01-cohort-definition.md)
 - **Tutorial 2**: [Feature Engineering](../tutorials/data-extraction/02-feature-engineering.md)
 - **Installation Guide**: [Setting Up pat2vec](../Installation.md)

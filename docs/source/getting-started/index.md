@@ -29,7 +29,11 @@ pip install pat2vec
 
 > ⚠️ **Note**: This installs only core functionality. Add optional features later with:
 > ```bash
-> pip install "pat2vec[bloods,drugs]"
+> pip install "pat2vec[all]"
+> ```
+> For document type classification support, install the `doctype` extra instead:
+> ```bash
+> pip install "pat2vec[doctype]"
 > ```
 
 ---

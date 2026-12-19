@@ -6,7 +6,7 @@ By the end of this tutorial, you will be able to:
 
 1. Construct analytical feature matrices from pat2vec outputs
 2. Prepare data for binary classification machine learning models
-3. Applytrain/test splitting strategies appropriate for clinical data
+3. Apply train/test splitting strategies appropriate for clinical data
 4. Implement cross-validation for longitudinal patient records
 
 **Prerequisites:**
@@ -51,14 +51,18 @@ print(f"Feature matrix shape: {feature_df.shape}")
 print(f"\nFeatures available:\n{list(feature_df.columns[:20])}")
 ```
 
-### Option B: Load from CSV Export
+### Option B: Load from File Backend Export
 
 ```python
+import glob
+
 import pandas as pd
 
-# If you exported the feature matrix previously
-feature_df = pd.read_csv("patient_features.csv")
-print(f"Loaded {len(feature_df)} patient records")
+# With storage_backend="file", per-patient feature CSVs are written under
+# config.current_pat_lines_path/<patient_id>/<patient_id>.csv
+paths = glob.glob(f"{config.current_pat_lines_path}/*/*.csv")
+feature_df = pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)
+print(f"Loaded {len(feature_df)} feature rows from {len(paths)} patients")
 ```
 
 ---
@@ -97,9 +101,10 @@ print(f"Categorical columns: {len(categorical_cols)}")
 imputer_numeric = SimpleImputer(strategy="mean")
 features_numeric = feature_df[numeric_cols].copy()
 
-# Strategy 2: Forward fill + backward fill for time series data
-if "time_window_start" in feature_df.columns:
-    feature_df = feature_df.sort_values(["client_idcode", "time_window_start"])
+# Strategy 2: Forward fill + backward fill within each patient
+# (use when the matrix holds multiple rows per patient, e.g. one per window)
+if "client_idcode" in feature_df.columns:
+    feature_df = feature_df.sort_values("client_idcode")
     feature_df = feature_df.groupby("client_idcode").ffill().bfill()
 ```
 
@@ -109,7 +114,7 @@ if "time_window_start" in feature_df.columns:
 import matplotlib.pyplot as plt
 
 # Plot distribution of key clinical features
-numeric_features = ["age_mean", "bmi_mean", "glucose_mean"]
+numeric_features = ["age", "bmi_mean", "glucose_mean"]
 
 for col in numeric_features:
     if col in feature_df.columns:
@@ -130,12 +135,25 @@ for col in numeric_features:
 ```python
 # Example: Predict diabetes risk based on patient features
 
-# Option A: Create target from diagnosis codes
-feature_df["has_diabetes"] = feature_df["client_idcode"].apply(
-    lambda x: 1 if any(cui == "E11" for cui in get_diagnosis_cuis_for_patient(x)) else 0
-)
+# Option A: Create target from MedCAT annotations (diabetes CUI)
+from pat2vec import retrieve_pat_annots_mct_epr
 
-# Option B: Use ICD-10 diagnosis column
+DIABETES_CUI = "44054006"  # example UMLS CUI — replace with the code used at your site
+
+flags = []
+for patient_id in feature_df["client_idcode"]:
+    annots = retrieve_pat_annots_mct_epr(patient_id, config)
+    flags.append(
+        int(
+            not annots.empty
+            and "cui" in annots.columns
+            and (annots["cui"] == DIABETES_CUI).any()
+        )
+    )
+feature_df["diabetes_flag"] = flags
+
+# Option B: Use an ICD-10 diagnosis column from your site data
+# (pat2vec does not export an ICD-10 column itself)
 if "icd10_code" in feature_df.columns:
     feature_df["diabetes_flag"] = (
         feature_df["icd10_code"].str.contains("E11", na=False)
@@ -150,16 +168,15 @@ print(f"Class distribution:\n{feature_df['diabetes_flag'].value_counts()}")
 ```python
 from sklearn.preprocessing import StandardScaler, MinMaxScaler
 
-# Select features for model (avoid identifier columns)
-feature_cols = [
-    col
-    for col in feature_df.columns
-    if col not in ["client_idcode", "time_window_start", "diagnosis_date"]
-]
+# Select features for model (avoid identifier columns; add any other
+# metadata columns your export carries)
+feature_cols = [col for col in feature_df.columns if col not in ["client_idcode"]]
 
 X = feature_df[feature_cols].copy()
 
-# Handle remaining missing values
+# Handle remaining missing values (coerce to numeric first so any leftover
+# text columns cannot break the mean imputation)
+X = X.apply(pd.to_numeric, errors="coerce")
 X = X.fillna(X.mean())
 
 # Scale features (StandardScaler or MinMaxScaler)
@@ -176,6 +193,10 @@ from sklearn.feature_selection import SelectKBest, f_classif
 
 # Select top k features based on statistical tests
 k_best = 50  # Select top 50 features
+
+# Target variable created earlier in this tutorial
+y = feature_df["diabetes_flag"]
+
 selector = SelectKBest(score_func=f_classif, k=k_best)
 X_selected = selector.fit_transform(X_scaled, y)
 
@@ -229,26 +250,42 @@ print(f"Test records: {len(test_df)}")
 ### Time-Aware Splitting (Temporal Validation)
 
 ```python
-# For time series prediction, split by time
-if "time_window_start" in feature_df.columns:
-    # Convert to datetime
-    feature_df["start_date"] = pd.to_datetime(feature_df["time_window_start"])
+# The feature matrix has no explicit window-start column. For time-aware
+# splitting, join each patient's earliest clinical event date from the
+# raw data store, then split patients by that date.
+from pat2vec import get_df_from_db
 
-    # Sort by date
-    feature_df = feature_df.sort_values("start_date")
+bloods_df = get_df_from_db(
+    config_obj=config,
+    schema="raw_data",
+    table="raw_bloods",
+)
 
-    # Split by time (e.g., use first 80% for training)
-    split_idx = int(len(feature_df) * 0.8)
+first_event = (
+    pd.to_datetime(bloods_df["basicobs_entered"], errors="coerce")
+    .groupby(bloods_df["client_idcode"])
+    .min()
+    .sort_values()
+)
 
-    train_df = feature_df.iloc[:split_idx]
-    test_df = feature_df.iloc[split_idx:]
+# Split patients chronologically (e.g. use the first 80% for training)
+patients_by_date = first_event.index
+split_idx = int(len(patients_by_date) * 0.8)
+train_patients = patients_by_date[:split_idx]
+test_patients = patients_by_date[split_idx:]
 
-    print(
-        f"Train period: {train_df['start_date'].min()} to {train_df['start_date'].max()}"
-    )
-    print(
-        f"Test period: {test_df['start_date'].min()} to {test_df['start_date'].max()}"
-    )
+train_df = feature_df[feature_df["client_idcode"].isin(train_patients)]
+test_df = feature_df[feature_df["client_idcode"].isin(test_patients)]
+
+print(f"Train patients: {len(train_patients)}, Test patients: {len(test_patients)}")
+print(
+    f"Train first-event range: {first_event.loc[train_patients].min()} "
+    f"to {first_event.loc[train_patients].max()}"
+)
+print(
+    f"Test first-event range: {first_event.loc[test_patients].min()} "
+    f"to {first_event.loc[test_patients].max()}"
+)
 ```
 
 ---
@@ -277,35 +314,30 @@ def prepare_ml_dataset(feature_df, target_column="target"):
         X_train, X_test, y_train, y_test, feature_names
     """
 
-    # Step 1: Remove identifier columns
-    exclude_cols = [
-        "client_idcode",
-        "time_window_start",
-        "time_window_end",
-        "patient_vector",
-    ]
+    # Step 1: Remove identifier columns (add any other metadata columns
+    # your export carries, e.g. timestamp columns)
+    exclude_cols = ["client_idcode"]
     feature_cols = [
         col
         for col in feature_df.columns
         if col not in exclude_cols and col != target_column
     ]
 
-    # Step 2: Handle missing values
+    # Step 2: Encode categorical variables (before imputation, which is
+    # numeric-only)
     X = feature_df[feature_cols].copy()
+    for col in X.select_dtypes(include=["object"]).columns:
+        X[col] = LabelEncoder().fit_transform(X[col].astype(str))
+
     y = (
         feature_df[target_column].copy()
         if target_column in feature_df.columns
         else None
     )
 
-    # Fill missing with column means (numeric) or mode (categorical)
+    # Step 3: Handle missing values
     imputer = SimpleImputer(strategy="mean")
     X_imputed = pd.DataFrame(imputer.fit_transform(X), columns=X.columns)
-
-    # Step 3: Encode categorical variables
-    le = LabelEncoder()
-    for col in X_imputed.select_dtypes(include=["object"]).columns:
-        X_imputed[col] = le.fit_transform(X_imputed[col].astype(str))
 
     # Step 4: Scale features
     scaler = StandardScaler()
@@ -355,7 +387,7 @@ from sklearn.linear_model import LogisticRegression
 # Create patient-to-label mapping (one label per patient)
 patient_labels = feature_df.groupby("client_idcode")[target_column].first()
 
-X_patients = feature_df.groupby("client_idcode").mean()
+X_patients = feature_df.groupby("client_idcode").mean(numeric_only=True)
 y_patients = patient_labels.values
 
 # Stratified k-fold with patient data
@@ -373,15 +405,20 @@ print(f"Mean CV score: {scores.mean():.3f} (+/- {scores.std() * 2:.3f})")
 ```python
 from sklearn.model_selection import TimeSeriesSplit
 
-if "time_window_start" in feature_df.columns:
-    tscv = TimeSeriesSplit(n_splits=5)
+# Order patients by their earliest clinical event date (computed in the
+# Time-Aware Splitting section above), then run TimeSeriesSplit over that
+# ordering so earlier patients always land in training folds
+patients_ordered = first_event.index
+X_ts = (
+    feature_df.groupby("client_idcode")
+    .mean(numeric_only=True)
+    .loc[patients_ordered]
+)
 
-    # Prepare time-based features
-    X_ts = X_scaled.copy()
-    X_ts["date"] = pd.to_datetime(feature_df["time_window_start"])
+tscv = TimeSeriesSplit(n_splits=5)
 
-    for fold, (train_idx, test_idx) in enumerate(tscv.split(X_ts)):
-        print(f"Fold {fold}: Train {len(train_idx)}, Test {len(test_idx)}")
+for fold, (train_idx, test_idx) in enumerate(tscv.split(X_ts)):
+    print(f"Fold {fold}: Train {len(train_idx)}, Test {len(test_idx)}")
 ```
 
 ---
@@ -439,9 +476,8 @@ import pickle
 # Save preprocessing artifacts
 artifacts = {
     "scaler": scaler,
-    "imputer": imputer,
+    "imputer": imputer_numeric,
     "feature_names": feature_names,
-    "label_encoder": le if "le" in locals() else None,
 }
 
 with open("ml_artifacts.pkl", "wb") as f:
@@ -500,12 +536,19 @@ model = RandomForestClassifier(class_weight="balanced")
 ### Issue 3: Temporal Data Leakage
 
 ```python
-# Always verify temporal alignment:
-print(f"Train max date: {X_train.index.max() if hasattr(X_train, 'index') else 'N/A'}")
-print(f"Test min date: {X_test.index.min() if hasattr(X_test, 'index') else 'N/A'}")
+# Always verify temporal alignment using the per-patient first-event
+# dates computed in the Time-Aware Splitting section:
+print(
+    f"Train first-event range: {first_event.loc[train_patients].min()} "
+    f"to {first_event.loc[train_patients].max()}"
+)
+print(
+    f"Test first-event range: {first_event.loc[test_patients].min()} "
+    f"to {first_event.loc[test_patients].max()}"
+)
 
-# For patient-level splitting with time windows:
-assert train_df["start_date"].max() <= test_df["start_date"].min(), (
+# For patient-level splitting with a temporal holdout:
+assert first_event.loc[train_patients].max() <= first_event.loc[test_patients].min(), (
     "DATA LEAKAGE DETECTED!"
 )
 ```

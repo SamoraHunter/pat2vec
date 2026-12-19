@@ -32,7 +32,7 @@ config = config_class(
 )
 ```
 
-### File Backend (Legacy)
+### File Backend
 
 Data is stored as files in a directory structure.
 
@@ -55,7 +55,7 @@ config = config_class(
 
 **Error:**
 ```
-[PAT2VEC_CONFIG_VALIDATION_ERROR] Invalid storage_backend value 'postgres'. Must be one of: database, filesystem
+[PAT2VEC_CONFIG_VALIDATION_ERROR] Invalid storage_backend value 'postgres'. Must be one of: database, file (or filesystem). (database) - Uses SQLite or PostgreSQL. (file) - Uses local directory structure.
 Context: config_field=storage_backend, provided_value=postgres, valid_values=['database', 'filesystem']
 ```
 

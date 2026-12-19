@@ -25,9 +25,11 @@ Patient Data → Individual Batches → Merged Batches → Aggregated Features
 
 ### What is a "Batch"?
 
-A **batch** is a collection of clinical records for one patient, stored as:
-- `{proj_name}/current_pat_batches/{patient_id}/{data_type}.csv`
-- `{proj_name}/current_pat_docs_annotations/{patient_id}/{data_type}_annotations.csv`
+A **batch** is a collection of clinical records for one patient, stored as
+one CSV per data type under the project root:
+- `{proj_name}/current_pat_bloods_batches/{patient_id}.csv`
+- `{proj_name}/current_pat_drugs_batches/{patient_id}.csv`
+- `{proj_name}/current_pat_documents_annotations_batches/{patient_id}.csv` (MedCAT annotations)
 
 ### Why Batch Processing?
 
@@ -48,15 +50,15 @@ Each patient's data is stored in separate CSV files:
 
 ```
 project_folder/
-├── current_pat_batches/
-│   ├── PAT001/
-│   │   ├── bloods.csv
-│   │   ├── drugs.csv
-│   │   └── epr_docs.csv
-│   ├── PAT002/
-│   │   ├── bloods.csv
-│   │   ├── drugs.csv
-│   │   └── ...
+├── current_pat_bloods_batches/
+│   ├── PAT001.csv
+│   └── PAT002.csv
+├── current_pat_drugs_batches/
+│   ├── PAT001.csv
+│   └── PAT002.csv
+├── current_pat_documents_annotations_batches/
+│   ├── PAT001.csv
+│   └── ...
 ```
 
 **Use Cases**:
@@ -66,15 +68,23 @@ project_folder/
 
 ### Merged Batches (`get_merged_pat_batch_*`)
 
-Multiple patients' data are combined into single files:
+Multiple patients' data are combined into single files. With the file
+backend, merged files are written under `config.pre_merged_input_batches_path`
+(`{root_path}/merged_input_pat_batches{suffix}/`):
 
 ```
 project_folder/
-├── current_merged_batches/
-│   ├── bloods_all.csv      # All patients' blood tests
-│   ├── drugs_all.csv       # All patients' medications
-│   └── epr_docs_all.csv    # All clinical documents
+├── merged_input_pat_batches/
+│   ├── merged_bloods_batches.csv       # All patients' blood tests
+│   ├── merged_drugs_batches.csv        # All patients' medications
+│   ├── merged_diagnostics_batches.csv
+│   ├── merged_mct_docs_batches.csv
+│   └── merged_epr_docs_batches.csv
 ```
+
+With `storage_backend="database"`, merged data is stored in the database and
+the `get_merged_pat_batch_*` functions return the merged `pd.DataFrame`
+directly.
 
 **Use Cases**:
 - Large cohorts (1000+ patients)
@@ -156,29 +166,33 @@ Each call to `pat_maker(i)` creates batch files:
 ```python
 patient_id = pat2vec_obj.all_patient_list[0]
 
-# This creates multiple CSV files in:
-# {proj_name}/current_pat_batches/{patient_id}/
-
 print(f"Processing patient: {patient_id}")
 pat2vec_obj.pat_maker(0)
 
-# Check what files were created
+# Check what files were created. Each data type has its own batch directory
+# under the project root, with one CSV file per patient.
 import os
 
-batch_dir = f"{config.proj_name}/current_pat_batches/{patient_id}"
-print(f"\nBatch files created in: {batch_dir}")
-
-for file in os.listdir(batch_dir):
-    print(f"  - {file}")
+for batch_dir in (
+    config.pre_bloods_batch_path,
+    config.pre_drugs_batch_path,
+):
+    print(f"\nBatch directory: {batch_dir}")
+    for file in os.listdir(batch_dir):
+        print(f"  - {file}")
 ```
 
 ### Step 3: Inspect Batch Contents
 
 ```python
+import os
+
 import pandas as pd
 
-# Read the bloods batch for inspection
-bloods_batch = pd.read_csv(f"{batch_dir}/bloods.csv")
+# Read the bloods batch for inspection (one CSV per patient)
+bloods_batch = pd.read_csv(
+    os.path.join(config.pre_bloods_batch_path, f"{patient_id}.csv")
+)
 
 print("Bloods batch structure:")
 print(bloods_batch.head())
@@ -188,19 +202,32 @@ print(f"\nShape: {bloods_batch.shape}")
 ### Step 4: Extract Features from Batches
 
 ```python
-from pat2vec import get_bmi_features, calculate_diagnostic_features
+import os
 
-# Read raw batch data
-bmi_df = pd.read_csv(f"{batch_dir}/bmi.csv")
-drugs_df = pd.read_csv(f"{batch_dir}/drugs.csv")
+import pandas as pd
+
+from pat2vec import calculate_drug_features
+
+# Read raw batch data (one CSV per patient, per data type)
+drugs_df = pd.read_csv(
+    os.path.join(config.pre_drugs_batch_path, f"{patient_id}.csv")
+)
+
+# calculate_drug_features works on per-medication DataFrames and needs a
+# parsed `datetime` column
+drugs_df["datetime"] = pd.to_datetime(drugs_df["order_createdwhen"], errors="coerce")
+order_name_list = sorted(drugs_df["order_name"].dropna().unique().tolist())
+order_name_df_dict = {
+    name: drugs_df[drugs_df["order_name"] == name] for name in order_name_list
+}
+drugs_arg_dict = config.feature_engineering_arg_dict.get("drugs", {})
 
 # Calculate features
-bmi_stats = get_bmi_features(bmi_df)
-drug_stats = calculate_drug_features(drugs_df)
-
-print("BMI Features:")
-for k, v in bmi_stats.items():
-    print(f"  {k}: {v}")
+drug_stats = calculate_drug_features(
+    order_name_df_dict=order_name_df_dict,
+    order_name_list=order_name_list,
+    drugs_arg_dict=drugs_arg_dict,
+)
 
 print("\nDrug Features:")
 for k, v in drug_stats.items():
@@ -224,11 +251,13 @@ for k, v in drug_stats.items():
 ```python
 from pat2vec import get_merged_pat_batch_bloods, get_merged_pat_batch_drugs
 
-# Process multiple patients into merged batches
+# Process multiple patients into merged batches.
+# All four parameters are required; the function returns a merged DataFrame.
 merged_bloods = get_merged_pat_batch_bloods(
-    all_patient_list=pat2vec_obj.all_patient_list,
-    config=pat2vec_obj.config_obj,
-    overwrite=True,  # Replace existing merged batch
+    client_idcode_list=pat2vec_obj.all_patient_list,
+    search_term="",  # currently unused in the query
+    config_obj=pat2vec_obj.config_obj,
+    cohort_searcher_with_terms_and_search=pat2vec_obj.cohort_searcher_with_terms_and_search,
 )
 
 print(f"Merged bloods shape: {merged_bloods.shape}")
@@ -237,15 +266,11 @@ print(f"Merged bloods shape: {merged_bloods.shape}")
 ### Inspecting Merged Batch Structure
 
 ```python
-import pandas as pd
-
-# Read the merged bloods file
-all_bloods = pd.read_csv(merged_bloods)
-
+# merged_bloods is already a DataFrame — no need to read a file
 print("Merged bloods structure:")
-print(all_bloods.head())
-print(f"\nShape: {all_bloods.shape}")
-print(f"Unique patients: {all_bloods['client_idcode'].nunique()}")
+print(merged_bloods.head())
+print(f"\nShape: {merged_bloods.shape}")
+print(f"Unique patients: {merged_bloods['client_idcode'].nunique()}")
 ```
 
 ### Performance Comparison
@@ -264,9 +289,12 @@ print(f"Standard batching (10 patients): {standard_time:.2f}s")
 # Merged batch approach (one operation for all)
 start = time.time()
 get_merged_pat_batch_bloods(
-    all_patient_list=pat2vec_obj.all_patient_list[:10],
-    config=pat2vec_obj.config_obj,
-    overwrite=True,
+    client_idcode_list=pat2vec_obj.all_patient_list[:10],
+    search_term="",
+    config_obj=pat2vec_obj.config_obj,
+    cohort_searcher_with_terms_and_search=(
+        pat2vec_obj.cohort_searcher_with_terms_and_search
+    ),
 )
 merged_time = time.time() - start
 
@@ -436,13 +464,18 @@ config.sample_treatment_docs = 500  # Process in chunks
 
 ### Issue 3: Duplicate Files
 
-**Solution**: Use `overwrite=True` in batch methods or remove files first
+**Solution**: Set `overwrite_stored_pat_observations=True` in the config, or remove the patient's batch files first
 ```python
-import shutil
+import os
 
 patient_id = "PAT001"
-batch_dir = f"{config.proj_name}/current_pat_batches/{patient_id}"
-shutil.rmtree(batch_dir, ignore_errors=True)
+for batch_dir in (
+    config.pre_bloods_batch_path,
+    config.pre_drugs_batch_path,
+):
+    batch_file = os.path.join(batch_dir, f"{patient_id}.csv")
+    if os.path.exists(batch_file):
+        os.remove(batch_file)
 ```
 
 ---
@@ -452,7 +485,7 @@ shutil.rmtree(batch_dir, ignore_errors=True)
 After mastering batch processing:
 
 - **Tutorial 4**: Longitudinal Data Construction
-- [Performance Optimization](../../README.md#performance) - Cluster deployment guide
+- [pat2vec README](https://github.com/SamoraHunter/pat2vec/blob/main/README.md) - Overview, examples and API reference
 
 ### Key Commands Reference
 
@@ -460,8 +493,17 @@ After mastering batch processing:
 # Standard batches (one patient at a time)
 pat2vec_obj.pat_maker(i)
 
-# Merged batches (all patients at once)
-get_merged_pat_batch_bloods(all_patient_list, config, overwrite=True)
+# Merged batches (all patients in a single search)
+from pat2vec import get_merged_pat_batch_bloods
+
+merged_bloods_df = get_merged_pat_batch_bloods(
+    client_idcode_list=pat2vec_obj.all_patient_list,
+    search_term="",
+    config_obj=config,
+    cohort_searcher_with_terms_and_search=(
+        pat2vec_obj.cohort_searcher_with_terms_and_search
+    ),
+)
 
 # Database-backed aggregation
 feature_df = get_all_features(config)

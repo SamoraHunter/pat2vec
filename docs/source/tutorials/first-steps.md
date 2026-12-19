@@ -183,12 +183,26 @@ print(f"Feature matrix shape: {feature_df.shape}")
 
 ### Complete Annotation Filtering Setup
 
-**Filter annotations by quality and clinical relevance:**
+**How annotation filtering works:**
+
+When `annot_filter_options` is omitted, pat2vec filters MedCAT annotations
+with built-in default filter arguments (semantic types, temporal context,
+negation status, and confidence thresholds).
+
+> **Known Issue:** The `annot_filter_options` parameter is currently **not
+> applied** - passing a dictionary leaves `filter_arguments` unset, so
+> annotation filtering is silently skipped for that run. Until this is fixed,
+> omit the parameter to get default filtering, or apply filter dictionaries
+> manually with `filter_annot_dataframe()`.
+
+**Filter dictionary format (for manual filtering):**
 
 ```python
-config.annot_filter_options = {
+from pat2vec import filter_annot_dataframe
+
+my_filters = {
     # Accuracy threshold - filter low-confidence MedCAT concepts
-    "Accuracy": 0.85,  # Keep only ≥85% confident extractions
+    "acc": 0.85,  # Keep only extractions with accuracy >= 0.85
     # Include only relevant UMLS semantic types
     "types": ["disorder", "substance"],  # Clinical findings + medications
     # Temporal context - which time periods to include
@@ -202,16 +216,18 @@ config.annot_filter_options = {
     "Presence_Confidence": 0.8,  # Presence value confidence threshold
     "Subject_Confidence": 0.8,  # Subject value confidence threshold
 }
+
+# filtered_annotations = filter_annot_dataframe(annotations_df, my_filters)
 ```
 
 **Common annotation filtering patterns:**
 
-| Use Case | Configuration |
+| Use Case | Filter Dictionary |
 |----------|---------------|
-| **High-quality research only** | `{"Accuracy": 0.9, "types": ["disorder"]}` |
-| **Balanced coverage** | `{"Accuracy": 0.85, "types": ["disorder", "substance"], "Presence_Value": ["True", "False"]}` |
+| **High-quality research only** | `{"acc": 0.9, "types": ["disorder"]}` |
+| **Balanced coverage** | `{"acc": 0.85, "types": ["disorder", "substance"], "Presence_Value": ["True", "False"]}` |
 | **Include negatives too** | Add `"Presence_Value": ["True", "False"]` |
-| **No temporal filtering** | `{"Time_Value": []}` |
+| **Keep all temporal contexts** | `"Time_Value": ["Recent", "Past"]` (an empty list `[]` excludes **all** rows) |
 
 ### Data Source Filtering for Performance
 
@@ -219,14 +235,20 @@ config.annot_filter_options = {
 
 ```python
 config.data_type_filter_dict = {
-    # Only extract blood tests matching these keywords
-    "bloods": {"filter": ["glucose", "hba1c", "creatinine", "cholesterol"]},
-    # Only extract specific medications
-    "drugs": {"filter": ["metformin", "simvastatin", "ramipril"]},
-    # Only include specific ICD-10 diagnosis codes
-    "diagnostics": {"filter": ["E11", "I10", "J45"]},
+    "filter_term_lists": {
+        # Only extract blood tests matching these keywords
+        "bloods": ["glucose", "hba1c", "creatinine", "cholesterol"],
+        # Only extract specific medications
+        "drugs": ["metformin", "simvastatin", "ramipril"],
+        # Only include specific ICD-10 diagnosis codes
+        "diagnostics": ["E11", "I10", "J45"],
+    },
 }
 ```
+
+> **Note:** Term-list filtering is currently wired in for `epr_docs`,
+> `mct_docs`, `bloods`, `drugs`, and `diagnostics` only, and applies in the
+> batch/merged extraction getters.
 
 ### Individual Patient Windows (IPW) Setup
 
@@ -275,8 +297,13 @@ config = config_class(
 ```python
 from pat2vec.util.credentials import validate_credentials
 
-if not validate_credentials(config):
-    print("Check credentials.py, host/port, username/password")
+# Validates the hosts list in credentials.py plus username/password or
+# API key (environment variables ELASTIC_USERNAME/ELASTIC_PASSWORD/
+# ELASTIC_API_KEY override the file values).
+ok, errors = validate_credentials()
+if not ok:
+    for message in errors:
+        print(message)
 ```
 
 ### Patient Not Found in Data Sources
@@ -284,8 +311,12 @@ if not validate_credentials(config):
 ```python
 from pat2vec import check_patients_existence
 
-existing = check_patients_existence(patient_ids=config.patient_list, config=config)
-missing = set(config.patient_list) - set(existing)
+# After running the pipeline, check which cohort patients exist in Elasticsearch
+existing = check_patients_existence(
+    patient_ids=pat2vec_obj.all_patient_list,
+    config_obj=config,
+)
+missing = set(pat2vec_obj.all_patient_list) - set(existing)
 ```
 
 ### Missing MedCAT Model
@@ -337,5 +368,5 @@ After completing your first analysis, explore these advanced topics:
 ### Additional Resources:
 
 - [Installation Guide](../Installation.md) - Setup and verification steps
-- [Configuration Guide](../../Configuration-Guide.md) - Complete parameter reference with detailed examples
+- [Configuration Guide](../Configuration-Guide.md) - Complete parameter reference with detailed examples
 - [Search Methods](../Searches.md) - Advanced cohort definition patterns

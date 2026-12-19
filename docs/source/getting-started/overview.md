@@ -110,25 +110,25 @@ MedCAT produces concepts with metadata. pat2vec filters by:
 
 ### Workflow 1: Simple Cohort Extraction
 ```python
-from pat2vec import main_batch, config_class
-
-# Define patient cohort
-cohort = pd.read_csv("my_cohort.csv")  # client_idcode column
+from pat2vec import config_class, main
 
 # Configure extraction
 config = config_class(
     proj_name="my_analysis",
-    treatment_doc_filename="my_cohort.csv",
+    treatment_doc_filename="my_cohort.csv",  # CSV with a client_idcode column
     storage_backend="database",
+    testing=True,  # Synthetic data; set to False for real Elasticsearch data
 )
 
-# Run batch processing
-main_batch(config=config, cohort=cohort)
+# Run the pipeline, then process each patient
+pipeline = main(config_obj=config, cogstack=True)
+for i in range(len(pipeline.all_patient_list)):
+    pipeline.pat_maker(i)
 ```
 
 ### Workflow 2: Clinical Feature Engineering
 ```python
-from pat2vec import main
+from pat2vec import config_class, main
 
 # Configure with specific features needed
 config = config_class(
@@ -142,14 +142,18 @@ config = config_class(
     },
 )
 
-# Extract and build feature matrix
+# Extract features for each patient in the cohort
 pat2vec_obj = main(config_obj=config)
+for i in range(len(pat2vec_obj.all_patient_list)):
+    pat2vec_obj.pat_maker(i)
 ```
 
 ### Workflow 3: Longitudinal Analysis
 ```python
+import pandas as pd
+from dateutil.relativedelta import relativedelta
+
 from pat2vec import config_class
-from datetime import datetime, timedelta
 
 # Define patient-specific time windows
 config = config_class(
@@ -157,7 +161,7 @@ config = config_class(
     individual_patient_window=True,
     individual_patient_window_df=pd.read_csv("ipw_dates.csv"),
     individual_patient_window_start_column_name="diagnosis_date",
-    time_window_interval_delta=timedelta(days=30),  # Monthly slices
+    time_window_interval_delta=relativedelta(months=1),  # Monthly slices
 )
 ```
 
@@ -171,7 +175,7 @@ config = config_class(
 | Cohort definition for research studies | Flexible search + cohort matching |
 | Temporal pattern analysis | Longitudinal windowing with anchor dates |
 | Large-scale data extraction (1000+ patients) | Batch processing with database storage |
-| NLP enrichment ofstructured records | MedCAT concept extraction & filtering |
+| NLP enrichment of structured records | MedCAT concept extraction & filtering |
 
 ---
 

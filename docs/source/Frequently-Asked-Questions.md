@@ -22,7 +22,7 @@ Both the `install_pat2vec.sh` (Unix/Linux) and `install.bat` (Windows) scripts i
 ./install_pat2vec.sh --proxy
 ```
 
-If you are using Windows or the basic `install.sh` script, you will need to configure `pip` to use your proxy manually. This is typically done by setting the `http_proxy` and `https-proxy` environment variables or by creating and configuring a `pip.conf`/`pip.ini` file.
+If you are installing manually with `pip` (without using the installation scripts), you will need to configure `pip` to use your proxy manually. This is typically done by setting the `http_proxy` and `https_proxy` environment variables or by creating and configuring a `pip.conf`/`pip.ini` file.
 
 ### Where do I get a MedCAT model and where do I put it?
 
@@ -39,7 +39,7 @@ your_project_folder/
 
 ### Where do my Elasticsearch credentials go?
 
-Your credentials should be placed in a file named `credentials.py` in the parent directory of your `pat2vec` clone. The `install_pat2vec.sh` script automatically copies a template for you. If you installed manually, you can copy `pat2vec/pat2vec/config/credentials_template.py` to the parent directory and edit it.
+Your credentials should be placed in a file named `credentials.py` in the parent directory of your `pat2vec` clone. The `install_pat2vec.sh` script automatically copies a template for you. If you installed manually, you can copy `pat2vec/config/credentials_template.py` (from inside the repository clone) to the parent directory and edit it.
 
 **IMPORTANT**: This file contains sensitive information and should **never** be committed to version control. The root `.gitignore` file of this project should already be configured to ignore `credentials.py`.
 

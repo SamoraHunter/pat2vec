@@ -33,9 +33,9 @@ Place this file in an accessible location, such as a new `data` folder inside `p
 
 ## 3. Configure and Run
 
-The `example_usage.ipynb` notebook provides a template for running the pipeline.
+The `live_example_usage.ipynb` notebook provides the production template for running the pipeline (it ships with `user_testing_bool = False`). For learning the pipeline with synthetic dummy data, use `example_usage.ipynb` or `quickstart_minimal.ipynb` instead (they set `testing=True`).
 
-1.  **Open the Notebook**: Navigate to `pat2vec/notebooks/` and open `example_usage.ipynb`.
+1.  **Open the Notebook**: Navigate to `pat2vec/notebooks/` and open `live_example_usage.ipynb`.
 2.  **Select the Kernel**: Ensure the `pat2vec_env` Jupyter kernel is active.
 3.  **Configure the Analysis**: In the notebook, locate the `config_class`. This object controls all parameters for your run. You will need to set:
     - Paths to your input cohort CSV and output directories.

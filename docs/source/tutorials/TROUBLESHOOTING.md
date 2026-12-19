@@ -23,14 +23,14 @@ curl -X GET "http://localhost:9200/_cluster/health?pretty"
 2. **Verify Credentials**
 ```python
 from pat2vec.util.credentials import validate_credentials
-from pat2vec import config_class
 
-config = config_class(proj_name="test", credentials_path="/path/to/credentials.py")
-
-if not validate_credentials(config):
+# Returns (ok, errors); validates the hosts list in credentials.py plus
+# username/password or API key settings.
+ok, errors = validate_credentials()
+if not ok:
     print("Check:")
-    print("- Host and port in credentials.py")
-    print("- Username and password are correct")
+    for message in errors:
+        print(f"- {message}")
     print("- Network/firewall allows connection")
 ```
 
@@ -96,9 +96,15 @@ config = config_class(
 ```python
 from pat2vec import get_merged_pat_batch_bloods
 
-get_merged_pat_batch_bloods(
-    all_patient_list=pat2vec_obj.all_patient_list,
-    config=config,
+# Fetches blood test observations for the whole cohort in one search
+# and returns a single merged DataFrame.
+merged_bloods_df = get_merged_pat_batch_bloods(
+    client_idcode_list=pat2vec_obj.all_patient_list,
+    search_term="",
+    config_obj=config,
+    cohort_searcher_with_terms_and_search=(
+        pat2vec_obj.cohort_searcher_with_terms_and_search
+    ),
 )
 ```
 

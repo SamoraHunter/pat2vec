@@ -110,7 +110,7 @@ config = config_class(
 )
 ```
 
-### Incompatible With Sampled Cohorts
+### Sample Sampling and IPW Incompatibility
 
 **Error:**
 ```
@@ -188,15 +188,17 @@ df = pd.DataFrame(
 ## Time Window Configuration with IPW
 
 ```python
+from dateutil.relativedelta import relativedelta
+
 config = config_class(
     proj_name="ipw_window",
     individual_patient_window=True,
     individual_patient_window_df=df,
-    start_date=pd.Timestamp("2023-01-01"),  # Not used in IPW (ignored)
+    start_date=pd.Timestamp("2023-01-01"),  # Overridden per patient in IPW mode
     years=2,  # Length of window per patient
     lookback=False,  # Look forward from anchor date
-    # Time step for feature vectors
-    time_window_interval_delta=pd.DateOffset(months=3),
+    # Time step for feature vectors (relativedelta, per the parameter type)
+    time_window_interval_delta=relativedelta(months=3),
 )
 
 # Each patient will have features calculated:

@@ -224,39 +224,43 @@ config = config_class(
 ## Configuration Validation Patterns
 
 ### Pattern 1: Pre-flight Check Function
+
+pat2vec ships a built-in pre-flight validator. Call it before running the
+pipeline: it raises `ConfigValidationError` listing critical errors, and
+returns `(errors, warnings)` otherwise.
+
 ```python
-def validate_config_before_run(config):
-    """Check common configuration issues before full pipeline execution."""
-
-    errors = []
-
-    # Date validation
-    if config.global_end_year < config.global_start_year:
-        errors.append("End date is before start date")
-
-    # Path validation
-    if config.credentials_path and not os.path.exists(config.credentials_path):
-        errors.append(f"Credentials file not found: {config.credentials_path}")
-
-    # Feature validation
-    from pat2vec import GET_METHOD_INDEX_MAP
-
-    for feature in config.features:
-        if feature not in GET_METHOD_INDEX_MAP:
-            errors.append(f"Unknown feature: {feature}")
-
-    if errors:
-        raise ValueError("Configuration errors:\n" + "\n".join(errors))
-
-    return True
+from pat2vec import ConfigValidationError, validate_config_before_run
 
 
 # Use it before running
 try:
-    validate_config_before_run(config)
+    errors, warnings = validate_config_before_run(config)
     print("✅ Configuration validated")
-except ValueError as e:
+    for warning in warnings:
+        print(f"⚠️  {warning}")
+except ConfigValidationError as e:
     print(f"❌ Configuration errors:\n{e}")
+```
+
+The built-in validator checks paths, the deprivation index configuration,
+temporal settings, feature conflicts, and batch compatibility. For custom
+checks, inspect `config.main_options` (feature flags map to booleans; see the
+Configuration Guide for the supported keys):
+
+```python
+def validate_feature_flags(config):
+    """Custom check: every main_options value must be a boolean."""
+    errors = []
+    for feature, enabled in (config.main_options or {}).items():
+        if not isinstance(enabled, bool):
+            errors.append(
+                f"main_options['{feature}'] must be a bool, "
+                f"got {type(enabled).__name__}"
+            )
+    if errors:
+        raise ValueError("Configuration errors:\n" + "\n".join(errors))
+    return True
 ```
 
 ### Pattern 2: Minimal Valid Configuration Template

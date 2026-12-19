@@ -46,7 +46,17 @@ pat2vec follows a three-tier architecture for each clinical data type:
 
 ### Understanding Annotation Filter Configuration
 
-Annotation filtering is controlled by the `annot_filter_options` parameter:
+Annotation filtering uses a dictionary of filter arguments (`filter_arguments`
+on the config object). When `annot_filter_options` is omitted, pat2vec
+populates `filter_arguments` with built-in defaults.
+
+> **Known Issue:** The `annot_filter_options` parameter is currently **not
+> applied** - passing a dictionary leaves `filter_arguments` unset, so
+> annotation filtering is silently skipped for that run. Until this is fixed,
+> omit the parameter to get default filtering, or apply filter dictionaries
+> manually with `filter_annot_dataframe()` (see Scenario 3 below).
+
+The intended format is:
 
 ```python
 from pat2vec import config_class
@@ -70,7 +80,10 @@ config = config_class(
 config = config_class(
     annot_filter_options={
         "acc": 0.7,  # Lower threshold for sensitivity
-        "types": None,  # Include all semantic types
+        # List every type you want to keep; an empty list [] excludes all,
+        # and None is not valid
+        "types": ["disorder", "substance", "finding", "procedure",
+                  "qualifier value", "environment", "observable entity"],
         "Time_Value": ["Recent", "Past"],
         "Presence_Value": ["True", "False"],  # Include negated
     },
@@ -91,13 +104,18 @@ config = config_class(
 
 **Scenario 3: Multi-Modal Filtering**
 ```python
-from pat2vec import filter_annot_dataframe
+import pandas as pd
 
-# Load annotations first
-annotations = get_current_pat_annotations(
-    patient_id="PAT001",
-    config=config,
+from pat2vec import filter_annot_dataframe, get_annotations_by_cui
+
+# Load annotations first. get_annotations_by_cui builds a merged annotations
+# file restricted to the given CUI codes and returns its path.
+annotations_path = get_annotations_by_cui(
+    all_pat_list=["PAT001"],
+    config_obj=config,
+    cui_list=["19453003"],  # Restrict to specific clinical concepts
 )
+annotations = pd.read_csv(annotations_path)
 
 # Apply complex filters sequentially
 high_confidence = filter_annot_dataframe(
@@ -128,7 +146,7 @@ Most feature calculators accept these common parameters:
 from pat2vec import calculate_bmi_features
 
 features = calculate_bmi_features(
-    raw_data=bmi_df,
+    bmi_sample=bmi_df,
     term_prefix="bmi",  # Prefix for output features
     negate_biochem=False,  # Handle missing data behavior
 )
@@ -159,32 +177,40 @@ default_features = calculate_bmi_features(
 
 **Custom Aggregation with Additional Statistics:**
 ```python
+import numpy as np
 import pandas as pd
 
-# Custom feature calculation with additional metrics
+# BMI values are stored as text in `observation_valuetext_analysed`
+# and timestamps in `observationdocument_recordeddtm`.
 def calculate_custom_bmi_features(df, term_prefix="bmi"):
     features = {}
+    values = pd.to_numeric(
+        df["observation_valuetext_analysed"], errors="coerce"
+    ).dropna()
 
     # Standard statistics
-    features[f"{term_prefix}_mean"] = df['result_value'].mean()
-    features[f"{term_prefix}_median"] = df['result_value'].median()
-    features[f"{term_prefix}_std"] = df['result_value].std()
-    features[f"{term_prefix}_max"] = df['result_value'].max()
-    features[f"{term_prefix}_min"] = df['result_value'].min()
+    features[f"{term_prefix}_mean"] = values.mean()
+    features[f"{term_prefix}_median"] = values.median()
+    features[f"{term_prefix}_std"] = values.std()
+    features[f"{term_prefix}_max"] = values.max()
+    features[f"{term_prefix}_min"] = values.min()
 
     # Custom: Trend analysis (slope of linear regression)
-    if len(df) > 1:
-        df_sorted = df.sort_values('observedwhen')
+    df_sorted = df.sort_values("observationdocument_recordeddtm")
+    y_sorted = pd.to_numeric(
+        df_sorted["observation_valuetext_analysed"], errors="coerce"
+    )
+    if len(y_sorted.dropna()) > 1:
         x = list(range(len(df_sorted)))
-        y = df_sorted['result_value'].values
-        slope, _ = np.polyfit(x, y, 1)
+        slope, _ = np.polyfit(x, y_sorted.fillna(0).values, 1)
         features[f"{term_prefix}_trend_slope"] = slope
 
     # Custom: Time-weighted average
-    weights = np.linspace(0.5, 1.5, len(df))
-    features[f"{term_prefix}_weighted_avg"] = np.average(
-        df['result_value'], weights=weights
-    )
+    if len(values) > 0:
+        weights = np.linspace(0.5, 1.5, len(values))
+        features[f"{term_prefix}_weighted_avg"] = np.average(
+            values, weights=weights
+        )
 
     return features
 
@@ -210,7 +236,9 @@ def calculate_bmi_with_clinical_ranges(df, term_prefix="bmi"):
         else:
             return "obese"
 
-    df["bmi_category"] = df["result_value"].apply(categorize_bmi)
+    df["bmi_category"] = pd.to_numeric(
+        df["observation_valuetext_analysed"], errors="coerce"
+    ).apply(categorize_bmi)
 
     # Count categories
     category_counts = df["bmi_category"].value_counts().to_dict()
@@ -244,33 +272,50 @@ config = config_class(
 ### Per-Patient Time Windows with IPW (Individual Patient Window)
 
 ```python
+import pandas as pd
+
 from pat2vec import config_class
+
+# Per-patient window start dates (e.g., diagnosis or index dates)
+patient_windows_df = pd.DataFrame(
+    {
+        "client_idcode": ["PAT001", "PAT002"],
+        "window_start": ["2020-03-15", "2021-06-20"],
+    }
+)
 
 config = config_class(
     proj_name="my_project",
-    # Enable IPW mode for individual patient windows
-    use_ipw=True,
-    # Default window size
-    ipw_window_years=5,
+    # Enable patient-specific time windows
+    individual_patient_window=True,
+    # DataFrame with patient IDs and their individual window start dates
+    individual_patient_window_df=patient_windows_df,
+    individual_patient_window_start_column_name="window_start",
+    individual_patient_id_column_name="client_idcode",
 )
 ```
 
 ### Custom Search String Filters
 
-Some methods accept custom search strings:
+Raw observation data retrieved from the database can be filtered manually
+with pandas:
 
 ```python
-from pat2vec import get_current_pat_bloods
+from pat2vec import get_df_from_db
 
-# Filter to specific test types only
-bloods = get_current_pat_bloods(
-    patient_id="PAT001",
-    config=config,
+# Load raw bloods for a patient from the database
+bloods = get_df_from_db(
+    config_obj=config,
+    schema="raw_data",
+    table="raw_bloods",
+    patient_ids=["PAT001"],
 )
 
-# Manually filter results
+# Manually filter to specific test types only
 glucose_tests = bloods[
-    bloods["test_name"].str.contains("glucose", case=False, na=False)
+    bloods["basicobs_itemname_analysed"].str.contains(
+        "glucose", case=False, na=False
+    )
 ]
 
 print(f"Glucose tests: {len(glucose_tests)}")
@@ -340,12 +385,14 @@ logging.basicConfig(
 ### Validating Intermediate Outputs
 
 ```python
-from pat2vec import get_current_pat_bloods, calculate_diagnostic_features
+from pat2vec import calculate_blood_features, get_df_from_db
 
 # Extract raw blood data
-raw_bloods = get_current_pat_bloods(
-    patient_id="PAT001",
-    config=config,
+raw_bloods = get_df_from_db(
+    config_obj=config,
+    schema="raw_data",
+    table="raw_bloods",
+    patient_ids=["PAT001"],
 )
 
 print("Raw blood data shape:", raw_bloods.shape)
@@ -353,7 +400,7 @@ print("\nFirst 5 rows:")
 print(raw_bloods.head())
 
 # Calculate features from raw data
-blood_features = calculate_diagnostic_features(raw_bloods)
+blood_features = calculate_blood_features(blood_sample=raw_bloods)
 
 print("\nCalculated features:")
 for feature, value in blood_features.items():
@@ -365,8 +412,8 @@ for feature, value in blood_features.items():
 **Check 1: Verify Time Filtering**
 ```python
 # Ensure time range is applied correctly
-print(f"First observation: {raw_bloods['observedwhen'].min()}")
-print(f"Last observation: {raw_bloods['observedwhen'].max()}")
+print(f"First observation: {raw_bloods['basicobs_entered'].min()}")
+print(f"Last observation: {raw_bloods['basicobs_entered'].max()}")
 
 # Compare with config window
 print(f"Config start: {config.global_start_year}-{config.global_start_month}")
@@ -443,20 +490,22 @@ features = calculate_bmi_features_with_age_adjustment(
 ### Creating a Custom get Method Wrapper
 
 ```python
-from pat2vec import get_current_pat_bloods, filter_annot_dataframe
+from pat2vec import get_df_from_db
 
 
 def get_custom_bloods(patient_id, config):
     """Get bloods with custom filtering."""
     # Extract raw data
-    bloods = get_current_pat_bloods(
-        patient_id=patient_id,
-        config=config,
+    bloods = get_df_from_db(
+        config_obj=config,
+        schema="raw_data",
+        table="raw_bloods",
+        patient_ids=[patient_id],
     )
 
     # Apply custom filters
     filtered = bloods[
-        bloods["test_name"].str.contains(
+        bloods["basicobs_itemname_analysed"].str.contains(
             "glucose|hba1c|cholesterol", case=False, na=False
         )
     ]

@@ -177,7 +177,9 @@ print(result_df["doctype_score__your_query"].values)
 Here's a real example from the codebase:
 
 ```python
-# temporal_patterns.py
+# textual_patterns.py — a real module in the codebase. The functions below
+# are simplified versions; the real score_by_temporal_density also accepts
+# a date_patterns argument for custom regex patterns.
 def detect_temporal_markers(text: str) -> dict[str, Any]:
     """Detect temporal markers in text."""
     if not isinstance(text, str):
@@ -264,7 +266,7 @@ if not isinstance(text, str) or len(text.strip()) == 0:
 
 ```python
 import pytest
-from pat2vec.pat2vec_semantic.doctype import score_by_method_name
+from pat2vec.pat2vec_semantic.doctype.module_name import score_by_method_name
 
 
 @pytest.fixture
@@ -320,7 +322,7 @@ def test_method_integrated_in_pipeline():
         df=df_test, queries=[query], config={"use_method_name": True}
     )
 
-    assert "method_name" in result_df.columns
+    assert "doctype_score__test" in result_df.columns
 ```
 
 ---
@@ -388,5 +390,5 @@ score = 1.0 if has_section or has_keywords else 0.0
 
 ## See Also
 
-- [Rule-Based Scoring Methods](tutorials/rule-based-scoring.md) - Method documentation
-- [Architecture & Pipeline](Architecture-and-Pipeline.md) - System design
+- [Rule-Based Scoring Methods](rule-based-scoring.md) - Method documentation
+- [Architecture & Pipeline](../Architecture-and-Pipeline.md) - System design

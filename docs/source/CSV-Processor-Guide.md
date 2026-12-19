@@ -23,18 +23,20 @@ pip install pat2vec[all]
 
 ### Quick Start (CLI)
 
+The CSV processor ships with a command-line interface. Invoke it as a module:
+
 ```bash
 # Process all CSV files in input folder
-pat2vec csv-processor /path/to/csv/folder
+python -m pat2vec.util.csv_processor /path/to/csv/folder
 
 # Specify output location
-pat2vec csv-processor input/ -o output/
+python -m pat2vec.util.csv_processor input/ -o output/
 
 # Process specific files only
-pat2vec csv-processor input/ -f bloods.csv covid.csv
+python -m pat2vec.util.csv_processor input/ -f bloods.csv drugs.csv
 
 # Verbose mode
-pat2vec csv-processor input/ -v
+python -m pat2vec.util.csv_processor input/ -v
 ```
 
 ### Python API
@@ -658,7 +660,7 @@ df['pk'] = df['clientvisit_serviceguid'].astype(str) + '|' + ...
 **After: Simple folder-based processing**
 ```bash
 # Just point at a folder - auto-detects everything
-pat2vec csv-processor /path/to/your/csv/folder
+python -m pat2vec.util.csv_processor /path/to/your/csv/folder
 
 # Or in Python:
 processor = CSVProcessor(input_folder='data/')

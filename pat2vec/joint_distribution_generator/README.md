@@ -35,9 +35,10 @@ Two-phase approach:
 
 ```bash
 # Base package (includes native GaussianCopula/default methods)
-pip install pat2vec[joint_dist]
+pip install pat2vec
 
 # Optional: SDV for advanced synthesis (TVAE, CTGAN, etc.)
+# (also included with `pip install pat2vec[all]`)
 pip install sdv
 
 # Optional: Copulas for multi-table modeling

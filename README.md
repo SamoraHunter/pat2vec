@@ -268,7 +268,7 @@ This project includes a collection of diagrams illustrating the system architect
     ```
 
 ### From Source (For Developers/Contributors)
-The following instructions are for setting up a development environment from the source code.
+The following instructions are for setting up a development environment from the source code. For the complete installation reference (including proxy/mirror environment setup and all installer flags), see [INSTALL.md](INSTALL.md).
 
 #### Windows
 
@@ -338,6 +338,8 @@ The script supports several options:
 -   `--all`: Installs all optional feature dependencies.
 -   `--force`: Removes any existing virtual environment and performs a clean installation.
 -   `--no-clone`: Skips cloning the `snomed_methods` repository if you already have it.
+
+Run `./install_pat2vec.sh --help` for the full list of options (including `--rebuild`, `--name`, `--global-files-dir`, and `--python`).
 
 For example, to install for development behind a proxy:
 
@@ -422,10 +424,10 @@ from pat2vec import *
 ### Core Modules & Functions
 
 #### Main Entry Points
-| Function | Description |
+| Entry Point | Description |
 |----------|-------------|
-| `main()` | Primary pipeline orchestrator: builds the patient list and drives per-patient feature extraction (`pat_maker`) |
-| `main_batch()` | Feature extraction for a single patient within a specific time window |
+| `main` (class) | Primary pipeline orchestrator. Instantiate with `main(config_obj=config, cogstack=True)` to build the patient list and drive per-patient feature extraction (`pat_maker`) |
+| `main_batch()` (function) | Feature extraction for a single patient within a specific time window |
 
 **Full API Reference**: For complete function lists with Elasticsearch index mappings, run:
 ```python
@@ -680,7 +682,7 @@ Before running an analysis, ensure your project directory is set up correctly. I
       # password = "your_password"
       ```
 
-     Alternatively, connection details can be supplied through environment variables (`ELASTIC_HOSTS`, `ELASTIC_USERNAME`, `ELASTIC_PASSWORD`, `ELASTIC_API_KEY`, `UMLS_API_KEY`); see `env.example` for a template.
+     Alternatively, authentication details can be supplied through environment variables (`ELASTIC_USERNAME`, `ELASTIC_PASSWORD`, `ELASTIC_API_KEY`, `UMLS_API_KEY`); the cluster `hosts` list must be set in `credentials.py`. See `env.example` for a template.
 2.  **Add MedCAT Model**: Copy your MedCAT model pack (`.zip`) into the `medcat_models` directory.
 
 Your final directory structure should look like this:
@@ -750,6 +752,10 @@ config_obj = config_class(
 ### 5. Customizing Elasticsearch Index Names
 
 If your CogStack cluster uses different index names or aliases, you can override pat2vec's default Elasticsearch index mappings without changing code. Copy `index_mappings.yaml.example` to `index_mappings.yaml` and edit it, or set the `PAT2VEC_ELASTIC_INDEX_MAP` environment variable (JSON). See [INDEX_MAPPING_EXAMPLE.md](INDEX_MAPPING_EXAMPLE.md) for the full guide, including the list of overridable method names and their default indices.
+
+### 6. Command-Line Tools
+
+pat2vec includes command-line tools for configuration validation, dry runs, status checks, and CSV primary-key processing. See the [CLI Reference](docs/source/CLI-Reference.md) for usage and current limitations.
 
 ## Building the Documentation
 

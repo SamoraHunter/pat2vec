@@ -275,20 +275,20 @@ import matplotlib.pyplot as plt
 
 # Retrieve longitudinal data from database
 bloods_df = get_df_from_db(
-    table_name="raw_batches",
-    patient_id="PAT001",
-    data_type="bloods",
-    config=config,
+    config_obj=config,
+    schema="raw_data",
+    table="raw_bloods",
+    patient_ids=["PAT001"],
 )
 
 # Prepare for time series analysis
-bloods_df["observed_when"] = pd.to_datetime(bloods_df["observedwhen"])
+bloods_df["observed_when"] = pd.to_datetime(bloods_df["basicobs_entered"])
 bloods_df.sort_values("observed_when", inplace=True)
 
 # Create monthly aggregates
 monthly_avg = (
     bloods_df.groupby(["client_idcode", bloods_df["observed_when"].dt.to_period("M")])[
-        "result_value"
+        "basicobs_value_numeric"
     ]
     .mean()
     .reset_index()
@@ -319,10 +319,13 @@ def calculate_trend(values, dates):
 
 
 # Calculate trend for patient's glucose levels
-patient_bloods = bloods_df[bloods_df["test_name"].str.contains("glucose")]
+patient_bloods = bloods_df[
+    bloods_df["basicobs_itemname_analysed"].str.contains("glucose", case=False, na=False)
+]
 if len(patient_bloods) >= 3:
     trend_results = calculate_trend(
-        patient_bloods["result_value"].values, patient_bloods["observed_when"]
+        patient_bloods["basicobs_value_numeric"].values,
+        patient_bloods["observed_when"],
     )
 
     print(f"Glucose trend: {trend_results['trend_direction']}")
@@ -362,11 +365,11 @@ print(f"Pre-event records: {len(pre)}")
 print(f"Post-event records: {len(post)}")
 
 # Compare statistics
-pre_avg = pre["result_value"].mean()
-post_avg = post["result_value"].mean()
+pre_avg = pre["basicobs_value_numeric"].mean()
+post_avg = post["basicobs_value_numeric"].mean()
 
 print(f"\nAverage lab value before event: {pre_avg:.2f}")
-print(f"Avg avg_lab_value after event: {post_avg:.2f}")
+print(f"Average lab value after event: {post_avg:.2f}")
 print(f"Change: {post_avg - pre_avg:.2f} ({(post_avg - pre_avg) / pre_avg * 100:.1f}%)")
 ```
 
@@ -383,15 +386,15 @@ all_patients_data = []
 for patient_id in pat2vec_obj.all_patient_list[:10]:  # Sample for demo
     try:
         bloods = get_df_from_db(
-            table_name="raw_batches",
-            patient_id=patient_id,
-            data_type="bloods",
-            config=config,
+            config_obj=config,
+            schema="raw_data",
+            table="raw_bloods",
+            patient_ids=[patient_id],
         )
 
-        if not bloods.empty and "observedwhen" in bloods.columns:
+        if not bloods.empty and "basicobs_entered" in bloods.columns:
             # Convert to datetime
-            bloods["observed_when"] = pd.to_datetime(bloods["observedwhen"])
+            bloods["observed_when"] = pd.to_datetime(bloods["basicobs_entered"])
 
             # Calculate days from patient's anchor
             patient_anchor = ipw_df[ipw_df["client_idcode"] == patient_id][
@@ -409,8 +412,8 @@ for patient_id in pat2vec_obj.all_patient_list[:10]:  # Sample for demo
                         [
                             "client_idcode",
                             "days_from_anchor",
-                            "test_name",
-                            "result_value",
+                            "basicobs_itemname_analysed",
+                            "basicobs_value_numeric",
                         ]
                     ]
                 )
@@ -428,7 +431,7 @@ print(f"Longitudinal dataset shape: {longitudinal_df.shape}")
 ```python
 # Create cohort-level averages by time from anchor
 cohort_avg = (
-    longitudinal_df.groupby("days_from_anchor")["result_value"]
+    longitudinal_df.groupby("days_from_anchor")["basicobs_value_numeric"]
     .agg([("mean", "mean"), ("median", "median"), ("std", "std"), ("count", "size")])
     .reset_index()
 )

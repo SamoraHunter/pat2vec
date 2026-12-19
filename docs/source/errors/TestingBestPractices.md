@@ -23,36 +23,52 @@ config = config_class(
 ### 1. Unit Testing with ConfigSchema
 
 ```python
-from pat2vec.util.config_schema import ConfigSchema, validate_config_dict
+from datetime import datetime
+
 import pytest
+
+from pat2vec.util.config_schema import (
+    ConfigSchema,
+    OperationalConfig,
+    PatientConfig,
+    TimeWindowConfig,
+)
 
 
 def test_valid_config():
     config = ConfigSchema(
         proj_name="test_project",
-        testing=True,
-        start_date=(2023, 1, 1),
-        years=1,
+        operational=OperationalConfig(testing=True),
+        time_windows=TimeWindowConfig(start_date=datetime(2023, 1, 1), years=1),
     )
     assert config.proj_name == "test_project"
     assert config.testing is True
 
 
-def test_invalid_storage_backend():
+def test_testing_remote_dump_conflict():
+    # testing and remote_dump cannot be enabled simultaneously
     with pytest.raises(Exception):
         ConfigSchema(
             proj_name="test",
-            storage_backend="invalid_value",
+            remote_dump=True,
+            operational=OperationalConfig(testing=True),
         )
 
 
 def test_ipw_missing_dataframe():
+    # individual_patient_window=True requires individual_patient_window_df
     with pytest.raises(Exception):
         ConfigSchema(
             proj_name="test",
-            individual_patient_window=True,
+            patient_config=PatientConfig(individual_patient_window=True),
         )
 ```
+
+> **Note:** Unknown top-level keys are silently ignored by `ConfigSchema`
+> (pydantic), so flags must be placed in their nested sections (e.g.
+> `testing` inside `operational`, time windows inside `time_windows`).
+> `storage_backend` values are only validated by the legacy `config_class`,
+> not by `ConfigSchema`.
 
 ### 2. Integration Testing with Test DB
 
@@ -162,5 +178,5 @@ def test_cleanup():
 ## Related Documentation
 
 - [Configuration Guide](../Configuration-Guide.md) - Full configuration reference
-- [Testing Mode Troubleshooting](./TestModeError.html)
-- [Deployment Mode Configuration](./DeploymentModeError.html)
+- [Testing Mode Troubleshooting](./TestModeError.md)
+- [Deployment Mode Configuration](./DeploymentModeError.md)

@@ -97,30 +97,30 @@ config = config_class(
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `proj_name` | str | required | Project name used as root directory for outputs |
+| `proj_name` | str | `"new_project"` | Project name used as root directory for outputs |
 | `suffix` | str | "" | Optional suffix to distinguish runs (e.g., `_v2`) |
-| `treatment_doc_filename` | str | required | Path to patient cohort CSV file |
+| `treatment_doc_filename` | str | `"treatment_docs.csv"` | Path to patient cohort CSV file |
 | `patient_id_column_name` | str | `'client_idcode'` | Name of column containing patient IDs in CSV |
-| `root_path` | str | current dir | Root directory for all project outputs |
+| `root_path` | str | `cwd/proj_name` | Root directory for all project outputs (in testing mode: a `/tmp` directory) |
 
 ### Execution Control
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `testing` | bool | `True` | Use dummy data when `True`; real data when `False` |
+| `testing` | bool | `False` | Use dummy data when `True`; real data when `False` |
 | `strip_list` | bool | `True` | Skip already-processed patients (prevents duplicate work) |
 | `verbosity` | int | 3 | Logging level (0-9; higher = more detailed output) |
-| `random_seed_val` | int | None | Seed for reproducible random operations |
+| `random_seed_val` | int | 42 | Seed for reproducible random operations |
 | `calculate_vectors` | bool | `True` | Generate final CSVs when `True`; stop after data extraction otherwise |
 
 ### Time Window Configuration
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `start_date` | datetime | required | Anchor date for time window calculation |
+| `start_date` | datetime | `datetime(1995, 1, 1)` | Anchor date for time window calculation |
 | `years` | int | 0 | Number of years in time window |
 | `months` | int | 0 | Additional months in time window |
-| `days` | int | 0 | Additional days in time window |
+| `days` | int | 1 | Additional days in time window |
 | `lookback` | bool | `True` | If `True`, window looks backward from start_date |
 | `individual_patient_window` | bool | `False` | Enable patient-specific anchor dates |
 
@@ -242,9 +242,17 @@ When `testing=False`, you need Elasticsearch credentials.
 ```python
 # DO NOT commit this file to version control!
 
-elastic_user = "your_elasticsearch_username"
-elastic_password = "your_elasticsearch_password"
- elastic_hosts = "http://localhost:9200"  # or your cluster URL
+# Elasticsearch cluster hosts - list of URLs
+hosts = ["https://localhost:8000"]  # or your cluster URL
+
+# Authentication - choose ONE method:
+
+# Method 1: API Key (uncomment and set)
+# api_key = "your_api_key_here"
+
+# Method 2: Basic Auth (uncomment and fill in)
+# username = "your_username"
+# password = "your_password"
 ```
 
 #### medcat_models/ Directory (Optional)

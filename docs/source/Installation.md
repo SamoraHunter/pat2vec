@@ -120,9 +120,17 @@ cp pat2vec/config/credentials_template.py credentials.py
 ```python
 # DO NOT commit to version control!
 
-elastic_user = "your_username"
-elastic_password = "your_password"
- elastic_hosts = "http://localhost:9200"  # or your cluster URL
+# Elasticsearch cluster hosts - list of URLs
+hosts = ["https://localhost:8000"]  # or your cluster URL
+
+# Authentication - choose ONE method:
+
+# Method 1: API Key (uncomment and set)
+# api_key = "your_api_key_here"
+
+# Method 2: Basic Auth (uncomment and fill in)
+# username = "your_username"
+# password = "your_password"
 ```
 
 ### Add MedCAT Model (Optional)

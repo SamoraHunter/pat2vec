@@ -15,9 +15,9 @@ Documents
     ├─ section_patterns       (structural header detection) ⭐ NEW
     ├─ ngram_patterns         (semantic phrase matching) ⭐ NEW
     ├─ document_type_headers  (document type headers) ⭐ NEW
-    ├─ clinical_patterns      (clinical terminology) ⭐ NEW
+    ├─ clinical_patterns      (clinical terminology) ⭐ NEW (not implemented yet)
     ├─ temporal_density       (date/time patterns) ⭐ NEW
-    └─ abbreviation_density   (medical abbreviations) ⭐ NEW
+    └─ abbreviation_density   (medical abbreviations) ⭐ NEW (not implemented yet)
     ↓
 Fused Score → Final Classification
 ```
@@ -76,15 +76,15 @@ query = DocTypeQuery(
 ### 3. section_patterns ⭐ NEW
 **Purpose**: Detect clinical report structure via section headers.
 
-Extracts and counts section headers like `Findings:`, `Impression:`, `DIAGNOSIS:`, etc., then assigns scores based on section count:
+Extracts section headers like `Findings:`, `Impression:`, `DIAGNOSIS:`, etc., and scores documents on how well the found headers cover the section terms derived from the query definition:
 
-| Sections | Score |
-|----------|-------|
-| 4+ | 1.0 (fully structured) |
-| 3 | 0.95 |
-| 2 | 0.85 |
-| 1 | 0.60 |
-| 0 | 0.0 |
+- If required section terms (query terms longer than 3 characters, stopwords excluded) are matched:
+  `score = min(min(matched / required, 0.6) + min(found_headers × 0.05, 0.3), 1.0)`
+- If no required terms are matched but headers exist:
+  `score = min(found_headers × 0.1, 0.4)`
+- Raw scores are percentile-normalized (5th–95th percentile) and clipped to [0, 1].
+
+Custom section headers can be supplied via the `custom_sections` parameter of `score_by_section_patterns`.
 
 **Use Cases**:
 - Echocardiogram reports (Left Ventricle, Right Ventricle, Atria, etc.)
@@ -123,27 +123,27 @@ Matches these patterns against document text for semantic alignment scoring.
 ### 5. document_type_headers ⭐ NEW
 **Purpose**: Detect explicit document type headers.
 
-Searches for standardized report headers like:
+Dynamically detects header-like lines (short lines whose first word is
+capitalised, e.g. `Radiology Report`, `Discharge Summary`) — there are no
+hard-coded report types. Documents are scored on the overlap between the
+detected header words and the terms in the query name plus aliases:
 
-| Report Type | Headers |
-|-------------|---------|
-| Radiology | "Radiology Report", "Imaging Report" |
-| Discharge | "Discharge Summary", "Summary Discharge" |
-| Pathology | "Pathology Report", "Histopathology Report" |
-| MDT | "MDT Note", "Multidisciplinary Team" |
+- `score = min(matched_terms / required_terms, 0.95)` when at least one query
+  term appears in a header, otherwise `0.0`
 
 **Toggle**: `use_document_type_headers: True` (default: False)
 
 **Pros**:
 - Direct document type identification
 - High precision when headers present
+- Adapts to any query without hard-coded types
 
 ---
 
 ### 6. clinical_patterns ⭐ NEW
 **Purpose**: Detect domain-specific clinical terminology.
 
-Categories of patterns:
+Categories of patterns (intended design):
 
 | Category | Patterns |
 |----------|----------|
@@ -154,7 +154,12 @@ Categories of patterns:
 
 **Toggle**: `use_clinical_patterns: True` (default: False)
 
-**Pros**:
+> **Known Issue:** this toggle is not functional yet. `rules.py` imports
+> `score_by_clinical_patterns` from `textual_patterns.py`, but that function
+> is not implemented — enabling the toggle raises `ImportError`. The method
+> is disabled by default, so the rest of the pipeline is unaffected.
+
+**Pros** (once implemented):
 - Clinical domain specificity
 - Detects medication/procedure mentions
 
@@ -174,7 +179,11 @@ Scoring:
 | 0 | 0.0 |
 | <2 | 0.2 |
 | <5 | 0.4 + (count - 2) × 0.1 |
-| ≥5 | max(0.7 + (count - 5) × 0.05, 0.9) |
+| ≥5 | min(0.7 + (count - 5) × 0.05, 0.9) |
+
+The raw scores are then percentile-normalized (5th-95th percentile) and
+clipped to [0, 1]. If no custom `date_patterns` are supplied, defaults are
+used (`DD/MM/YYYY` and `YYYY-MM-DD`).
 
 **Toggle**: `use_temporal_density: True` (default: False)
 
@@ -183,7 +192,7 @@ Scoring:
 ### 8. abbreviation_density ⭐ NEW
 **Purpose**: Detect medical abbreviation density.
 
-Searches for common medical abbreviations:
+Searches for common medical abbreviations (intended design):
 - Labs: BMP, CMP, LFT, RFT, CBC, WBC, RBC
 - Units: ED, ICU, ITU, HDU
 - Common: PRN, NPO
@@ -192,9 +201,17 @@ Scoring based on abbreviation count (similar to temporal_density).
 
 **Toggle**: `use_abbreviation_density: True` (default: False)
 
+> **Known Issue:** this toggle is not functional yet. `rules.py` imports
+> `score_by_medical_abbreviations` from `textual_patterns.py`, but that
+> function is not implemented — enabling the toggle raises `ImportError`.
+> The method is disabled by default, so the rest of the pipeline is
+> unaffected.
+
 ---
 
-## Installation Command
+## Developer Note: Formatting
+
+The doctype rule modules are formatted with Black:
 
 ```bash
 black pat2vec/pat2vec_semantic/doctype/rules.py pat2vec/pat2vec_semantic/doctype/section_patterns.py pat2vec/pat2vec_semantic/doctype/ngram_patterns.py pat2vec/pat2vec_semantic/doctype/document_type_patterns.py pat2vec/pat2vec_semantic/doctype/textual_patterns.py
@@ -226,12 +243,10 @@ config = {
     "weight_ngram_patterns": 0.15,
     "use_document_type_headers": True,
     "weight_document_type_headers": 0.2,
-    "use_clinical_patterns": True,
-    "weight_clinical_patterns": 0.15,
+    # "use_clinical_patterns": True,  # not implemented yet (Known Issue)
     "use_temporal_density": True,
     "weight_temporal_density": 0.1,
-    "use_abbreviation_density": True,
-    "weight_abbreviation_density": 0.1,
+    # "use_abbreviation_density": True,  # not implemented yet (Known Issue)
 }
 
 result_df, _ = classify_documents(df=dfd, queries=[query], config=config)
@@ -271,9 +286,9 @@ methods = {
         "use_section_patterns": True,
         "use_ngram_patterns": True,
         "use_document_type_headers": True,
-        "use_clinical_patterns": True,
         "use_temporal_density": True,
-        "use_abbreviation_density": True,
+        # "use_clinical_patterns": True,  # not implemented yet (Known Issue)
+        # "use_abbreviation_density": True,  # not implemented yet
     },
 }
 
@@ -305,7 +320,7 @@ print(results_df.sort_values("f1", ascending=False))
 | + document_type_headers | 88% | 71% | 78% |
 | + all methods | 89% | 70% | 81% |
 
-*Note: Actual performance depends on your dataset. Run benchmarks to find optimal configuration.*
+*Note: illustrative example only — actual performance depends on your dataset. Run the benchmark scripts in `pat2vec/pat2vec_semantic/benchmarks/` to find an optimal configuration. Note that `use_clinical_patterns` and `use_abbreviation_density` are not functional yet (see Known Issues above), so exclude them from "all methods" runs.*
 
 ---
 
@@ -316,7 +331,7 @@ Choose methods based on your document types:
 ### Radiology Reports (Echocardiograms, CT, MRI)
 - ✅ `section_patterns` (high) - Cardiac structure sections
 - ✅ `document_type_headers` - "Radiology Report", "Imaging Report"
-- ✅ `clinical_patterns` - Imaging terminology
+- ⚠️ `clinical_patterns` - Imaging terminology (not implemented yet)
 
 ### Discharge Summaries
 - ✅ `temporal_density` - Admission/discharge dates
@@ -325,8 +340,8 @@ Choose methods based on your document types:
 
 ### Pathology/Liver Histology Reports
 - ✅ `section_patterns` - DIAGNOSIS, Specimen sections
-- ✅ `clinical_patterns` - Liver markers (ALT, AST, bilirubin)
-- ✅ `abbreviation_density` - Medical abbreviations
+- ⚠️ `clinical_patterns` - Liver markers (ALT, AST, bilirubin) (not implemented yet)
+- ⚠️ `abbreviation_density` - Medical abbreviations (not implemented yet)
 
 ### General Clinical Documents
 - ✅ `text_cues` - Base keyword matching
@@ -417,8 +432,7 @@ radiology_config = {"use_section_patterns": True, "weight_section_patterns": 0.3
 discharge_config = {
     "use_temporal_density": True,
     "weight_temporal_density": 0.2,
-    "use_abbreviation_density": True,
-    "weight_abbreviation_density": 0.15,
+    # "use_abbreviation_density": True,  # not implemented yet (Known Issue)
 }
 ```
 

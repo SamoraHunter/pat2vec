@@ -49,6 +49,6 @@ pat2vec transforms raw electronic health records (EHR) into structured feature v
 
 ## Need Help?
 
-- 📘 **Examples**: Check the [README Example Notebooks section](../../README.md#example-notebooks)
+- 📘 **Examples**: Check the [README Example Notebooks section](https://github.com/SamoraHunter/pat2vec/blob/main/README.md#example-notebooks)
   - ❓ **FAQ**: See [Frequently-Asked-Questions](./Frequently-Asked-Questions.md)
 - 🛠️ **Troubleshooting**: See [Installation Troubleshooting](./Installation.md#troubleshooting)

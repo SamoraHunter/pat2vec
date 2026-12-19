@@ -7,23 +7,36 @@ Configuration validation ensures that your pat2vec configuration is valid before
 ## Quick Start
 
 ```python
-from pat2vec.util.config_schema import ConfigSchema, validate_config_dict
+from datetime import datetime
+
+from pat2vec.util.config_schema import (
+    ConfigSchema,
+    TimeWindowConfig,
+    validate_config,
+)
 
 # Method 1: Direct instantiation (recommended for new code)
 config = ConfigSchema(
     proj_name="my_project",
-    start_date=(2023, 1, 1),
-    years=1,
+    time_windows=TimeWindowConfig(start_date=datetime(2023, 1, 1), years=1),
 )
 
-# Method 2: From dictionary
+# Method 2: From dictionary (nested sections are validated and coerced)
 config_dict = {
     "proj_name": "my_project",
-    "start_date": (2023, 1, 1),
-    "years": 1,
+    "time_windows": {"start_date": datetime(2023, 1, 1), "years": 1},
 }
-config = validate_config_dict(config_dict)
+config = validate_config(config_dict)
 ```
+
+> **Note:** `ConfigSchema` accepts these top-level fields: `proj_name`,
+> `remote_dump`, `suffix`, `treatment_doc_filename`,
+> `treatment_control_ratio_n`, and `main_options` - plus nested sub-configuration
+> sections (`paths`, `time_windows`, `backend`, `patient_config`, `medcat`,
+> `operational`, `processing`, `time_fields`, `elasticsearch`, `log_rotation`).
+> Unknown top-level keys are **silently ignored** by pydantic, so put time
+> window settings under `time_windows`, operational flags under `operational`,
+> and so on.
 
 ## Validation Errors
 
@@ -48,54 +61,77 @@ Docs: https://samorahunter.github.io/pat2vec/errors/StorageBackendError.html
 ### Validating Before Pipeline Start
 
 ```python
-from pat2vec.util.config_schema import validate_config_dict
+from pat2vec.util.config_schema import validate_config
 
 try:
-    validated = validate_config_dict(my_config)
-    extractor = FeatureExtractionPipeline(validated)
+    validated = validate_config(my_config)
+    print(f"Configuration valid for project '{validated.proj_name}'")
 except Exception as e:
     print(f"Configuration error: {e}")
-    print(f"Check: {e.url}")
+    print(f"Check: {getattr(e, 'url', None)}")
 ```
+
+> **Note:** The pipeline entry point (`main`) consumes `config_class`
+> instances. `ConfigSchema`/`validate_config` provide strict validation of
+> configuration dictionaries (used by the CLI and new code); use
+> `migrate_config_to_schema()` to check a legacy `config_class` instance
+> against the schema.
 
 ### Validating Individual Parameters
 
 ```python
-from pat2vec.util.config_schema import ConfigSchema
+from datetime import datetime
+
 import pandas as pd
+
+from pat2vec.util.config_schema import (
+    ConfigSchema,
+    PatientConfig,
+    TimeWindowConfig,
+)
 
 config = ConfigSchema(
     proj_name="valid_test",
-    start_date=(2023, 1, 1),
-    years=1,
-    individual_patient_window=True,
-    individual_patient_window_df=pd.DataFrame(
-        {"patient_id": ["PAT001"], "start_date": [pd.Timestamp("2020-06-15")]}
+    time_windows=TimeWindowConfig(start_date=datetime(2023, 1, 1), years=1),
+    patient_config=PatientConfig(
+        individual_patient_window=True,
+        individual_patient_window_df=pd.DataFrame(
+            {"patient_id": ["PAT001"], "start_date": [pd.Timestamp("2020-06-15")]}
+        ),
+        individual_patient_id_column_name="patient_id",
+        individual_patient_window_start_column_name="start_date",
     ),
-    individual_patient_id_column_name="patient_id",
 )
 ```
 
 ### Testing Mode Validation
 
 ```python
+from pat2vec.util.config_schema import (
+    ConfigSchema,
+    MedCATConfig,
+    OperationalConfig,
+)
+
 # Valid - testing mode compatible settings
 config = ConfigSchema(
     proj_name="test_valid",
-    testing=True,
     remote_dump=False,  # Must be False in test mode
-    dummy_medcat_model=True,
+    operational=OperationalConfig(testing=True),
+    medcat=MedCATConfig(dummy_medcat_model=True),
 )
 
 # Invalid - incompatible settings
 try:
     config = ConfigSchema(
         proj_name="test_invalid",
-        testing=True,
         remote_dump=True,
+        operational=OperationalConfig(testing=True),
     )
 except Exception as e:
-    print(f"Validation failed: {e.message}")
+    # ConfigSchema is a pydantic model: conflicts surface as validation
+    # errors when the object is constructed.
+    print(f"Validation failed: {e}")
 ```
 
 ## Migration from Legacy Config
@@ -103,9 +139,12 @@ except Exception as e:
 If you're using the legacy `config_class`, migrate to validated schema:
 
 ```python
+from datetime import datetime
+
+from pat2vec import config_class
 from pat2vec.util.config_schema import migrate_config_to_schema
 
-old_config = config_class(proj_name="legacy", start_date=(2023, 1, 1))
+old_config = config_class(proj_name="legacy", start_date=datetime(2023, 1, 1))
 new_schema = migrate_config_to_schema(old_config)
 ```
 
@@ -115,17 +154,16 @@ new_schema = migrate_config_to_schema(old_config)
 
 ```python
 try:
-    config = validate_config_dict(config_dict)
-    pipeline = FeatureExtractionPipeline(config)
-    pipeline.run()
+    config = validate_config(config_dict)
+    print(f"✅ Valid configuration for project '{config.proj_name}'")
 except Exception as e:
-    print(f"Error: {e.message}")
-    print(f"Documentation: {e.url}")
+    print(f"Error: {e}")
+    print(f"Documentation: {getattr(e, 'url', None)}")
 ```
 
 ## Related Documentation
 
 - [Configuration Guide](../Configuration-Guide.md) - Complete configuration reference
-- [Deployment Mode Configuration](./DeploymentModeError.html)
-- [Test Mode Troubleshooting](./TestModeError.html)
-- [IPW Configuration](./IPWConfigurationError.html)
+- [Deployment Mode Configuration](./DeploymentModeError.md)
+- [Test Mode Troubleshooting](./TestModeError.md)
+- [IPW Configuration](./IPWConfigurationError.md)

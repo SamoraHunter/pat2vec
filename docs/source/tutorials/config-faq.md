@@ -304,11 +304,19 @@ config = config_class(
 
 **What it does:** Filters extracted concepts by quality and relevance criteria.
 
+> **Known Issue:** The `annot_filter_options` parameter is currently **not
+> applied**: the config object only builds `filter_arguments` from the
+> built-in defaults when `annot_filter_options` is *omitted*; passing a
+> dictionary leaves `filter_arguments` unset, so annotation filtering is
+> silently skipped for that run. Until this is fixed, omit the parameter to
+> get default filtering, or apply filter dictionaries manually with
+> `filter_annot_dataframe()`. The examples below document the filter format.
+
 **Complete parameter reference:**
 
 | Parameter | Type | Default | Purpose | Impact |
 |-----------|------|---------|---------|--------|
-| `acc` (or `Accuracy`) | float | 0.8 | Minimum confidence score | Higher = fewer false positives but lower coverage |
+| `acc` | float | not set by default | Minimum confidence score | Higher = fewer false positives but lower coverage |
 | `types` | list[str] | See below | UMLS semantic types to keep | Controls concept category (disorder, substance, etc.) |
 | `Time_Value` | list[str] | ["Recent", "Past"] | Temporal context filter | Exclude "Future" concepts if unrealistic |
 | `Presence_Value` | list[str] | ["True"] | Negation status filter | Exclude "False" to get only present conditions |
@@ -345,7 +353,7 @@ config = config_class(
 )
 ```
 
-**Result:** ~5-10% of raw annotations, highest quality
+**Result:** Smallest, highest-quality subset of raw annotations
 
 ---
 
@@ -365,7 +373,7 @@ config = config_class(
 )
 ```
 
-**Result:** ~20-30% of raw annotations, comprehensive coverage
+**Result:** Comprehensive coverage with good quality
 
 ---
 
@@ -378,14 +386,16 @@ config = config_class(
     },
     annot_filter_options={
         "acc": 0.7,  # Lower threshold for sensitivity
-        "types": [],  # All semantic types
-        "Presence_Value": [],  # No presence filtering
-        "Time_Value": [],  # No time filtering
+        # List every type you want to keep - an empty list [] excludes all
+        "types": ["disorder", "substance", "finding", "procedure",
+                  "qualifier value", "environment", "observable entity"],
+        "Presence_Value": ["True", "False"],  # Keep negated concepts too
+        "Time_Value": ["Recent", "Past"],  # Keep all temporal contexts
     },
 )
 ```
 
-**Result:** ~50-80% of raw annotations, includes noise
+**Result:** Largest subset of raw annotations, includes noise
 
 ---
 
@@ -395,7 +405,7 @@ config = config_class(
 |--------|---------------------|----------------------|
 | **When applied** | After MedCAT extraction (concept level) | During data loading (raw record level) |
 | **What it filters** | Concept quality/confidence | Data source content |
-| **Performance impact** | Minimal (small dataset) | High (reduces database load by 60-80%) |
+| **Performance impact** | Minimal (small dataset) | High (fewer records loaded from the database) |
 | **When to use** | Quality control | Large cohort optimization |
 
 ---

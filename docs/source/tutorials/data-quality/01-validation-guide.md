@@ -12,7 +12,8 @@ This guide covers comprehensive data quality procedures for pat2vec outputs, fro
 
 ```python
 import pandas as pd
-from pat2vec import config_class
+
+from pat2vec import config_class, get_all_features
 
 # Load feature matrix
 config = config_class(proj_name="my_analysis", storage_backend="database")
@@ -63,7 +64,7 @@ print(
 print(f"Patients with 6+ records: {(patient_record_counts > 5).sum()}")
 
 # Check coverage of key features per patient
-key_features = ["age", "bmi", "glucose_mean", "diabetes_flag"]
+key_features = ["age", "bmi_mean", "glucose_mean", "diabetes_flag"]
 for feature in key_features:
     if feature in feature_df.columns:
         coverage = feature_df[feature].notna() & feature_df.groupby("client_idcode")[
@@ -83,12 +84,12 @@ for feature in key_features:
 duplicate_rows = feature_df.duplicated().sum()
 print(f"Exact duplicate rows: {duplicate_rows}")
 
-# Check for patient-duplicate records (same patient, same window)
-if {"client_idcode", "time_window_start"}.issubset(feature_df.columns):
-    potential_dups = feature_df.duplicated(
-        subset=["client_idcode", "time_window_start"]
-    )
-    print(f"Potential duplicate patients: {potential_dups.sum()}")
+# Check for exact duplicates, then for patients appearing more than
+# once (the feature matrix may hold one row per patient per time window)
+print(f"Exact duplicate rows: {feature_df.duplicated().sum()}")
+if "client_idcode" in feature_df.columns:
+    per_patient = feature_df.groupby("client_idcode").size()
+    print(f"Patients with more than one row: {(per_patient > 1).sum()}")
 ```
 
 ### Data Type Validation
@@ -97,7 +98,7 @@ if {"client_idcode", "time_window_start"}.issubset(feature_df.columns):
 # Check expected data types
 expected_types = {
     "age": ["int64", "float64"],
-    " bmi": ["int64", "float64"],
+    "bmi_mean": ["int64", "float64"],
     "glucose_mean": ["int64", "float64"],
 }
 
@@ -117,14 +118,12 @@ for col, expected in expected_types.items():
 
 ```python
 # Patients should not have implausible ages (0-120 years)
-if "age_mean" in feature_df.columns:
-    invalid_ages = feature_df[
-        (feature_df["age_mean"] < 0) | (feature_df["age_mean"] > 120)
-    ]
+if "age" in feature_df.columns:
+    invalid_ages = feature_df[(feature_df["age"] < 0) | (feature_df["age"] > 120)]
     print(f"Patients with implausible ages: {len(invalid_ages)}")
 
     # Cap extreme values
-    feature_df["age_mean"] = feature_df["age_mean"].clip(0, 120)
+    feature_df["age"] = feature_df["age"].clip(0, 120)
 ```
 
 ### BMI Range Validation
@@ -149,7 +148,11 @@ reference_ranges = {
 }
 
 
-def validate_lab_values(df, test_name_col="test_name", value_col="result_value"):
+def validate_lab_values(
+    df,
+    test_name_col="basicobs_itemname_analysed",
+    value_col="basicobs_value_numeric",
+):
     """Flag records outside reference ranges"""
     flagged = []
 
@@ -172,9 +175,18 @@ def validate_lab_values(df, test_name_col="test_name", value_col="result_value")
     return pd.DataFrame(flagged) if flagged else pd.DataFrame()
 
 
-# Apply validation
-if {"test_name", "result_value"}.issubset(feature_df.columns):
-    lab_flags = validate_lab_values(feature_df)
+# Apply validation to the raw bloods data — the aggregated feature matrix
+# no longer contains per-record lab values
+from pat2vec import get_df_from_db
+
+bloods_df = get_df_from_db(
+    config_obj=config,
+    schema="raw_data",
+    table="raw_bloods",
+)
+
+if not bloods_df.empty:
+    lab_flags = validate_lab_values(bloods_df)
     print(f"Lab values outside reference ranges: {len(lab_flags)}")
 ```
 
@@ -182,33 +194,41 @@ if {"test_name", "result_value"}.issubset(feature_df.columns):
 
 ## Part 4: Temporal Consistency Checks
 
-### Time Window Alignment
-
-```python
-# Verify time windows are properly aligned
-if {"time_window_start", "time_window_end"}.issubset(feature_df.columns):
-    feature_df["start"] = pd.to_datetime(feature_df["time_window_start"])
-    feature_df["end"] = pd.to_datetime(feature_df["time_window_end"])
-
-    # Check that end > start for all records
-    invalid_windows = feature_df[feature_df["start"] >= feature_df["end"]]
-    print(f"Invalid time windows (end <= start): {len(invalid_windows)}")
-```
-
 ### Record Date Consistency
 
 ```python
-# Verify clinical event dates fall within patient's observation window
-if {"observedwhen", "time_window_start", "time_window_end"}.issubset(
-    feature_df.columns
-):
-    feature_df["event_date"] = pd.to_datetime(feature_df["observedwhen"])
+# Verify clinical event dates in the raw data fall within the
+# configured observation window
+from pat2vec import get_df_from_db
 
-    out_of_range = feature_df[
-        (feature_df["event_date"] < feature_df["start"])
-        | (feature_df["event_date"] > feature_df["end"])
-    ]
+bloods_df = get_df_from_db(
+    config_obj=config,
+    schema="raw_data",
+    table="raw_bloods",
+)
+
+if not bloods_df.empty and "basicobs_entered" in bloods_df.columns:
+    event_dates = pd.to_datetime(bloods_df["basicobs_entered"], errors="coerce")
+    window_start = pd.Timestamp(
+        year=config.global_start_year, month=config.global_start_month, day=1
+    )
+    window_end = (
+        pd.Timestamp(
+            year=config.global_end_year, month=config.global_end_month, day=1
+        )
+        + pd.offsets.MonthEnd(0)
+    )
+    out_of_range = bloods_df[~event_dates.between(window_start, window_end)]
     print(f"Events outside observation window: {len(out_of_range)}")
+```
+
+### Time-Window Columns
+
+```python
+# The feature matrix may carry per-window timestamps in columns
+# suffixed with "_date_time_stamp" (see extract_datetime_to_column)
+ts_cols = [c for c in feature_df.columns if c.endswith("_date_time_stamp")]
+print(f"Time-window columns found: {len(ts_cols)}")
 ```
 
 ---
@@ -244,14 +264,15 @@ X_knn = knn_imputer.fit_transform(feature_df[numeric_cols])
 ### Longitudinal Imputation
 
 ```python
-# For time series data, use forward fill and backward fill per patient
+# When the matrix holds multiple rows per patient (e.g. one per time
+# window), forward/backward fill within each patient
 if "client_idcode" in feature_df.columns:
-    feature_df_sorted = feature_df.sort_values(["client_idcode", "time_window_start"])
+    feature_df_sorted = feature_df.sort_values("client_idcode")
 
     # Group by patient and apply temporal imputation
     feature_df_imputed = (
         feature_df_sorted.groupby("client_idcode")
-        .apply(lambda group: group.fillna(method="ffill").fillna(method="bfill"))
+        .apply(lambda group: group.ffill().bfill())
         .reset_index(drop=True)
     )
 
@@ -292,9 +313,9 @@ def rf_impute(df, target_col, feature_cols):
 
 
 # Example usage
-if {"age", "bmi", "glucose_mean"}.issubset(feature_df.columns):
+if {"age", "bmi_mean", "glucose_mean"}.issubset(feature_df.columns):
     feature_df_imputed = rf_impute(
-        feature_df, target_col="age", feature_cols=["bmi", "glucose_mean"]
+        feature_df, target_col="age", feature_cols=["bmi_mean", "glucose_mean"]
     )
 ```
 
@@ -323,8 +344,8 @@ def calculate_data_quality_score(df, reference_ranges=None):
     # 2. Validity score (30% weight)
     validity_issues = []
 
-    if "age_mean" in df.columns:
-        invalid_age = df[(df["age_mean"] < 0) | (df["age_mean"] > 120)]
+    if "age" in df.columns:
+        invalid_age = df[(df["age"] < 0) | (df["age"] > 120)]
         validity_issues.append(("invalid_age", len(invalid_age)))
 
     if "bmi_mean" in df.columns:
@@ -332,17 +353,16 @@ def calculate_data_quality_score(df, reference_ranges=None):
         validity_issues.append(("invalid_bmi", len(invalid_bmi)))
 
     total_records = len(df)
+    invalid_records = sum(count for _, count in validity_issues)
     validity_score = (
-        ((total_records - len(validity_issues)) / total_records) * 100
+        ((total_records - invalid_records) / total_records) * 100
         if total_records > 0
         else 100
     )
     scores["validity"] = max(0, validity_score)
 
     # 3. Consistency score (10% weight)
-    consistency_issues = df.duplicated(
-        subset=["client_idcode", "time_window_start"]
-    ).sum()
+    consistency_issues = df.duplicated().sum()
     consistency_score = (
         ((total_records - consistency_issues) / total_records) * 100
         if total_records > 0
@@ -462,8 +482,8 @@ def check_data_quality_thresholds(df, thresholds=None):
         results["warnings"].append(f"Completeness: {completeness:.1f}%")
 
     # Check for invalid ages
-    if "age_mean" in df.columns:
-        invalid_age_pct = ((df["age_mean"] < 0) | (df["age_mean"] > 120)).mean() * 100
+    if "age" in df.columns:
+        invalid_age_pct = ((df["age"] < 0) | (df["age"] > 120)).mean() * 100
         if invalid_age_pct > thresholds["max_invalid_age"]:
             results["failures"].append(
                 f"Invalid age percentage: {invalid_age_pct:.1f}%"

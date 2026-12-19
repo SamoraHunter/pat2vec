@@ -178,21 +178,28 @@ result_df, _ = classify_documents(df=df, queries=[radiology_query], config=confi
 
 Detect clinical terminology (medications, procedures, liver markers).
 
+> **Known Issue:** this method is not functional yet — `rules.py` imports
+> `score_by_clinical_patterns` from `textual_patterns.py`, but the function
+> is unimplemented, so enabling the toggle raises `ImportError`. It is
+> disabled by default; the rest of the pipeline is unaffected.
+
 ```python
 liver_query = DocTypeQuery(
     name="liver_histology",
     definition="Liver histopathology report with tissue examination findings",
 )
 
-config = {
-    "use_clinical_patterns": True,
-    "weight_clinical_patterns": 0.2,
-}
+# Once implemented, enable via:
+# config = {
+#     "use_clinical_patterns": True,
+#     "weight_clinical_patterns": 0.2,
+# }
+config = {}
 
 result_df, _ = classify_documents(df=df, queries=[liver_query], config=config)
 ```
 
-**Patterns matched**: ALT, AST, bilirubin, cirrhosis, fibrosis, etc.
+**Patterns matched** (intended design): ALT, AST, bilirubin, cirrhosis, fibrosis, etc.
 
 ---
 
@@ -215,16 +222,23 @@ result_df, _ = classify_documents(df=df, queries=[radiology_query], config=confi
 
 Detect medical abbreviation usage.
 
+> **Known Issue:** this method is not functional yet — `rules.py` imports
+> `score_by_medical_abbreviations` from `textual_patterns.py`, but the
+> function is unimplemented, so enabling the toggle raises `ImportError`.
+> It is disabled by default; the rest of the pipeline is unaffected.
+
 ```python
-config = {
-    "use_abbreviation_density": True,
-    "weight_abbreviation_density": 0.2,
-}
+# Once implemented, enable via:
+# config = {
+#     "use_abbreviation_density": True,
+#     "weight_abbreviation_density": 0.2,
+# }
+config = {}
 
 result_df, _ = classify_documents(df=df, queries=[radiology_query], config=config)
 ```
 
-**Abbreviations detected**: ALT, AST, ALP, GGT, CBC, WBC, etc.
+**Abbreviations detected** (intended design): ALT, AST, ALP, GGT, CBC, WBC, etc.
 
 ---
 
@@ -244,12 +258,13 @@ config = {
     "weight_ngram_patterns": 0.15,  # Semantic phrases
     "use_document_type_headers": True,
     "weight_document_type_headers": 0.2,  # Document type markers
-    "use_clinical_patterns": True,
-    "weight_clinical_patterns": 0.15,  # Clinical terminology
+    # Known Issue: use_clinical_patterns and use_abbreviation_density are
+    # not functional yet (their scoring functions are unimplemented and
+    # enabling them raises ImportError) — keep them disabled:
+    # "use_clinical_patterns": True,
+    # "use_abbreviation_density": True,
     "use_temporal_density": True,
     "weight_temporal_density": 0.15,  # Date patterns
-    "use_abbreviation_density": True,
-    "weight_abbreviation_density": 0.1,  # Medical abbreviations
 }
 
 result_df, _ = classify_documents(
@@ -287,24 +302,21 @@ configs = {
         "use_document_type_headers": True,
         "weight_document_type_headers": 0.3,
     },
-    "clinical_only": {
-        "use_clinical_patterns": True,
-        "weight_clinical_patterns": 0.3,
-    },
+    # Known Issue: clinical_patterns and abbreviation_density are not
+    # functional yet (enabling them raises ImportError) — variants below
+    # keep them disabled.
     "all_methods": {
         "use_section_patterns": True,
         "use_ngram_patterns": True,
         "use_document_type_headers": True,
-        "use_clinical_patterns": True,
         "use_temporal_density": True,
-        "use_abbreviation_density": True,
+        # "use_clinical_patterns": True,   # not implemented yet
+        # "use_abbreviation_density": True,  # not implemented yet
         # Custom weights
         "weight_section_patterns": 0.25,
         "weight_ngram_patterns": 0.15,
         "weight_document_type_headers": 0.2,
-        "weight_clinical_patterns": 0.15,
         "weight_temporal_density": 0.15,
-        "weight_abbreviation_density": 0.1,
     },
 }
 
@@ -392,20 +404,17 @@ radiology_config = {
 discharge_config = {
     "use_temporal_density": True,
     "weight_temporal_density": 0.3,  # many admission/discharge dates
-    "use_abbreviation_density": True,
-    "weight_abbreviation_density": 0.15,  # medical abbreviations
+    # "use_abbreviation_density": True,  # not implemented yet (Known Issue)
     "use_document_type_headers": True,
     "weight_document_type_headers": 0.2,  # "Discharge Summary" headers
 }
 
 # Pathology reports (clinical patterns)
+# Note: use_clinical_patterns and use_abbreviation_density are not
+# functional yet (Known Issue) — this config uses only working methods
 pathology_config = {
-    "use_clinical_patterns": True,
-    "weight_clinical_patterns": 0.3,  # liver markers, procedures
     "use_section_patterns": True,
     "weight_section_patterns": 0.25,  # DIAGNOSIS sections
-    "use_abbreviation_density": True,
-    "weight_abbreviation_density": 0.15,
 }
 ```
 
@@ -415,13 +424,15 @@ pathology_config = {
 
 ```python
 # Test different thresholds for optimal performance
+# Note: the `doctype_pred__<name>` column always uses a fixed 0.5 cutoff
+# (the pipeline does not expose a configurable prediction threshold),
+# so compare scores against candidate thresholds manually:
 thresholds = [0.2, 0.3, 0.35, 0.4, 0.5]
 
 for threshold in thresholds:
     config = {
         "use_section_patterns": True,
         "weight_section_patterns": 0.25,
-        "prediction_threshold": threshold,
     }
 
     result_df, _ = classify_documents(df=df, queries=[radiology_query], config=config)

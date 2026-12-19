@@ -18,7 +18,7 @@ This system uses a **cascade classification pipeline** that balances speed and a
 
 - **Query-based**: Define document types with natural language descriptions, no training data required
 - **Cascade scoring**: Fast rules first, embeddings second, LLM only when needed
-- **Template deduplication**: Hash-based clustering achieves 5-10x speedup on highly templated clinical text
+- **Template deduplication**: Hash-based deduplication scores each unique template once and reuses the result for its duplicates
 - **Embedding caching**: Re-runs skip embedding computation for cached documents
 - **Local-first**: Checks `models/` directory first, never requires external APIs by default
 - **PHI-safe**: Embeddings cache stores only vectors (no raw text) for privacy
@@ -82,7 +82,6 @@ result_df, _ = classify_documents(
 | `doctype_score__<name>` | float [0-1] | Classification score for this query type |
 | `doctype_pred__<name>` | bool | True if score >= 0.5 (default threshold) |
 | `doctype_stage__<name>` | string | "fused" or "llm_judge" depending on what decided |
-| `doctype_evidence__<name>` | string | Quote from document supporting classification |
 
 ## Document Type Fields Explained
 
@@ -104,14 +103,14 @@ query = DocTypeQuery(
 
 ## Performance Expectations
 
-| Documents | Time (rules only) | Time (with embeddings) |
-|-----------|-------------------|------------------------|
-| 100 | < 1 second | ~2 seconds |
-| 1,000 | ~5 seconds | ~15 seconds |
-| 10,000 | ~30 seconds | ~2 minutes |
-| 50,000 (with dedup) | ~1-2 minutes | ~3-5 minutes |
+Runtime scales with document count: rule scoring is near-instant, while
+embedding-based scoring adds model inference time per document. Actual
+latency depends on your hardware and whether the embedding cache is warm
+(re-runs skip cached documents).
 
-**Deduplication impact**: Clinical documents are 60-80% templated duplicates → only score unique templates
+**Deduplication impact**: Heavily templated clinical text contains many exact
+duplicates; each unique template is scored once and the result is reused for
+its duplicates.
 
 ## Examples per Document Type
 

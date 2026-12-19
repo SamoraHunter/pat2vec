@@ -10,7 +10,7 @@ By the end of this tutorial, you will be able to:
 4. Apply inclusion/exclusion criteria to refine your cohort
 
 **Prerequisites:**
--(pat2vec installed and verified)
+- pat2vec installed and verified
 - Basic understanding of SQL-like queries
 - Access to Elasticsearch cluster with EHR data
 
@@ -90,32 +90,35 @@ Most clinical research requires **selecting patients based on specific criteria*
 
 ### Method: `cohort_searcher_with_terms_and_search()`
 
-This method searches across document indices to find patients with matching terms.
+This method searches across document indices. It combines an exact-match
+terms filter (typically a list of candidate patient IDs) with a full-text
+`query_string` for the clinical terms of interest.
 
-#### Example: Find all patients with "diabetes" in their records
+#### Example: Find records mentioning "diabetes" for a candidate cohort
 
 ```python
-from pat2vec import cohort_searcher_with_terms_and_search, config_class
 import pandas as pd
 
-# Configure connection (adjust these for your setup)
+from pat2vec import cohort_searcher_with_terms_and_search, config_class
+
+# Configure connection (requires valid credentials.py for real data)
 config = config_class(
     proj_name="diabetes_cohort",
-    testing=True,  # Set to False when using real Elasticsearch
+    testing=False,  # Real Elasticsearch searches; use True for dummy data
 )
 
-# Define search terms
-search_terms = {
-    "diabetes": ["diabetes", "dm2", "type 2 diabetes"],
-    "hyperglycemia": ["hyperglycemia", "high blood sugar"],
-}
+# Start from a pool of candidate patients (e.g., an existing cohort file)
+candidate_ids = pd.read_csv("candidate_patients.csv")["client_idcode"].tolist()
 
-# Perform the search
+# Perform the search: exact-match filter on patient IDs, full-text
+# query for the clinical terms.
 results_df = cohort_searcher_with_terms_and_search(
     index_name="epr_documents",
-    patient_ids=None,  # None = search all patients
-    config=config,
-    term_list=["diabetes"],
+    fields_list=["client_idcode", "document_description", "updatetime"],
+    term_name="client_idcode.keyword",
+    entered_list=candidate_ids,
+    search_string="diabetes OR dm2 OR \"type 2 diabetes\"",
+    config_obj=config,
 )
 
 print(f"Found {len(results_df)} records containing 'diabetes'")
@@ -144,17 +147,15 @@ print(f"Cohort saved with {len(cohort_from_search)} patients")
 Finding patients with specific ICD-10 or SNOMED CT codes:
 
 ```python
-# Search for patients with specific diagnostic codes
-diagnosis_codes = {
-    "Type 2 Diabetes": ["E11", " diabetes type 2"],
-    "Hypertension": ["I10", "high blood pressure"],
-}
-
-# You can search across multiple indices
+# Search for patients with specific diagnostic codes.
+# Codes and synonyms go into the full-text query string.
 results_diabetes = cohort_searcher_with_terms_and_search(
     index_name="epr_documents",
-    term_list=diagnosis_codes["Type 2 Diabetes"],
-    config=config,
+    fields_list=["client_idcode", "document_description"],
+    term_name="client_idcode.keyword",
+    entered_list=candidate_ids,
+    search_string="E11 OR \"diabetes type 2\" OR \"type 2 diabetes\"",
+    config_obj=config,
 )
 
 # Extract patient IDs
@@ -163,20 +164,24 @@ diabetes_patients = results_diabetes["client_idcode"].unique()
 
 ### Pattern 2: Cohort by Time Period
 
-Finding patients with records within specific date ranges:
+The cohort searchers have no date-range parameters. Constrain the time
+period inside the query string using Elasticsearch range syntax on the
+document time field (the exact field name depends on your cluster's index
+mapping; `observationdocument_recordeddtm` is used by pat2vec's own batch
+getters), or filter the results afterwards with pandas:
 
 ```python
-from datetime import datetime
-
-# Search for records between Jan 2020 and Dec 2023
+# Search for diabetes records between Jan 2020 and Dec 2023
 results_time_filtered = cohort_searcher_with_terms_and_search(
     index_name="epr_documents",
-    term_list=["diabetes"],
-    start_year=2020,
-    start_month=1,
-    end_year=2023,
-    end_month=12,
-    config=config,
+    fields_list=["client_idcode", "document_description", "observationdocument_recordeddtm"],
+    term_name="client_idcode.keyword",
+    entered_list=candidate_ids,
+    search_string=(
+        "(diabetes OR dm2) AND "
+        "observationdocument_recordeddtm:[2020-01-01 TO 2023-12-31]"
+    ),
+    config_obj=config,
 )
 
 print(f"Records from 2020-2023: {len(results_time_filtered)}")
@@ -190,16 +195,22 @@ Find diabetic patients who also have cardiovascular records:
 # Get diabetes patients first
 diabetes_results = cohort_searcher_with_terms_and_search(
     index_name="epr_documents",
-    term_list=["diabetes", "dm2"],
-    config=config,
+    fields_list=["client_idcode", "document_description"],
+    term_name="client_idcode.keyword",
+    entered_list=candidate_ids,
+    search_string="diabetes OR dm2",
+    config_obj=config,
 )
 diabetes_patients = set(diabetes_results["client_idcode"].unique())
 
 # Get cardiovascular patients
 cv_results = cohort_searcher_with_terms_and_search(
     index_name="epr_documents",
-    term_list=["cardiovascular", "heart disease", "chf"],
-    config=config,
+    fields_list=["client_idcode", "document_description"],
+    term_name="client_idcode.keyword",
+    entered_list=candidate_ids,
+    search_string="cardiovascular OR \"heart disease\" OR chf",
+    config_obj=config,
 )
 cv_patients = set(cv_results["client_idcode"].unique())
 
@@ -255,16 +266,17 @@ valid_patients[["client_idcode"]].to_csv("refined_cohort.csv", index=False)
 
 ### Using pat2vec's Built-in Cohort Searcher
 
+`cohort_searcher_no_terms` runs a pure query-string search (no terms filter):
+
 ```python
 from pat2vec import cohort_searcher_no_terms
 
 # Get all patients with records in a specific time period
 all_patients_2023 = cohort_searcher_no_terms(
     index_name="epr_documents",
-    patient_ids=None,
-    start_year=2023,
-    end_year=2023,
-    config=config,
+    fields_list=["client_idcode", "observationdocument_recordeddtm"],
+    search_string="observationdocument_recordeddtm:[2023-01-01 TO 2023-12-31]",
+    config_obj=config,
 )
 
 unique_patients = all_patients_2023["client_idcode"].unique()
@@ -362,7 +374,7 @@ df["client_idcode"] = df["client_idcode"].str.upper()
 **Solution**:
 - Verify Elasticsearch connection (`testing=False`)
 - Check index name is correct ("epr_documents", "pims_apps", etc.)
-- Use broadersearch terms first, then narrow down
+- Use broader search terms first, then narrow down
 
 ---
 
@@ -375,13 +387,14 @@ After defining your cohort:
 3. **Build feature matrix** - Aggregate into analytical dataset
 
 ### Related Tutorials:
-- [Tutorial 2: Configuring pat2vec](../config-reference/) (Coming soon)
-- [Tutorial 3: Extracting Clinical Data](../data-extraction/) (Coming soon)
+- [Configuration Reference](../config-reference.md) - All configuration options
+- [Tutorial 2: Feature Engineering](02-feature-engineering.md) - Extracting and engineering clinical features
+- [Tutorial 3: Batch Processing](03-batch-processing.md) - Efficient large-cohort processing
 
 ---
 
 ## References
 
-- [pat2vec README](../../../README.md)
+- [pat2vec README](https://github.com/SamoraHunter/pat2vec/blob/main/README.md)
 - [Configuration Guide](../../Configuration-Guide.md)
 - [Elasticsearch Index Configuration](../../ELASTICSEARCH_INDEX_CONFIG_README.md)

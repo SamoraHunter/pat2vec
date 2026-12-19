@@ -194,7 +194,7 @@ Learn how to:
 
 ## Additional Resources
 
-- [pat2vec README](../../README.md) - Project overview
+- [pat2vec README](https://github.com/SamoraHunter/pat2vec/blob/main/README.md) - Project overview
 - [Installation Guide](Installation.md) - Setup instructions
 - [Configuration Guide](Configuration-Guide.md) - All config options
 - [API Reference](api.rst) - Function documentation
