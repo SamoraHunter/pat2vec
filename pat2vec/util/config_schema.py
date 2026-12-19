@@ -23,6 +23,8 @@ class FeatureOptions(BaseModel):
 
     demo: bool = True
     bmi: bool = False
+    height: bool = False
+    weight: bool = False
     bloods: bool = False
     drugs: bool = False
     diagnostics: bool = False
@@ -38,6 +40,7 @@ class FeatureOptions(BaseModel):
     annotations_mrc: bool = False
     negated_presence_annotations: bool = False
     appointments: bool = False
+    deprivation_index: bool = False
     annotations_reports: bool = False
     covid: bool = False
     textual_obs: bool = False
