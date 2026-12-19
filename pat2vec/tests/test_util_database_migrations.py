@@ -9,6 +9,7 @@ from sqlalchemy import text
 from pat2vec.util.database_migrations import (
     MigrationManager,
     get_migration_v0_4_0,
+    run_migrations,
 )
 
 
@@ -190,6 +191,54 @@ class TestMigrationManager:
                     {"version": version},
                 ).fetchone()[0]
             assert result_after == 0
+
+
+class TestRunMigrations:
+    """Tests for the module-level run_migrations() convenience function."""
+
+    @pytest.fixture
+    def fake_migration(self, monkeypatch):
+        """Replace the bundled PostgreSQL-only migration with a SQLite-compatible one."""
+
+        def _fake() -> tuple[str, str]:
+            return ("v0.0.test", "CREATE TABLE run_mig_test (id INTEGER PRIMARY KEY)")
+
+        monkeypatch.setattr(
+            "pat2vec.util.database_migrations.get_migration_v0_4_0",
+            _fake,
+        )
+
+    def test_run_migrations_applies_pending(self, tmp_path, fake_migration):
+        """Test run_migrations applies a pending migration and records its version."""
+        db_url = f"sqlite:///{tmp_path}/run_mig.db"
+
+        result = run_migrations(db_url)
+
+        assert result is True
+
+        manager = MigrationManager(db_url)
+        assert manager.get_current_version() == "v0.0.test"
+        assert "v0.0.test" in manager.get_applied_migrations()
+
+        with manager.engine.connect() as conn:
+            table_exists = conn.execute(
+                text("""
+                    SELECT name FROM sqlite_master
+                    WHERE type='table' AND name='run_mig_test'
+                """),
+            ).fetchone()
+        assert table_exists is not None
+
+    def test_run_migrations_idempotent(self, tmp_path, fake_migration):
+        """Test running migrations twice skips already-applied migrations."""
+        db_url = f"sqlite:///{tmp_path}/run_mig_idem.db"
+
+        assert run_migrations(db_url) is True
+        # Second run must not raise on the unique version constraint
+        assert run_migrations(db_url) is True
+
+        manager = MigrationManager(db_url)
+        assert manager.get_applied_migrations().count("v0.0.test") == 1
 
 
 class TestMigrationDefinitions:

@@ -1,22 +1,31 @@
 """Database Migration System for pat2vec
 
-This module provides schema version tracking and migration infrastructure using Alembic.
+This module provides schema version tracking and migration infrastructure.
 It enables safe database schema evolution without downtime or data loss.
 
 Usage:
+    from pat2vec.util.database_migrations import run_migrations
+
+    run_migrations("postgresql://user:password@localhost:5432/mydb")
+
+    # Or use MigrationManager directly for finer-grained control:
     from pat2vec.util.database_migrations import MigrationManager
 
-    manager = MigrationManager(engine)
-    manager.run_migrations()  # Apply pending migrations
+    manager = MigrationManager("postgresql://user:password@localhost:5432/mydb")
     current_version = manager.get_current_version()
+
+Note:
+    The bundled v0.4.0 migration script uses PostgreSQL DDL
+    (CREATE SCHEMA, SERIAL, TIMESTAMP WITH TIME ZONE).
 
 Schema Version Table:
     CREATE TABLE IF NOT EXISTS schema_migrations (
-        id SERIAL PRIMARY KEY,
+        id INTEGER PRIMARY KEY,
         version VARCHAR(50) UNIQUE NOT NULL,
         applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         description TEXT
     );
+
 """
 
 import logging
@@ -300,9 +309,15 @@ def run_migrations(engine_url: str) -> bool:
     """
     manager = MigrationManager(engine_url)
 
-    # Define available migrations in chronological order
+    # Define available migrations in chronological order.
+    # get_migration_v0_4_0() returns a (version, sql_script) tuple.
+    v040_version, v040_script = get_migration_v0_4_0()
     migrations = [
-        ("v0.4.0", *get_migration_v0_4_0()),
+        (
+            v040_version,
+            v040_script,
+            "Create initial schema structure and critical indexes",
+        ),
     ]
 
     # Check for pending migrations
