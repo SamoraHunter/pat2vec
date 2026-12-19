@@ -150,9 +150,7 @@ class config_class:
         individual_patient_id_column_name: str | None = None,
         individual_patient_window_controls_method: str = "full",  # full, random
         dropna_doc_timestamps: bool = True,
-        time_window_interval_delta: relativedelta = relativedelta(
-            years=31,
-        ),
+        time_window_interval_delta: relativedelta | None = None,
         feature_engineering_arg_dict: dict[str, Any] | None = None,
         split_clinical_notes: bool = True,
         lookback: bool = True,
@@ -168,10 +166,7 @@ class config_class:
         sample_treatment_docs: int = 0,
         test_data_path: str | None = None,
         test_schema_path: str | None = None,
-        credentials_path: str | None = os.environ.get(
-            "PAT2VECCREDENTIALS_PATH",
-            "pat2vec/util/credentials.py",
-        ),
+        credentials_path: str | None = None,
         storage_backend: str = "database",
         db_connection_string: str | None = None,
         check_patient_existence: bool = True,
@@ -345,6 +340,7 @@ class config_class:
             else:
                 testing = False
                 testing_elastic = False
+                dummy_medcat_model = False
 
         if testing and remote_dump:
             msg = (
@@ -436,6 +432,8 @@ class config_class:
             )
 
         #: The backend for storing intermediate data ('database' or 'file').
+        if storage_backend == StorageBackend.FILESYSTEM.value:
+            storage_backend = StorageBackend.FILE.value
         self.storage_backend = storage_backend
         #: The connection string for the database.
         self.db_connection_string = db_connection_string
@@ -539,34 +537,39 @@ class config_class:
                 # For file-based SQLite, check same_thread and add timeout for proper concurrent access
                 db_path = None
                 if self.db_connection_string.startswith("sqlite:///"):
-                    db_path = self.db_connection_string.replace("sqlite:///", "")
+                    db_path = self.db_connection_string[len("sqlite:///") :]
                     # Add cleanup logic for existing database files with wrong permissions
                     if os.path.exists(db_path):
-                        import stat as stat_module
-
                         try:
-                            file_stat = Path(db_path).stat()
-                            current_uid = os.getuid()
-                            # Check if file is owned by different user or not writable
-                            if file_stat.st_uid != current_uid and not (
-                                file_stat.st_mode & stat_module.S_IWUSR
-                            ):
-                                logger.warning(
-                                    f"Database file {db_path} exists but isn't writable. "
-                                    "Attempting cleanup before proceeding.",
-                                )
-                                os.remove(db_path)
-                                logger.info(
-                                    f"Removed existing database file: {db_path}",
-                                )
+                            if not os.access(db_path, os.W_OK):
+                                file_stat = Path(db_path).stat()
+                                if file_stat.st_uid == os.getuid():
+                                    logger.warning(
+                                        f"Database file {db_path} exists but isn't writable. "
+                                        "Attempting cleanup before proceeding.",
+                                    )
+                                    os.remove(db_path)
+                                    logger.info(
+                                        f"Removed existing database file: {db_path}",
+                                    )
+                                else:
+                                    logger.warning(
+                                        f"Database file {db_path} is owned by another user "
+                                        f"(uid {file_stat.st_uid}) and isn't writable. "
+                                        "Falling back to file storage backend instead of "
+                                        "removing it.",
+                                    )
+                                    self.storage_backend = "file"
+                                    self.db_engine = None
                         except (PermissionError, OSError) as e:
                             logger.warning(
                                 f"Could not remove existing database file {db_path}: {e}. "
                                 "Database operations may fail if permissions are still denied.",
                             )
-                    os.makedirs(os.path.dirname(db_path), exist_ok=True)
 
                     db_dir = os.path.dirname(db_path)
+                    if db_dir:
+                        os.makedirs(db_dir, exist_ok=True)
 
                     # Check if we can actually write to the directory
                     try:
@@ -589,19 +592,24 @@ class config_class:
                     self.storage_backend == "database"
                     and self.db_connection_string != "sqlite:///:memory:"
                 ):
+                    is_sqlite = self.db_connection_string.startswith("sqlite:")
+                    connect_args = (
+                        {"check_same_thread": False, "timeout": 30.0}
+                        if is_sqlite
+                        else {}
+                    )
                     self.db_engine = create_engine(
                         self.db_connection_string,
-                        connect_args={
-                            "check_same_thread": False,
-                            "timeout": 30.0,
-                        },
+                        connect_args=connect_args,
                     )
 
-                    @event.listens_for(self.db_engine, "connect")
-                    def set_sqlite_wal_mode(conn, record):
-                        # SQLite connection object is passed in the connect event
-                        # Use execute() directly with string SQL for PRAGMA statements
-                        conn.execute("PRAGMA journal_mode = WAL")
+                    if is_sqlite:
+
+                        @event.listens_for(self.db_engine, "connect")
+                        def set_sqlite_wal_mode(conn, record):
+                            # SQLite connection object is passed in the connect event
+                            # Use execute() directly with string SQL for PRAGMA statements
+                            conn.execute("PRAGMA journal_mode = WAL")
 
         self.sanitize_pat_list = sanitize_pat_list
         #: If `True`, skips some `listdir` calls for performance.
@@ -618,13 +626,12 @@ class config_class:
 
         #: Path to the credentials file.
         if credentials_path is None:
-            self.credentials_path = "pat2vec/util/credentials.py"
-        else:
-            self.credentials_path = credentials_path
-        if credentials_path:
-            logger.info(f"credentials_path: {credentials_path}")
-        else:
-            logger.info("credentials_path not configured (using default from module)")
+            credentials_path = os.environ.get(
+                "PAT2VECCREDENTIALS_PATH",
+                "pat2vec/util/credentials.py",
+            )
+        self.credentials_path = credentials_path
+        logger.info(f"credentials_path: {credentials_path}")
 
         #: A suffix to append to output folder names.
         self.suffix = suffix
@@ -831,6 +838,10 @@ class config_class:
         self.individual_patient_window_df = individual_patient_window_df
 
         #: The column name for start dates in `individual_patient_window_df`.
+        if individual_patient_window_start_column_name is None:
+            individual_patient_window_start_column_name = (
+                "anchor_date" if lookback else "start_date"
+            )
         self.individual_patient_window_start_column_name = (
             individual_patient_window_start_column_name
         )
@@ -850,6 +861,8 @@ class config_class:
         self.dropna_doc_timestamps = dropna_doc_timestamps
 
         #: The step/interval for each time slice vector.
+        if time_window_interval_delta is None:
+            time_window_interval_delta = relativedelta(years=31)
         self.time_window_interval_delta = time_window_interval_delta
 
         #: If `True`, clinical notes will be split by date.
@@ -1490,6 +1503,7 @@ class config_class:
         if (
             self.testing_elastic
             and hasattr(self, "start_date")
+            and self.global_start_date is not None
             and self.start_date < self.global_start_date
         ):
             logger.info(
@@ -1539,6 +1553,13 @@ class config_class:
 
             logger.info(
                 f"Adjusted start_date to {self.start_date} for testing_elastic",
+            )
+
+            self.time_delta = relativedelta(
+                days=self.days,
+                weeks=0,
+                months=self.months,
+                years=self.years,
             )
 
             # Recalculate date_list since start_date changed
@@ -1896,8 +1917,11 @@ class config_class:
                                 f"Found {start_after_end.sum()} patient(s) where start date is after end date in IPW configuration.",
                             )
 
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(
+                        f"Could not validate IPW patient dates: {e}. "
+                        "Continuing without this check.",
+                    )
 
         # Validate mutually exclusive options
         if self.prefetch_pat_batches and self.individual_patient_window:
@@ -2308,10 +2332,15 @@ class config_class:
         current_datetime = datetime.now()
 
         # Validate start_date is not in the future
-        if self.start_date > current_datetime:
+        start_date_to_check = self.start_date
+        if getattr(start_date_to_check, "tzinfo", None) is not None:
+            comparison_now = datetime.now(start_date_to_check.tzinfo)
+        else:
+            comparison_now = current_datetime
+        if start_date_to_check > comparison_now:
             errors.append(
                 f"`start_date` ({self.start_date}) cannot be in the future. "
-                f"Current datetime is {current_datetime}.",
+                f"Current datetime is {comparison_now}.",
             )
 
         # Validate global dates are not in the future (only check actual date values)
@@ -2397,8 +2426,11 @@ class config_class:
                             f"Found {future_mask.sum()} patient(s) with future start dates in IPW DataFrame. "
                             f"Future dates are not allowed.",
                         )
-                except Exception:
-                    pass  # Date parsing issues will be caught elsewhere
+                except Exception as e:
+                    logger.debug(
+                        f"Date parsing issue in future-date validation "
+                        f"(caught elsewhere): {e}",
+                    )
 
         if errors:
             error_msg = "\n".join(f"- {err}" for err in errors)
@@ -2445,6 +2477,12 @@ class config_class:
                 "credentials",
                 self.credentials_path,
             )
+            if spec is None or spec.loader is None:
+                msg = (
+                    f"Could not load credentials from '{self.credentials_path}'. "
+                    "Ensure it is a valid Python (.py) file."
+                )
+                raise ConfigValidationError(msg, config_field="credentials")
             credentials_module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(credentials_module)
 

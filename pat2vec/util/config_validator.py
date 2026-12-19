@@ -218,17 +218,10 @@ def _check_temporal_config(config: dict[str, Any] | object) -> list[str]:
     """Check temporal window settings."""
     errors = []
 
-    # For dict config (new schema), check all required fields
+    # For dict config (new schema), validate window values only when present.
+    # These keys are optional; real pat2vec configs use years/months/days/lookback
+    # instead, so requiring them here would reject every valid config.
     if isinstance(config, dict):
-        required_temporal_keys = [
-            "index_date_column",
-            "lookback_window",
-            "followup_window",
-        ]
-        for key in required_temporal_keys:
-            if key not in config:
-                errors.append(f"Missing temporal configuration: {key}")
-
         lookback = config.get("lookback_window")
         followup = config.get("followup_window")
     else:
@@ -272,9 +265,9 @@ def _check_feature_conflicts(config: dict[str, Any] | object) -> list[str]:
 
     features_config = _get_config_value(config, "features") or {}
     if isinstance(features_config, dict):
-        feature_types = features_config.get("feature_types", [])
+        feature_types = features_config.get("feature_types", []) or []
     else:
-        feature_types = getattr(features_config, "feature_types", [])
+        feature_types = getattr(features_config, "feature_types", []) or []
 
     if "temporal" in feature_types and "lra" in feature_types:
         errors.append(
