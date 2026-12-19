@@ -71,6 +71,7 @@ Welcome to pat2vec's documentation!
    :caption: How-To Guides
 
    how-to/blood-results-filtering.md
+   CLI-Reference
    TUTORIALS-README.md
 
 .. toctree::
