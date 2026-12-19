@@ -1,15 +1,14 @@
 """CogStack credential management and validation.
 
 This module provides credential configuration and validation for Elasticsearch
-connections. Support for environment variable overrides is available:
+connections. The following environment variable overrides are supported for
+authentication:
 
-- ELASTIC_HOSTS: Override hosts (comma-separated list of URLs)
 - ELASTIC_USERNAME: Override default username
 - ELASTIC_PASSWORD: Override default password
 - ELASTIC_API_KEY: Override default API key (for API key authentication)
-- ELASTIC_HOST_NAME: Override host name
-- ELASTIC_PORT: Override port (default: 19200 for test instances)
-- ELASTIC_SCHEME: Override scheme (http/https, default: https)
+
+Elasticsearch hosts are configured via the ``hosts`` list in credentials.py.
 
 For UMLS API authentication:
 - UMLS_API_KEY: Primary environment variable for UMLS API key
@@ -81,10 +80,6 @@ def validate_credentials(
         ...     for err in errors:
         ...         print(f"Error: {err}")
 
-    Raises:
-    ------
-        ValueError: If credentials are invalid or missing.
-
     """
     errors: list[str] = []
 
@@ -134,7 +129,7 @@ def validate_credentials(
     ):
         errors.append(
             "At least one Elasticsearch host must be configured. "
-            "Set ELASTIC_HOSTS environment variable (comma-separated) or configure hosts in credentials.py",
+            "Configure the hosts list in credentials.py.",
         )
     elif any(not isinstance(h, str) or not h.strip() for h in resolved_hosts):
         invalid_hosts = [
